@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+:root {
+  /* Core design tokens from docs/DESIGN.md */
+  --clay: #b5573a;
+  --clay-dark: #96452d;
+  --charcoal: #2b2b2b;
+  --offwhite: #faf7f2;
+  --sand: #efe8dc;
+  --sand-dark: #dfd5c4;
+  --gold: #c9a227;
+  --green: #4f7a4a;
+  --danger: #b3261e;
+
+  /* Semantic tokens */
+  --background: var(--offwhite);
+  --foreground: var(--charcoal);
+  --card: var(--sand);
+  --primary: var(--clay);
+  --primary-foreground: #ffffff;
+}
+
+@theme inline {
+  --color-clay: var(--clay);
+  --color-charcoal: var(--charcoal);
+  --color-offwhite: var(--offwhite);
+  --color-sand: var(--sand);
+  --color-gold: var(--gold);
+  --color-green: var(--green);
+  --color-danger: var(--danger);
+  --font-sans: "Noto Sans", "Noto Sans Ethiopic", system-ui, -apple-system, sans-serif;
+}
+
+html {
+  font-size: 16px;
+  overflow-x: clip;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family:
+    "Noto Sans",
+    "Noto Sans Ethiopic",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  line-height: 1.5;
+  overflow-x: clip;
+}
+
+:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,60 @@
+"""Money helpers for Enku Made.
+
+All monetary values are stored and computed strictly as integer santim
+(1 ETB = 100 santim). Floats are never accepted.
+"""
+
+from typing import Final
+
+CURRENCY: Final[str] = "ETB"
+MINOR_PER_MAJOR: Final[int] = 100
+
+
+def ensure_minor_int(value: int, field_name: str = "amount_minor") -> int:
+    """Validate that a monetary value is a strict Python int (not bool or float)."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(
+            f"{field_name} must be an integer number of santim, got {type(value).__name__}"
+        )
+    return value
+
+
+def ensure_non_negative_minor(value: int, field_name: str = "amount_minor") -> int:
+    """Validate that a monetary value is a non-negative integer number of santim."""
+    checked = ensure_minor_int(value, field_name)
+    if checked < 0:
+        raise ValueError(f"{field_name} cannot be negative")
+    return checked
+
+
+def add_minor(*amounts: int) -> int:
+    total = 0
+    for amount in amounts:
+        total += ensure_minor_int(amount)
+    return total
+
+
+def multiply_minor(unit_price_minor: int, quantity: int) -> int:
+    unit = ensure_non_negative_minor(unit_price_minor, "unit_price_minor")
+    if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 0:
+        raise ValueError("quantity must be a non-negative integer")
+    return unit * quantity
+
+
+def apply_bps(amount_minor: int, bps: int) -> int:
+    """Compute basis-points fee using integer half-up rounding (1000 bps = 10%)."""
+    amount = ensure_non_negative_minor(amount_minor, "amount_minor")
+    if isinstance(bps, bool) or not isinstance(bps, int) or bps < 0:
+        raise ValueError("bps must be a non-negative integer")
+    return (amount * bps + 5_000) // 10_000
+
+
+def etb(amount_minor: int) -> str:
+    """Format integer santim as 'ETB 1,250' (omitting decimals when zero)."""
+    checked = ensure_minor_int(amount_minor)
+    sign = "-" if checked < 0 else ""
+    abs_minor = abs(checked)
+    major, minor = divmod(abs_minor, MINOR_PER_MAJOR)
+    if minor == 0:
+        return f"{sign}{CURRENCY} {major:,}"
+    return f"{sign}{CURRENCY} {major:,}.{minor:02d}"
