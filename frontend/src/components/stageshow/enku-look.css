@@ -1,0 +1,71 @@
+/* Enku Made design look for StageShow canvases.
+ * Maps StageShow --ss-* tokens to Enku Made design system CSS variables
+ * defined in app/globals.css without raw hex color literals.
+ */
+
+.ss-stage.enku-stage {
+  --ss-font: var(--font-sans, "Noto Sans", "Noto Sans Ethiopic", system-ui, sans-serif);
+  --ss-accent: var(--clay);
+  --ss-accent-text: var(--clay-strong);
+  --ss-accent-soft: color-mix(in srgb, var(--clay) 12%, transparent);
+  --ss-canvas: var(--offwhite);
+  --ss-surface: white;
+  --ss-raised: white;
+  --ss-chrome: var(--sand);
+  --ss-well: color-mix(in srgb, var(--sand) 65%, white);
+  --ss-text: var(--muted);
+  --ss-text-strong: var(--charcoal);
+  --ss-text-faint: color-mix(in srgb, var(--muted) 82%, transparent);
+  --ss-icon: var(--muted);
+  --ss-icon-faint: color-mix(in srgb, var(--muted) 55%, transparent);
+  --ss-line: color-mix(in srgb, var(--charcoal) 12%, transparent);
+  --ss-line-faint: color-mix(in srgb, var(--charcoal) 7%, transparent);
+  --ss-ink-1: color-mix(in srgb, var(--charcoal) 4%, transparent);
+  --ss-ink-2: color-mix(in srgb, var(--charcoal) 6%, transparent);
+  --ss-ink-3: color-mix(in srgb, var(--charcoal) 10%, transparent);
+  --ss-ink-4: color-mix(in srgb, var(--charcoal) 14%, transparent);
+  --ss-ink-5: color-mix(in srgb, var(--charcoal) 22%, transparent);
+  --ss-fill: var(--sand-dark);
+  --ss-success-text: var(--green);
+  --ss-success-soft: color-mix(in srgb, var(--green) 14%, transparent);
+  --ss-warning-text: var(--gold);
+  --ss-warning-soft: color-mix(in srgb, var(--gold) 15%, transparent);
+  --ss-radius-window: 14px;
+  --ss-radius-card: 12px;
+  --ss-radius-chip: 999px;
+}
+
+.ss-stage.enku-stage .ss-ground {
+  --ss-orb-1: var(--sand-dark);
+  --ss-orb-2: color-mix(in srgb, var(--clay) 32%, var(--sand));
+  --ss-orb-3: color-mix(in srgb, var(--gold) 24%, var(--offwhite));
+  --ss-ground-radius: 16px;
+}
+
+/* Warm terracotta/sand artboard accents scoped under .enku-stage */
+.enku-stage .enku-ss-swatch--clay {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--clay) 26%, var(--sand)),
+    color-mix(in srgb, var(--clay-dark) 18%, var(--offwhite))
+  );
+  border: 1px solid color-mix(in srgb, var(--clay) 25%, transparent);
+}
+
+.enku-stage .enku-ss-swatch--green {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--green) 22%, var(--sand)),
+    color-mix(in srgb, var(--green) 10%, var(--offwhite))
+  );
+  border: 1px solid color-mix(in srgb, var(--green) 24%, transparent);
+}
+
+.enku-stage .enku-ss-swatch--gold {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--gold) 24%, var(--sand)),
+    color-mix(in srgb, var(--sand-dark) 70%, white)
+  );
+  border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
+}

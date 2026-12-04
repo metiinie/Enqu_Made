@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 
 export function SellerProductsList() {
   const [products, setProducts] = useState<SellerProductDto[]>([]);
+  const [filter, setFilter] = useState<"ALL" | "LOW" | "PUBLISHED" | "DRAFT">("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -76,6 +77,21 @@ export function SellerProductsList() {
     }
   }
 
+  const filteredProducts = products.filter((product) => {
+    if (filter === "LOW") return product.stock <= 5;
+    if (filter === "PUBLISHED") return product.status === "PUBLISHED";
+    if (filter === "DRAFT") {
+      return product.status === "DRAFT" || product.status === "PENDING_REVIEW";
+    }
+    return true;
+  });
+
+  const lowCount = products.filter((p) => p.stock <= 5).length;
+  const publishedCount = products.filter((p) => p.status === "PUBLISHED").length;
+  const draftCount = products.filter(
+    (p) => p.status === "DRAFT" || p.status === "PENDING_REVIEW"
+  ).length;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -87,6 +103,37 @@ export function SellerProductsList() {
           {t("seller.navNewProduct")}
         </Link>
       </div>
+
+      {!loading && products.length > 0 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("seller.productsTitle")}>
+          {(
+            [
+              { key: "ALL", label: t("seller.inventoryFilterAll"), count: products.length },
+              { key: "LOW", label: t("seller.inventoryFilterLow"), count: lowCount },
+              { key: "PUBLISHED", label: t("seller.inventoryFilterPublished"), count: publishedCount },
+              { key: "DRAFT", label: t("seller.inventoryFilterDraft"), count: draftCount },
+            ] as const
+          ).map((tab) => {
+            const active = filter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setFilter(tab.key)}
+                className={cn(
+                  "min-h-11 rounded-full border px-4 text-xs font-semibold transition-colors",
+                  active
+                    ? "border-[var(--charcoal)] bg-[var(--charcoal)] text-white"
+                    : "border-[var(--sand-dark)] bg-white text-[var(--charcoal)] hover:bg-[var(--sand)]/60"
+                )}
+              >
+                {tab.label} ({tab.count})
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {error && (
         <div
@@ -115,9 +162,15 @@ export function SellerProductsList() {
             {t("seller.navNewProduct")}
           </Link>
         </div>
+      ) : filteredProducts.length === 0 ? (
+        <div className="rounded-xl border border-[var(--sand-dark)] bg-white p-8 text-center">
+          <p className="text-sm text-[var(--charcoal)]/75">
+            {t("shop.noResultsTitle")}
+          </p>
+        </div>
       ) : (
         <ul className="space-y-3">
-          {products.map((product) => {
+          {filteredProducts.map((product) => {
             const busy = busyId === product.id;
             const thumb = product.images[0]?.url;
             return (

@@ -3,13 +3,14 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, Clock, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { refreshCartSnapshot } from "@/features/cart/use-cart-snapshot";
 import { OrderFlowSteps } from "@/features/checkout/order-flow-steps";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { OrderDetailDto } from "@/lib/auth-types";
+import { formatEatDateTime } from "@/lib/dates";
 import { notifyCartUpdated } from "@/lib/guest-cart";
 import { t } from "@/lib/i18n";
 import { etb } from "@/lib/money";
@@ -83,17 +84,35 @@ function CheckoutResultContent() {
       <OrderFlowSteps current={isConfirmed ? "confirmation" : "payment"} />
 
       {loading ? (
-        <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-8 text-center">
-          <p className="text-sm font-medium text-[var(--charcoal)]">{t("checkout.verifying")}</p>
+        <div
+          aria-busy="true"
+          className="space-y-4 rounded-2xl border border-[var(--sand-dark)] bg-white p-8"
+        >
+          <div className="mx-auto h-11 w-11 animate-pulse rounded-full bg-[var(--sand)]" />
+          <p className="text-center text-sm font-medium text-[var(--charcoal)]">
+            {t("checkout.verifying")}
+          </p>
+          <div className="mx-auto h-4 w-56 animate-pulse rounded bg-[var(--sand)]" />
         </div>
       ) : (
         <div className="space-y-6 rounded-2xl border border-[var(--sand-dark)] bg-white p-6 sm:p-8">
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
             >
-              {error}
+              <span>{error}</span>
+              {txRef && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void verifyServerSide()}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t("checkout.retryVerifyBtn")}</span>
+                </Button>
+              )}
             </div>
           )}
 
@@ -112,7 +131,7 @@ function CheckoutResultContent() {
                   </p>
                 </div>
               ) : order.status === "PENDING_PAYMENT" ? (
-                <div className="space-y-2">
+                <div className="space-y-3">
                   <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--gold)] text-[var(--charcoal)]">
                     <Clock className="h-6 w-6" aria-hidden="true" />
                   </span>
@@ -123,6 +142,15 @@ function CheckoutResultContent() {
                     Order <strong>{order.orderNumber}</strong> ({etb(order.totalMinor)}) is reserved
                     while payment is verified.
                   </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void verifyServerSide()}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t("checkout.retryVerifyBtn")}</span>
+                  </Button>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -137,6 +165,49 @@ function CheckoutResultContent() {
                   </p>
                 </div>
               )}
+
+              {/* Server-confirmed itemized receipt */}
+              <section className="rounded-xl border border-[var(--sand-dark)] bg-[var(--sand)]/35 p-4 space-y-2.5 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="inline-flex items-center gap-1.5 font-bold text-[var(--charcoal)]">
+                    <ShieldCheck
+                      className="h-4 w-4 text-[var(--green-strong)]"
+                      aria-hidden="true"
+                    />
+                    <span>{t("checkout.receiptSummaryHeading")}</span>
+                  </h2>
+                  <span className="font-mono text-xs font-semibold text-[var(--muted)]">
+                    {order.orderNumber}
+                  </span>
+                </div>
+
+                <dl className="space-y-1.5 text-xs">
+                  <div className="flex justify-between">
+                    <dt className="text-[var(--muted)]">Placed (EAT)</dt>
+                    <dd className="font-medium text-[var(--charcoal)]">
+                      {formatEatDateTime(new Date(order.placedAt))}
+                    </dd>
+                  </div>
+                  {order.txRef && (
+                    <div className="flex justify-between">
+                      <dt className="text-[var(--muted)]">Payment Ref</dt>
+                      <dd className="font-mono text-[var(--charcoal)]">{order.txRef}</dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <dt className="text-[var(--muted)]">{t("cart.subtotalLabel")}</dt>
+                    <dd className="tabular-nums">{etb(order.subtotalMinor)}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-[var(--muted)]">Delivery</dt>
+                    <dd className="tabular-nums">{etb(order.deliveryFeeMinor)}</dd>
+                  </div>
+                  <div className="flex justify-between border-t border-[var(--sand-dark)] pt-1.5 text-sm font-bold text-[var(--charcoal)]">
+                    <dt>{t("checkout.totalLabel")}</dt>
+                    <dd className="tabular-nums">{etb(order.totalMinor)}</dd>
+                  </div>
+                </dl>
+              </section>
 
               {/* Dev/Test Mock Provider controls when provider == mock & order is still PENDING_PAYMENT */}
               {provider === "mock" && order.status === "PENDING_PAYMENT" && (

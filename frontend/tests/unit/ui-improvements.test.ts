@@ -1,0 +1,102 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+import { ApiError, getFieldErrorMessage } from "@/lib/api";
+import type { ProductSortOption } from "@/lib/auth-types";
+import { t, type MessageKey } from "@/lib/i18n";
+
+const SRC_ROOT = resolve(__dirname, "../../src");
+
+describe("UI improvements and StageShow integration", () => {
+  it("handles both string and string[] backend field errors safely", () => {
+    const err = new ApiError(
+      422,
+      "VALIDATION_ERROR",
+      "Validation failed",
+      undefined,
+      {
+        idempotencyKey: ["Idempotency key is required", "Must be a UUID"],
+        email: "Enter a valid email address",
+      },
+      "req-123"
+    );
+
+    expect(getFieldErrorMessage(err.fields, "idempotencyKey")).toBe(
+      "Idempotency key is required"
+    );
+    expect(getFieldErrorMessage(err.fields, "email")).toBe(
+      "Enter a valid email address"
+    );
+    expect(getFieldErrorMessage(err.fields, "missing")).toBeUndefined();
+  });
+
+  it("exposes backend-aligned sort options and StageShow/gallery i18n copy", () => {
+    const supportedSorts: ProductSortOption[] = [
+      "newest",
+      "best_selling",
+      "top_rated",
+      "price_asc",
+      "price_desc",
+      "title_asc",
+    ];
+    expect(supportedSorts).toHaveLength(6);
+
+    const keys: MessageKey[] = [
+      "shop.sortTopRated",
+      "shop.sortBestSelling",
+      "stageshow.heroAria",
+      "stageshow.heroTagVerified",
+      "stageshow.rankingsAria",
+      "stageshow.rankingsTitlePaid",
+      "stageshow.rankingsTitleDelivered",
+      "stageshow.rankingsTitleBoard",
+      "stageshow.rankingsRatingTitle",
+      "stageshow.sellerAria",
+      "stageshow.sellerWindowTitle",
+    ];
+    for (const key of keys) {
+      expect(t(key).trim().length).toBeGreaterThan(0);
+    }
+
+    expect(
+      t("product.gallerySelectPhoto", { index: 2, total: 4 })
+    ).toBe("View product photo 2 of 4");
+  });
+
+  it("keeps custom Enku StageShow styles free of raw hex literals and heading tags", () => {
+    const css = readFileSync(
+      resolve(SRC_ROOT, "components/stageshow/enku-look.css"),
+      "utf8"
+    );
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+
+    const stageFiles = [
+      "components/stageshow/HeroMarketplaceStage.tsx",
+      "components/stageshow/RankingsFlowStage.tsx",
+      "components/stageshow/SellerOnboardingStage.tsx",
+    ];
+    for (const rel of stageFiles) {
+      const source = readFileSync(resolve(SRC_ROOT, rel), "utf8");
+      expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+      expect(source).not.toMatch(/<h[1-6]\b/);
+      expect(source).toContain("overflow-hidden");
+      expect(source).toContain("compact={{ below: 640");
+    }
+  });
+
+  it("enforces AA clay-strong text contrast on light surfaces across updated public components", () => {
+    const files = [
+      "app/page.tsx",
+      "components/layout/site-footer.tsx",
+      "features/artisans/artisan-card.tsx",
+      "app/(public)/leaderboard/page.tsx",
+    ];
+    for (const rel of files) {
+      const source = readFileSync(resolve(SRC_ROOT, rel), "utf8");
+      expect(source).not.toMatch(/hover:text-\[var\(--clay\)\]/);
+      expect(source).not.toMatch(/(?<![-\w])text-\[var\(--clay\)\]/);
+      expect(source).toContain("var(--clay-strong)");
+    }
+  });
+});

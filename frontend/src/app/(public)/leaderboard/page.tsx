@@ -187,7 +187,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
                     <div>
                       <Link
                         href={`/artisans/${entry.slug}`}
-                        className="font-bold text-[var(--charcoal)] hover:text-[var(--clay)]"
+                        className="font-bold text-[var(--charcoal)] hover:text-[var(--clay-strong)]"
                       >
                         {entry.shopName}
                       </Link>
@@ -286,7 +286,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
                     <td className="px-4 py-4">
                       <Link
                         href={`/artisans/${entry.slug}`}
-                        className="font-bold text-[var(--charcoal)] hover:text-[var(--clay)]"
+                        className="font-bold text-[var(--charcoal)] hover:text-[var(--clay-strong)]"
                       >
                         {entry.shopName}
                       </Link>

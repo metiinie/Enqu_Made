@@ -5,11 +5,13 @@
  * and unsafe methods attach the `X-CSRF-Token` double-submit header matching `enku_csrf`.
  */
 
+export type ApiFieldErrors = Record<string, string[] | string>;
+
 export interface ApiErrorPayload {
   error: {
     code: string;
     message: string;
-    fields?: Record<string, string>;
+    fields?: ApiFieldErrors;
     details?: unknown;
     requestId?: string;
   };
@@ -18,7 +20,7 @@ export interface ApiErrorPayload {
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
-  readonly fields: Record<string, string> | undefined;
+  readonly fields: ApiFieldErrors | undefined;
   readonly details: unknown;
   readonly requestId: string | undefined;
 
@@ -27,7 +29,7 @@ export class ApiError extends Error {
     code: string,
     message: string,
     details?: unknown,
-    fields?: Record<string, string>,
+    fields?: ApiFieldErrors,
     requestId?: string
   ) {
     super(message);
@@ -38,6 +40,17 @@ export class ApiError extends Error {
     this.fields = fields;
     this.requestId = requestId;
   }
+}
+
+export function getFieldErrorMessage(
+  fields: ApiFieldErrors | undefined,
+  field: string
+): string | undefined {
+  const entry = fields?.[field];
+  if (Array.isArray(entry)) {
+    return entry[0];
+  }
+  return entry;
 }
 
 const CSRF_COOKIE_NAME = "enku_csrf";

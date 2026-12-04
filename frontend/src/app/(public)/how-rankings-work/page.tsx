@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { RankingsFlowStage } from "@/components/stageshow/RankingsFlowStage";
 import { t } from "@/lib/i18n";
 
 export const metadata: Metadata = {
@@ -14,6 +15,8 @@ export default function HowRankingsWorkPage() {
         Enku Made ranks artisans transparently using verified marketplace transactions. Paid
         promotions never affect leaderboard positions.
       </p>
+
+      <RankingsFlowStage />
 
       <section className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 space-y-3">
         <h2 className="text-lg font-bold text-[var(--charcoal)]">1. Eligible Net Sales</h2>

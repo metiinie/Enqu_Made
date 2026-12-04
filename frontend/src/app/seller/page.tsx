@@ -1,16 +1,24 @@
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
-import type { SellerDashboardDto, SellerProfileDto } from "@/lib/auth-types";
+import { SellerOverviewCharts } from "@/features/seller/seller-overview-charts";
+import type {
+  SellerDashboardDto,
+  SellerOrderSummaryDto,
+  SellerPerformanceDto,
+  SellerProfileDto,
+} from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
 import { etb } from "@/lib/money";
 import { serverApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
 export default async function SellerDashboardOverviewPage() {
-  const [shop, dash] = await Promise.all([
+  const [shop, dash, performance, orders] = await Promise.all([
     serverApiFetch<SellerProfileDto>("/api/v1/seller/shop"),
     serverApiFetch<SellerDashboardDto>("/api/v1/seller/dashboard"),
+    serverApiFetch<SellerPerformanceDto>("/api/v1/seller/performance").catch(() => null),
+    serverApiFetch<SellerOrderSummaryDto[]>("/api/v1/seller/orders").catch(() => []),
   ]);
 
   return (
@@ -106,6 +114,13 @@ export default async function SellerDashboardOverviewPage() {
         </div>
       </div>
 
+      {/* Financial Breakdown, Period Sales & Recent Orders */}
+      <SellerOverviewCharts
+        dash={dash}
+        performance={performance}
+        recentOrders={orders}
+      />
+
       {/* Low Stock Alerts */}
       <section className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6">
         <h2 className="text-lg font-bold text-[var(--charcoal)]">{t("seller.lowStockHeading")}</h2>
@@ -113,23 +128,40 @@ export default async function SellerDashboardOverviewPage() {
           <p className="mt-2 text-sm text-[var(--charcoal)]/70">{t("seller.lowStockEmpty")}</p>
         ) : (
           <ul className="mt-4 divide-y divide-[var(--sand)]">
-            {dash.lowStockProducts.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div>
-                  <p className="font-semibold text-[var(--charcoal)]">{item.title}</p>
-                  <p className="text-xs text-[var(--danger)] font-medium">
-                    {item.stock === 0 ? t("card.outOfStock") : `${item.stock} remaining`} ·{" "}
-                    {item.status}
-                  </p>
-                </div>
-                <Link
-                  href={`/seller/products/${item.id}`}
-                  className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
-                >
-                  Restock / Edit
-                </Link>
-              </li>
-            ))}
+            {dash.lowStockProducts.map((item) => {
+              const barPct = item.stock <= 0 ? 4 : Math.min(100, item.stock * 20);
+              return (
+                <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="font-semibold text-[var(--charcoal)]">{item.title}</p>
+                    <p
+                      className={cn(
+                        "text-xs font-medium",
+                        item.stock === 0 ? "text-[var(--danger)]" : "text-[var(--clay-strong)]"
+                      )}
+                    >
+                      {item.stock === 0 ? t("card.outOfStock") : `${item.stock} remaining`} ·{" "}
+                      {item.status}
+                    </p>
+                    <div className="h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-[var(--sand)]">
+                      <div
+                        className={cn(
+                          "h-full rounded-full",
+                          item.stock === 0 ? "bg-[var(--danger)]" : "bg-[var(--gold)]"
+                        )}
+                        style={{ width: `${barPct}%` }}
+                      />
+                    </div>
+                  </div>
+                  <Link
+                    href={`/seller/products/${item.id}`}
+                    className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+                  >
+                    Restock / Edit
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

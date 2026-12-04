@@ -2,13 +2,27 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
-import type { AdminOverview } from "@/lib/auth-types";
+import {
+  AdminAnalyticsCharts,
+  AdminAnomaliesSummaryCard,
+  AdminOperationalQueues,
+} from "@/features/admin/admin-operations-visuals";
+import type {
+  AdminAnomalyReportDto,
+  AdminOverview,
+  AdminReportsDto,
+} from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
+import { etb } from "@/lib/money";
 import { serverApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
 export default async function AdminOverviewPage() {
-  const overview = await serverApiFetch<AdminOverview>("/api/v1/admin/overview");
+  const [overview, reports, anomalies] = await Promise.all([
+    serverApiFetch<AdminOverview>("/api/v1/admin/overview"),
+    serverApiFetch<AdminReportsDto>("/api/v1/admin/reports").catch(() => null),
+    serverApiFetch<AdminAnomalyReportDto>("/api/v1/admin/reports/anomalies").catch(() => null),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -104,6 +118,43 @@ export default async function AdminOverviewPage() {
           </p>
         </div>
       </div>
+
+      <AdminOperationalQueues overview={overview} />
+
+      {reports && (
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="rounded-xl border border-[var(--sand-dark)] bg-white p-5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                Gross Paid Merchandise
+              </p>
+              <p className="mt-2 text-2xl font-bold text-[var(--charcoal)] tabular-nums">
+                {etb(reports.grossPaidMerchandiseMinor)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[var(--sand-dark)] bg-white p-5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                Net Delivered Merchandise
+              </p>
+              <p className="mt-2 text-2xl font-bold text-[var(--green-strong)] tabular-nums">
+                {etb(reports.netDeliveredMerchandiseMinor)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[var(--sand-dark)] bg-white p-5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                Platform Commission Earned
+              </p>
+              <p className="mt-2 text-2xl font-bold text-[var(--charcoal)] tabular-nums">
+                {etb(reports.platformFeesEarnedMinor)}
+              </p>
+            </div>
+          </div>
+
+          <AdminAnalyticsCharts reports={reports} />
+        </div>
+      )}
+
+      {anomalies && <AdminAnomaliesSummaryCard anomalies={anomalies} />}
     </div>
   );
 }

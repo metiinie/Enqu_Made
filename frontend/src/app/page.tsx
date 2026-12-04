@@ -1,6 +1,17 @@
 import Link from "next/link";
-import { ShieldCheck, Sparkles, Star } from "lucide-react";
+import {
+  Briefcase,
+  Flame,
+  Gem,
+  Palette,
+  ShieldCheck,
+  Shirt,
+  ShoppingBasket,
+  Sparkles,
+  Star,
+} from "lucide-react";
 
+import { HeroMarketplaceStage } from "@/components/stageshow/HeroMarketplaceStage";
 import { buttonVariants } from "@/components/ui/button";
 import { ArtisanCard } from "@/features/artisans/artisan-card";
 import { ProductCard } from "@/features/catalogue/product-card";
@@ -20,6 +31,26 @@ const fallbackCategories = [
   { slug: "paintings", name: "Paintings" },
 ];
 
+function CategoryIcon({ slug }: { slug: string }) {
+  const iconClass = "h-5 w-5 text-[var(--clay-strong)]";
+  switch (slug) {
+    case "clothing-and-textiles":
+      return <Shirt className={iconClass} aria-hidden="true" />;
+    case "baskets":
+      return <ShoppingBasket className={iconClass} aria-hidden="true" />;
+    case "pottery":
+      return <Flame className={iconClass} aria-hidden="true" />;
+    case "jewellery":
+      return <Gem className={iconClass} aria-hidden="true" />;
+    case "leather-goods":
+      return <Briefcase className={iconClass} aria-hidden="true" />;
+    case "paintings":
+      return <Palette className={iconClass} aria-hidden="true" />;
+    default:
+      return <Sparkles className={iconClass} aria-hidden="true" />;
+  }
+}
+
 export default async function HomePage() {
   let feed: HomepageFeedDto | null = null;
 
@@ -37,30 +68,38 @@ export default async function HomePage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12 space-y-14">
       {/* Hero */}
-      <section className="rounded-2xl bg-[var(--sand)] p-6 sm:p-10 lg:p-14">
-        <p className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)] px-3 py-1 text-xs font-semibold text-[var(--charcoal)]">
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          {t("home.heroEyebrow")}
-        </p>
+      <section className="rounded-2xl bg-[var(--sand)] p-5 sm:p-10 lg:p-12">
+        <div className="grid items-center gap-8 lg:grid-cols-12">
+          <div className="lg:col-span-6">
+            <p className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)] px-3 py-1 text-xs font-semibold text-[var(--charcoal)]">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("home.heroEyebrow")}
+            </p>
 
-        <h1 className="mt-4 max-w-3xl text-3xl font-bold tracking-tight text-[var(--charcoal)] sm:text-4xl lg:text-5xl">
-          {t("home.heroTitle")}
-        </h1>
+            <h1 className="mt-4 text-3xl font-bold tracking-tight text-[var(--charcoal)] sm:text-4xl lg:text-5xl">
+              {t("home.heroTitle")}
+            </h1>
 
-        <p className="mt-4 max-w-2xl text-base text-[var(--charcoal)]/85 sm:text-lg">
-          {t("home.heroSubtitle")}
-        </p>
+            <p className="mt-4 max-w-xl text-base text-[var(--charcoal)]/85 sm:text-lg">
+              {t("home.heroSubtitle")}
+            </p>
 
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link href="/shop" className={cn(buttonVariants({ variant: "primary" }))}>
-            {t("home.exploreShop")}
-          </Link>
-          <Link href="/become-a-seller" className={cn(buttonVariants({ variant: "secondary" }))}>
-            {t("nav.becomeSeller")}
-          </Link>
-          <Link href="/how-rankings-work" className={cn(buttonVariants({ variant: "ghost" }))}>
-            {t("home.howRankingsWork")}
-          </Link>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/shop" className={cn(buttonVariants({ variant: "primary" }))}>
+                {t("home.exploreShop")}
+              </Link>
+              <Link href="/become-a-seller" className={cn(buttonVariants({ variant: "secondary" }))}>
+                {t("nav.becomeSeller")}
+              </Link>
+              <Link href="/how-rankings-work" className={cn(buttonVariants({ variant: "ghost" }))}>
+                {t("home.howRankingsWork")}
+              </Link>
+            </div>
+          </div>
+
+          <div className="min-w-0 lg:col-span-6">
+            <HeroMarketplaceStage />
+          </div>
         </div>
       </section>
 
@@ -100,7 +139,7 @@ export default async function HomePage() {
             </h2>
             <p className="text-sm text-[var(--charcoal)]/75">{t("home.categoriesNote")}</p>
           </div>
-          <Link href="/shop" className="text-sm font-semibold text-[var(--clay)] hover:underline">
+          <Link href="/shop" className="text-sm font-semibold text-[var(--clay-strong)] hover:underline">
             {t("home.viewAllShop")}
           </Link>
         </div>
@@ -110,9 +149,10 @@ export default async function HomePage() {
             <li key={cat.slug}>
               <Link
                 href={`/shop?category=${encodeURIComponent(cat.slug)}`}
-                className="flex min-h-24 items-end rounded-xl border border-[var(--sand-dark)] bg-white p-4 text-sm font-semibold text-[var(--charcoal)] transition-colors hover:border-[var(--clay)] hover:bg-[var(--sand)]/50"
+                className="flex min-h-24 flex-col justify-between rounded-xl border border-[var(--sand-dark)] bg-white p-4 text-sm font-semibold text-[var(--charcoal)] transition-colors hover:border-[var(--clay-strong)] hover:bg-[var(--sand)]/50"
               >
-                {cat.name}
+                <CategoryIcon slug={cat.slug} />
+                <span>{cat.name}</span>
               </Link>
             </li>
           ))}
@@ -126,7 +166,7 @@ export default async function HomePage() {
             <h2 id="featured-heading" className="text-2xl font-bold text-[var(--charcoal)]">
               {t("home.featuredTitle")}
             </h2>
-            <Link href="/shop" className="text-sm font-semibold text-[var(--clay)] hover:underline">
+            <Link href="/shop" className="text-sm font-semibold text-[var(--clay-strong)] hover:underline">
               {t("home.viewAllShop")}
             </Link>
           </div>
@@ -148,7 +188,7 @@ export default async function HomePage() {
             </h2>
             <Link
               href="/shop?sort=newest"
-              className="text-sm font-semibold text-[var(--clay)] hover:underline"
+              className="text-sm font-semibold text-[var(--clay-strong)] hover:underline"
             >
               {t("home.viewAllShop")}
             </Link>
@@ -176,7 +216,7 @@ export default async function HomePage() {
               <Link href="/how-rankings-work" className="text-[var(--charcoal)]/75 hover:underline">
                 {t("footer.howRankingsWork")}
               </Link>
-              <Link href="/leaderboard" className="text-[var(--clay)] hover:underline">
+              <Link href="/leaderboard" className="text-[var(--clay-strong)] hover:underline">
                 Full leaderboard
               </Link>
             </div>
@@ -197,7 +237,7 @@ export default async function HomePage() {
                   </div>
                   <Link
                     href={`/artisans/${entry.slug}`}
-                    className="block text-lg font-bold text-[var(--charcoal)] hover:text-[var(--clay)]"
+                    className="block text-lg font-bold text-[var(--charcoal)] hover:text-[var(--clay-strong)]"
                   >
                     {entry.shopName}
                   </Link>
@@ -242,7 +282,7 @@ export default async function HomePage() {
             </div>
             <Link
               href="/artisans"
-              className="text-sm font-semibold text-[var(--clay)] hover:underline"
+              className="text-sm font-semibold text-[var(--clay-strong)] hover:underline"
             >
               {t("home.viewAllArtisans")}
             </Link>

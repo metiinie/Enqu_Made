@@ -19,12 +19,35 @@ const STAGES: readonly {
 
 export function OrderFlowSteps({ current }: { current: OrderFlowStage }) {
   const currentIdx = STAGES.findIndex((s) => s.id === current);
+  const progressPct = Math.round(((currentIdx + 1) / STAGES.length) * 100);
 
   return (
     <nav
       aria-label="Checkout steps"
-      className="rounded-2xl border border-[var(--sand-dark)] bg-white px-4 py-3"
+      className="rounded-2xl border border-[var(--sand-dark)] bg-white px-4 py-3.5 space-y-3"
     >
+      <div className="flex items-center justify-between gap-2 text-xs text-[var(--muted)]">
+        <span className="font-semibold text-[var(--charcoal)]">
+          {t(STAGES[currentIdx]?.labelKey ?? "steps.delivery")}
+        </span>
+        <span className="font-medium tabular-nums">
+          {t("checkout.progressPercentLabel", {
+            step: currentIdx + 1,
+            total: STAGES.length,
+          })}
+        </span>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--sand)]"
+      >
+        <div
+          className="h-full rounded-full bg-[var(--clay)]"
+          style={{ width: `${progressPct}%` }}
+        />
+      </div>
+
       <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         {STAGES.map((stage, idx) => {
           const isCompleted = idx < currentIdx;
@@ -32,11 +55,11 @@ export function OrderFlowSteps({ current }: { current: OrderFlowStage }) {
           const stepBadge = (
             <span
               className={cn(
-                "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
                 isCompleted
                   ? "bg-[var(--green)] text-white"
                   : isCurrent
-                    ? "bg-[var(--clay)] text-white"
+                    ? "bg-[var(--clay-strong)] text-white"
                     : "bg-[var(--sand)] text-[var(--muted)]"
               )}
               aria-hidden="true"

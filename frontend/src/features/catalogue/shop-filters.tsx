@@ -118,6 +118,8 @@ function FilterFields({ categories, cities, current }: ShopFiltersProps) {
           className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
         >
           <option value="newest">{t("shop.sortNewest")}</option>
+          <option value="best_selling">{t("shop.sortBestSelling")}</option>
+          <option value="top_rated">{t("shop.sortTopRated")}</option>
           <option value="price_asc">{t("shop.sortPriceAsc")}</option>
           <option value="price_desc">{t("shop.sortPriceDesc")}</option>
           <option value="title_asc">{t("shop.sortTitleAsc")}</option>

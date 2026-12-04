@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { AdminAnalyticsCharts } from "@/features/admin/admin-operations-visuals";
 import { ApiError, apiFetch } from "@/lib/api";
 import type {
   AdminAnomalyReportDto,
@@ -107,18 +108,30 @@ export function AdminReportsAndPayouts() {
   }
 
   if (loading) {
-    return <p className="text-sm text-[var(--charcoal)]/70">{t("common.loading")}</p>;
+    return (
+      <div className="space-y-4" aria-busy="true">
+        <p className="text-sm text-[var(--charcoal)]/70">{t("common.loading")}</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="h-28 animate-pulse rounded-xl bg-[var(--sand)]" />
+          ))}
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="space-y-8">
       {error && (
-        <p
+        <div
           role="alert"
-          className="rounded-lg bg-[var(--danger)]/10 p-3 text-sm text-[var(--danger)]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
         >
-          {error}
-        </p>
+          <span>{error}</span>
+          <Button type="button" variant="secondary" size="sm" onClick={() => void loadData()}>
+            {t("common.retry")}
+          </Button>
+        </div>
       )}
 
       {reports && (
@@ -128,7 +141,7 @@ export function AdminReportsAndPayouts() {
               <p className="text-xs font-semibold uppercase text-[var(--charcoal)]/65">
                 Gross Paid Merchandise
               </p>
-              <p className="mt-2 text-2xl font-bold text-[var(--charcoal)]">
+              <p className="mt-2 text-2xl font-bold text-[var(--charcoal)] tabular-nums">
                 {etb(reports.grossPaidMerchandiseMinor)}
               </p>
               <p className="mt-1 text-xs text-[var(--charcoal)]/65">
@@ -140,7 +153,7 @@ export function AdminReportsAndPayouts() {
               <p className="text-xs font-semibold uppercase text-[var(--charcoal)]/65">
                 Net Delivered Merchandise
               </p>
-              <p className="mt-2 text-2xl font-bold text-[var(--green-strong)]">
+              <p className="mt-2 text-2xl font-bold text-[var(--green-strong)] tabular-nums">
                 {etb(reports.netDeliveredMerchandiseMinor)}
               </p>
               <p className="mt-1 text-xs text-[var(--danger)]">
@@ -152,7 +165,7 @@ export function AdminReportsAndPayouts() {
               <p className="text-xs font-semibold uppercase text-[var(--charcoal)]/65">
                 Platform Commission Earned
               </p>
-              <p className="mt-2 text-2xl font-bold text-[var(--charcoal)]">
+              <p className="mt-2 text-2xl font-bold text-[var(--charcoal)] tabular-nums">
                 {etb(reports.platformFeesEarnedMinor)}
               </p>
               <p className="mt-1 text-xs text-[var(--charcoal)]/65">
@@ -161,45 +174,7 @@ export function AdminReportsAndPayouts() {
             </div>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2">
-            <section className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6">
-              <h2 className="text-lg font-bold text-[var(--charcoal)]">Orders by Status</h2>
-              <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                {Object.entries(reports.ordersByStatus).map(([st, cnt]) => (
-                  <div
-                    key={st}
-                    className="flex items-center justify-between rounded-lg bg-[var(--sand)]/50 px-3 py-2"
-                  >
-                    <dt className="text-xs font-semibold">{st}</dt>
-                    <dd className="font-bold">{cnt}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-
-            <section className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6">
-              <h2 className="text-lg font-bold text-[var(--charcoal)]">
-                Best-Selling Categories (Net Delivered)
-              </h2>
-              {reports.topCategories.length === 0 ? (
-                <p className="mt-3 text-sm text-[var(--charcoal)]/70">No delivered sales yet.</p>
-              ) : (
-                <ul className="mt-4 space-y-2 text-sm">
-                  {reports.topCategories.map((cat) => (
-                    <li
-                      key={cat.categoryId}
-                      className="flex items-center justify-between rounded-lg bg-[var(--sand)]/40 px-3 py-2"
-                    >
-                      <span>
-                        <strong>{cat.categoryName}</strong> ({cat.deliveredUnits} units)
-                      </span>
-                      <span className="font-bold">{etb(cat.netSalesMinor)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
+          <AdminAnalyticsCharts reports={reports} />
         </>
       )}
 

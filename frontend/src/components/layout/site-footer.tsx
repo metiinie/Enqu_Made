@@ -39,7 +39,7 @@ export function SiteFooter() {
           <ul className="mt-3 space-y-2 text-sm">
             {marketplaceLinks.map((item) => (
               <li key={item.href}>
-                <Link href={item.href} className="hover:text-[var(--clay)] hover:underline">
+                <Link href={item.href} className="hover:text-[var(--clay-strong)] hover:underline">
                   {t(item.labelKey)}
                 </Link>
               </li>
@@ -54,7 +54,7 @@ export function SiteFooter() {
           <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
             {policyLinks.map((item) => (
               <li key={item.href}>
-                <Link href={item.href} className="hover:text-[var(--clay)] hover:underline">
+                <Link href={item.href} className="hover:text-[var(--clay-strong)] hover:underline">
                   {t(item.labelKey)}
                 </Link>
               </li>

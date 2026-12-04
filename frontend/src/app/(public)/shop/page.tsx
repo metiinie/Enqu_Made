@@ -21,6 +21,8 @@ const VALID_SORTS: readonly ProductSortOption[] = [
   "price_asc",
   "price_desc",
   "title_asc",
+  "top_rated",
+  "best_selling",
 ];
 
 interface ShopPageProps {

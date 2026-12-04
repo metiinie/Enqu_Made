@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, MapPin } from "lucide-react";
+import { AlertTriangle, MapPin, ShieldCheck } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { applyServerCartToSnapshot } from "@/features/cart/use-cart-snapshot";
@@ -523,6 +523,14 @@ export function CheckoutFlow() {
                 ? `${t("checkout.confirmPayBtn")} (${etb(quote.totalMinor)})`
                 : t("checkout.confirmPayBtn")}
           </Button>
+
+          <p className="flex items-start gap-2 rounded-lg bg-[var(--sand)]/50 p-3 text-xs text-[var(--charcoal)]/85">
+            <ShieldCheck
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--green-strong)]"
+              aria-hidden="true"
+            />
+            <span>{t("checkout.trustBanner")}</span>
+          </p>
         </aside>
       </div>
     </div>

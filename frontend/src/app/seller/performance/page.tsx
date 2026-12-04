@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Award } from "lucide-react";
 
+import { SellerPeriodComparisonCard } from "@/features/seller/seller-overview-charts";
 import { SellerReviewsPanel } from "@/features/seller/seller-reviews-panel";
 import type { PublicReviewItemDto, SellerPerformanceDto } from "@/lib/auth-types";
 import { formatEatDate } from "@/lib/dates";
@@ -55,6 +56,9 @@ export default async function SellerPerformancePage() {
           </div>
         )}
       </section>
+
+      {/* Sales Comparison Chart */}
+      <SellerPeriodComparisonCard performance={perf} />
 
       {/* Period Rankings & Seller Performance Breakdown */}
       <div className="grid gap-4 lg:grid-cols-3">

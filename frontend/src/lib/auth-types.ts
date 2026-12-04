@@ -7,7 +7,13 @@ export type UserStatus = "ACTIVE" | "SUSPENDED";
 export type SellerStatus = "PENDING" | "NEEDS_INFO" | "APPROVED" | "REJECTED" | "SUSPENDED";
 export type ProductStatus = "DRAFT" | "PENDING_REVIEW" | "PUBLISHED" | "PAUSED" | "REJECTED";
 export type DocumentKind = "ID" | "BUSINESS_LICENSE" | "OTHER";
-export type ProductSortOption = "newest" | "price_asc" | "price_desc" | "title_asc";
+export type ProductSortOption =
+  | "newest"
+  | "price_asc"
+  | "price_desc"
+  | "title_asc"
+  | "top_rated"
+  | "best_selling";
 export type FeatureType = "PRODUCT" | "ARTISAN" | "BANNER" | "CATEGORY";
 export type OrderStatus =
   "PENDING_PAYMENT" | "PAID" | "COMPLETED" | "FAILED" | "EXPIRED" | "CANCELLED";

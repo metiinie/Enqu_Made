@@ -22,7 +22,7 @@ export default async function AdminLayout({
     <div className="mx-auto max-w-6xl px-4 py-6 sm:py-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--clay)]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--clay-strong)]">
             {t("admin.shellTitle")}
           </p>
           <p className="text-sm text-[var(--charcoal)]/80">{user.email}</p>

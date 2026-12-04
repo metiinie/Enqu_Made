@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { SellerOnboardingStage } from "@/components/stageshow/SellerOnboardingStage";
 import { buttonVariants } from "@/components/ui/button";
 import { SellerApplicationForm } from "@/features/seller/seller-application-form";
 import type { CategoryItem } from "@/lib/auth-types";
@@ -20,6 +21,10 @@ export default async function BecomeASellerPage() {
     <div className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
       <h1 className="text-3xl font-bold text-[var(--charcoal)]">{t("sellerApply.title")}</h1>
       <p className="mt-2 text-base text-[var(--charcoal)]/80">{t("sellerApply.subtitle")}</p>
+
+      <div className="mt-6">
+        <SellerOnboardingStage />
+      </div>
 
       <div className="mt-8">
         {!user ? (

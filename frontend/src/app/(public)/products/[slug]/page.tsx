@@ -2,9 +2,10 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MapPin, Star, Truck } from "lucide-react";
+import { MapPin, ShieldCheck, Sparkles, Star, Truck } from "lucide-react";
 
 import { AddToCartButton } from "@/features/cart/add-to-cart-button";
+import { ProductImageGallery } from "@/features/catalogue/product-image-gallery";
 import { WishlistButton } from "@/features/catalogue/wishlist-button";
 import { ReviewList } from "@/features/reviews/review-list";
 import { ApiError } from "@/lib/api";
@@ -113,37 +114,11 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
 
       <div className="grid gap-8 lg:grid-cols-2">
         {/* Gallery */}
-        <div className="space-y-3">
-          <div className="aspect-[4/5] overflow-hidden rounded-2xl border border-[var(--sand-dark)] bg-[var(--sand)]">
-            {product.images[0] ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={product.images[0].url}
-                alt={product.images[0].alt ?? product.title}
-                className="h-full w-full object-cover"
-              />
-            ) : null}
-          </div>
-
-          {product.images.length > 1 && (
-            <div className="grid grid-cols-4 gap-2">
-              {product.images.slice(1).map((img) => (
-                <div
-                  key={img.id}
-                  className="aspect-square overflow-hidden rounded-xl border border-[var(--sand-dark)] bg-[var(--sand)]"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={img.url}
-                    alt={img.alt ?? product.title}
-                    loading="lazy"
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <ProductImageGallery
+          images={product.images}
+          title={product.title}
+          emptyLabel={product.title}
+        />
 
         {/* Product details */}
         <div className="space-y-6">
@@ -227,6 +202,23 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
             <WishlistButton productId={product.id} productTitle={product.title} />
           </div>
 
+          <div className="grid gap-2 rounded-xl border border-[var(--sand-dark)] bg-white p-4 text-xs text-[var(--charcoal)]/85 sm:grid-cols-2">
+            <p className="inline-flex items-start gap-2">
+              <ShieldCheck
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--green-strong)]"
+                aria-hidden="true"
+              />
+              <span>{t("product.trustEscrow")}</span>
+            </p>
+            <p className="inline-flex items-start gap-2">
+              <Sparkles
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--clay-strong)]"
+                aria-hidden="true"
+              />
+              <span>{t("product.trustVerified")}</span>
+            </p>
+          </div>
+
           {/* Maker card */}
           <div className="rounded-xl border border-[var(--sand-dark)] bg-[var(--sand)]/60 p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--charcoal)]/65">
@@ -234,7 +226,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
             </p>
             <Link
               href={`/artisans/${product.sellerSlug}`}
-              className="mt-1 block text-lg font-bold text-[var(--charcoal)] hover:text-[var(--clay)]"
+              className="mt-1 block text-lg font-bold text-[var(--charcoal)] hover:text-[var(--clay-strong)]"
             >
               {product.sellerShopName}
             </Link>

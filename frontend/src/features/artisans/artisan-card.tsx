@@ -64,7 +64,7 @@ export function ArtisanCard({
             </div>
 
             <h3 className="mt-1.5 truncate text-lg font-bold text-[var(--charcoal)]">
-              <Link href={`/artisans/${artisan.slug}`} className="hover:text-[var(--clay)]">
+              <Link href={`/artisans/${artisan.slug}`} className="hover:text-[var(--clay-strong)]">
                 {artisan.shopName}
               </Link>
             </h3>

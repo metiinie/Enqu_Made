@@ -1,0 +1,370 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+
+const ARTIFACT_SCREENSHOTS =
+  process.env.CAPTURE_SCREENSHOT_DIR ||
+  "C:/Users/hp/.gemini/antigravity/brain/71d37866-5d2e-41ad-a039-4bb1f2e4eb9e/scratch/screenshots";
+
+async function captureScreen(page: Page, name: string) {
+  if (process.env.CAPTURE_E2E_SCREENSHOTS !== "1") return;
+  mkdirSync(ARTIFACT_SCREENSHOTS, { recursive: true });
+  await page.screenshot({
+    path: resolve(ARTIFACT_SCREENSHOTS, `${name}.png`),
+    fullPage: true,
+  });
+}
+
+async function setRoleSession(
+  context: BrowserContext,
+  baseUrl: string,
+  roleToken: "seller-e2e" | "admin-e2e" | "buyer-e2e"
+) {
+  const host = new URL(baseUrl).hostname;
+  await context.addCookies([
+    {
+      name: "enku_session",
+      value: roleToken,
+      domain: host,
+      path: "/",
+    },
+    {
+      name: "enku_csrf",
+      value: "e2e-csrf-token",
+      domain: host,
+      path: "/",
+    },
+  ]);
+}
+
+async function assertNoHorizontalOverflow(page: Page, label: string) {
+  const metrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(
+    metrics.scrollWidth,
+    `Horizontal overflow on ${label}: scrollWidth=${metrics.scrollWidth}, clientWidth=${metrics.clientWidth}`
+  ).toBeLessThanOrEqual(metrics.clientWidth);
+}
+
+test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
+  test.describe.configure({ mode: "serial" });
+
+  test("responsive viewports 360px, 390px, 768px tablet & 1280px desktop render cleanly", async ({
+    page,
+    baseURL,
+  }) => {
+    const viewports = [
+      { name: "mobile-360", width: 360, height: 800, expectedStageLayout: "compact" },
+      { name: "mobile-390", width: 390, height: 844, expectedStageLayout: "compact" },
+      { name: "tablet-768", width: 768, height: 1024, expectedStageLayout: "wide" },
+      { name: "desktop-1280", width: 1280, height: 800, expectedStageLayout: "wide" },
+    ] as const;
+
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+
+      await page.goto("/");
+      await expect(page.locator("h1").first()).toBeVisible();
+      const stage = page.locator(".ss-stage.enku-stage").first();
+      await expect(stage).toBeVisible();
+      await expect(stage).toHaveAttribute("data-layout", vp.expectedStageLayout);
+      await assertNoHorizontalOverflow(page, `/ (${vp.name})`);
+      if (vp.name === "mobile-360" || vp.name === "desktop-1280") {
+        await captureScreen(page, `home-${vp.name}`);
+      }
+
+      for (const route of ["/shop", "/how-rankings-work", "/become-a-seller"]) {
+        await page.goto(route);
+        await expect(page.locator("h1").first()).toBeVisible();
+        await assertNoHorizontalOverflow(page, `${route} (${vp.name})`);
+      }
+
+      await page.goto("/products/addis-terracotta-jebena");
+      await expect(page.locator("h1")).toContainText("Addis Terracotta Jebena");
+      await assertNoHorizontalOverflow(page, `product (${vp.name})`);
+      if (vp.name === "mobile-390" || vp.name === "tablet-768") {
+        await captureScreen(page, `product-${vp.name}`);
+      }
+    }
+
+    expect(baseURL).toBeTruthy();
+  });
+
+  test("reduced-motion settles StageShow immediately to its poster frame", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+
+    const stage = page.locator(".ss-stage.enku-stage").first();
+    await expect(stage).toBeVisible();
+    await expect(stage).toHaveAttribute("data-still", "");
+    await expect(stage).toContainText("In bag");
+    await expect(stage).toContainText("Paid · Escrow protected");
+    await captureScreen(page, "home-reduced-motion");
+  });
+
+  test("StageShow animates on desktop, adapts across resize, and navigates cleanly to /shop", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+
+    const stage = page.locator(".ss-stage.enku-stage").first();
+    await expect(stage).toHaveAttribute("data-layout", "wide");
+    await expect(stage).toContainText("Paid · Escrow protected", { timeout: 6000 });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(stage).toHaveAttribute("data-layout", "compact");
+    await assertNoHorizontalOverflow(page, "/ resized 390px");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(stage).toHaveAttribute("data-layout", "wide");
+
+    await page.locator('a[href="/shop?category=pottery"]').first().click();
+    await expect(page).toHaveURL(/\/shop\?category=pottery/);
+    await expect(page.locator("h1")).toBeVisible();
+    await expect(page.getByText("Addis Terracotta Jebena").first()).toBeVisible();
+  });
+
+  test("product gallery supports thumbnail switching, prev/next buttons, keyboard, zoom modal & mobile target sizes", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/products/addis-terracotta-jebena");
+
+    await expect(page.getByText("1 / 3")).toBeVisible();
+
+    const nextBtn = page.getByRole("button", { name: "Next product photo" });
+    const nextBox = await nextBtn.boundingBox();
+    expect(nextBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(nextBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    await nextBtn.click();
+    await expect(page.getByText("2 / 3")).toBeVisible();
+
+    await page.getByRole("button", { name: "View product photo 3 of 3" }).click();
+    await expect(page.getByText("3 / 3")).toBeVisible();
+
+    await page.getByRole("region", { name: "Addis Terracotta Jebena" }).press("ArrowLeft");
+    await expect(page.getByText("2 / 3")).toBeVisible();
+
+    await page.getByRole("button", { name: "Zoom product photo" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
+
+  test("seller dashboard charts, inventory filters & loading/error/empty/success API states work cleanly", async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await setRoleSession(context, baseURL!, "seller-e2e");
+    const page = await context.newPage();
+
+    await page.goto("/seller");
+    await expect(page.getByText("Revenue & Fee Allocation")).toBeVisible();
+    await expect(page.getByText("Net Sales by Ranking Period (EAT)")).toBeVisible();
+    await expect(page.getByText("EM-2026-1042")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/seller desktop");
+    await captureScreen(page, "seller-1280");
+
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page, "/seller mobile 360px");
+    await captureScreen(page, "seller-360");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/seller/performance");
+    await expect(page.getByText("Earned Artisan Badges")).toBeVisible();
+    await expect(page.getByText("Net Sales by Ranking Period (EAT)")).toBeVisible();
+
+    // Test /seller/products client states: Error + Retry -> Empty -> Populated + Filter Tabs
+    let productCallCount = 0;
+    await page.route("**/api/v1/seller/products", async (route) => {
+      productCallCount += 1;
+      if (productCallCount === 1) {
+        await new Promise((r) => setTimeout(r, 200));
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: { code: "SERVER_ERROR", message: "Inventory timeout" } }),
+        });
+        return;
+      }
+      if (productCallCount === 2) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: "[]",
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.goto("/seller/products");
+    await expect(page.locator('[aria-busy="true"]')).toBeVisible();
+    await expect(page.getByRole("alert")).toContainText("Inventory timeout");
+
+    // Retry -> hits empty state
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByText("You have not created any product listings yet.")).toBeVisible();
+
+    // Reload -> hits populated state & filter tabs
+    await page.reload();
+    await expect(page.getByRole("button", { name: /Low \/ out of stock/ })).toBeVisible();
+    await page.getByRole("button", { name: /Low \/ out of stock/ }).click();
+    await expect(page.getByText("Lalibela Coiled Mesob Basket")).toBeVisible();
+    await expect(page.getByText("Handwoven Dorze Netela")).toBeHidden();
+
+    await context.close();
+  });
+
+  test("admin dashboard operational queues, analytics & /admin/reports loading/error/empty/success states", async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await setRoleSession(context, baseURL!, "admin-e2e");
+    const page = await context.newPage();
+
+    await page.goto("/admin");
+    await expect(page.getByText("Operational Queues Requiring Action")).toBeVisible();
+    await expect(page.getByText("Orders by Lifecycle Status")).toBeVisible();
+    await expect(page.getByText("Best-Selling Categories Share")).toBeVisible();
+    await expect(page.getByText("Axum Loom Workshop")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin desktop");
+    await captureScreen(page, "admin-1280");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertNoHorizontalOverflow(page, "/admin mobile 390px");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    let reportAttempt = 0;
+    await page.route("**/api/v1/admin/reports", async (route) => {
+      reportAttempt += 1;
+      if (reportAttempt === 1) {
+        await new Promise((r) => setTimeout(r, 200));
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: { code: "BACKEND_DOWN", message: "Reports unavailable" } }),
+        });
+        return;
+      }
+      if (reportAttempt === 2) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            grossPaidMerchandiseMinor: 0,
+            deliveryFeesCollectedMinor: 0,
+            processedRefundsMinor: 0,
+            netDeliveredMerchandiseMinor: 0,
+            platformFeesEarnedMinor: 0,
+            payoutsPaidMinor: 0,
+            ordersByStatus: {},
+            approvedSellersCount: 0,
+            publishedProductsCount: 0,
+            topCategories: [],
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.goto("/admin/reports");
+    await expect(page.locator('[aria-busy="true"]')).toBeVisible();
+    await expect(page.getByRole("alert")).toContainText("Reports unavailable");
+
+    // Retry -> empty analytics view
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByText("No order records yet.")).toBeVisible();
+    await expect(page.getByText("No delivered sales yet.")).toBeVisible();
+
+    // Reload -> full populated reports
+    await page.reload();
+    await expect(page.getByText("Orders by Lifecycle Status")).toBeVisible();
+    await expect(page.getByText("64 (69%)")).toBeVisible();
+
+    await context.close();
+  });
+
+  test("checkout progress bar, trustworthy fee quote error/success & payment result states", async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await setRoleSession(context, baseURL!, "buyer-e2e");
+    const page = await context.newPage();
+
+    // Test Checkout quote error + recovery
+    let quoteCall = 0;
+    await page.route("**/api/v1/checkout/quote", async (route) => {
+      quoteCall += 1;
+      if (quoteCall === 1) {
+        await route.fulfill({
+          status: 422,
+          contentType: "application/json",
+          body: JSON.stringify({
+            error: {
+              code: "DELIVERY_NOT_AVAILABLE",
+              message: "Selected city requires a supported zone.",
+            },
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.goto("/checkout");
+    await expect(page.getByText("Step 2 of 4")).toBeVisible();
+    await expect(page.getByRole("alert")).toContainText("Selected city requires a supported zone.");
+
+    await page.unroute("**/api/v1/checkout/quote");
+    await page.reload();
+    await expect(page.getByText("Addis Ababa Metro")).toBeVisible();
+    await expect(
+      page.getByText(/Amounts are computed server-side in ETB/)
+    ).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/checkout mobile 390px");
+    await captureScreen(page, "checkout-390");
+
+    // Test Checkout Result: loading -> error -> retry -> PAID receipt
+    let verifyCall = 0;
+    await page.route("**/api/v1/checkout/verify", async (route) => {
+      verifyCall += 1;
+      if (verifyCall === 1) {
+        await new Promise((r) => setTimeout(r, 200));
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({
+            error: { code: "GATEWAY_TIMEOUT", message: "Payment check timed out" },
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.goto("/checkout/result?txRef=tx-e2e-paid-001");
+    await expect(page.locator('[aria-busy="true"]')).toBeVisible();
+    await expect(page.getByRole("alert")).toContainText("Payment check timed out");
+
+    await page.getByRole("button", { name: "Re-check payment status" }).click();
+    await expect(page.getByText("Order Receipt Summary")).toBeVisible();
+    await expect(page.getByText("EM-2026-1099")).toBeVisible();
+    await expect(page.getByText("Step 4 of 4")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/checkout/result mobile 390px");
+    await captureScreen(page, "checkout-result-390");
+
+    await context.close();
+  });
+});
