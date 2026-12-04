@@ -9,9 +9,10 @@ const ARTIFACT_SCREENSHOTS =
 async function captureScreen(page: Page, name: string) {
   if (process.env.CAPTURE_E2E_SCREENSHOTS !== "1") return;
   mkdirSync(ARTIFACT_SCREENSHOTS, { recursive: true });
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
     path: resolve(ARTIFACT_SCREENSHOTS, `${name}.png`),
-    fullPage: true,
+    fullPage: name.includes("seller") || name.includes("admin") || name.includes("checkout"),
   });
 }
 

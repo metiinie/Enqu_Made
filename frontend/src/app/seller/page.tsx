@@ -129,7 +129,7 @@ export default async function SellerDashboardOverviewPage() {
         ) : (
           <ul className="mt-4 divide-y divide-[var(--sand)]">
             {dash.lowStockProducts.map((item) => {
-              const barPct = item.stock <= 0 ? 4 : Math.min(100, item.stock * 20);
+              const barPct = item.stock <= 0 ? 0 : Math.min(100, item.stock * 20);
               return (
                 <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div className="min-w-0 flex-1 space-y-1">
@@ -143,12 +143,14 @@ export default async function SellerDashboardOverviewPage() {
                       {item.stock === 0 ? t("card.outOfStock") : `${item.stock} remaining`} ·{" "}
                       {item.status}
                     </p>
-                    <div className="h-1.5 w-40 max-w-full overflow-hidden rounded-full bg-[var(--sand)]">
+                    <div
+                      className={cn(
+                        "h-1.5 w-40 max-w-full overflow-hidden rounded-full",
+                        item.stock === 0 ? "bg-[var(--danger)]/20" : "bg-[var(--sand)]"
+                      )}
+                    >
                       <div
-                        className={cn(
-                          "h-full rounded-full",
-                          item.stock === 0 ? "bg-[var(--danger)]" : "bg-[var(--gold)]"
-                        )}
+                        className="h-full rounded-full bg-[var(--gold)]"
                         style={{ width: `${barPct}%` }}
                       />
                     </div>

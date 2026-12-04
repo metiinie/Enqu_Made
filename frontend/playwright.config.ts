@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { defineConfig, devices, chromium } from "@playwright/test";
 
 const externalBaseUrl = process.env.PLAYWRIGHT_BASE_URL;
@@ -8,11 +9,29 @@ function resolveLaunchOptions() {
   if (existsSync(chromium.executablePath())) {
     return {};
   }
-  if (
-    process.platform === "win32" &&
-    existsSync("C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe")
-  ) {
-    return { launchOptions: { channel: "chrome" as const } };
+  if (process.platform === "win32") {
+    const cacheDir =
+      process.env.PLAYWRIGHT_BROWSERS_PATH ??
+      (process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, "ms-playwright") : "");
+    if (cacheDir && existsSync(cacheDir)) {
+      const shellDir = readdirSync(cacheDir).find((name) =>
+        name.startsWith("chromium_headless_shell-")
+      );
+      if (shellDir) {
+        const candidate = join(
+          cacheDir,
+          shellDir,
+          "chrome-headless-shell-win64",
+          "chrome-headless-shell.exe"
+        );
+        if (existsSync(candidate)) {
+          return { launchOptions: { executablePath: candidate } };
+        }
+      }
+    }
+    if (existsSync("C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe")) {
+      return { launchOptions: { channel: "chrome" as const } };
+    }
   }
   return {};
 }

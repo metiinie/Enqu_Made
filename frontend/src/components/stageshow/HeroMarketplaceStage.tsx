@@ -134,7 +134,7 @@ export function HeroMarketplaceStage() {
                       </Badge>
                     </div>
 
-                    <Card pad="small" gap={10}>
+                    <Card pad="small" gap={8}>
                       <div
                         style={{
                           display: "flex",
@@ -145,8 +145,8 @@ export function HeroMarketplaceStage() {
                         <div
                           className="enku-ss-swatch--clay"
                           style={{
-                            width: isCompact ? 48 : 60,
-                            height: isCompact ? 48 : 60,
+                            width: isCompact ? 44 : 60,
+                            height: isCompact ? 44 : 60,
                             borderRadius: 10,
                             flexShrink: 0,
                             display: "grid",
@@ -154,7 +154,7 @@ export function HeroMarketplaceStage() {
                           }}
                         >
                           <Package
-                            size={isCompact ? 20 : 24}
+                            size={isCompact ? 18 : 24}
                             aria-hidden="true"
                             style={{ color: "var(--clay-strong)" }}
                           />
@@ -176,36 +176,78 @@ export function HeroMarketplaceStage() {
                               fontSize: 11,
                               color: "var(--ss-text)",
                               margin: "3px 0 0",
+                              whiteSpace: isCompact ? "nowrap" : "normal",
+                              overflow: isCompact ? "hidden" : "visible",
+                              textOverflow: isCompact ? "ellipsis" : "clip",
                             }}
                           >
                             {t("stageshow.heroItemPotterySub")}
                           </p>
-                          <p
+                          {!isCompact && (
+                            <p
+                              style={{
+                                fontSize: 12.5,
+                                fontWeight: 700,
+                                color: "var(--ss-accent-text)",
+                                margin: "5px 0 0",
+                              }}
+                            >
+                              ETB 1,450
+                            </p>
+                          )}
+                        </div>
+                        {!isCompact && (
+                          <Button
+                            data-target="add-btn"
+                            variant={s.added ? "secondary" : "primary"}
+                            size="medium"
+                            icon={
+                              s.added ? (
+                                <Check size={12} aria-hidden="true" />
+                              ) : (
+                                <ShoppingBag size={12} aria-hidden="true" />
+                              )
+                            }
+                          >
+                            {s.added ? t("stageshow.heroAdded") : t("stageshow.heroAdd")}
+                          </Button>
+                        )}
+                      </div>
+                      {isCompact && (
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 8,
+                            paddingTop: 2,
+                          }}
+                        >
+                          <span
                             style={{
                               fontSize: 12.5,
                               fontWeight: 700,
                               color: "var(--ss-accent-text)",
-                              margin: "5px 0 0",
                             }}
                           >
                             ETB 1,450
-                          </p>
+                          </span>
+                          <Button
+                            data-target="add-btn"
+                            variant={s.added ? "secondary" : "primary"}
+                            size="small"
+                            icon={
+                              s.added ? (
+                                <Check size={12} aria-hidden="true" />
+                              ) : (
+                                <ShoppingBag size={12} aria-hidden="true" />
+                              )
+                            }
+                          >
+                            {s.added ? t("stageshow.heroAdded") : t("stageshow.heroAdd")}
+                          </Button>
                         </div>
-                        <Button
-                          data-target="add-btn"
-                          variant={s.added ? "secondary" : "primary"}
-                          size={isCompact ? "small" : "medium"}
-                          icon={
-                            s.added ? (
-                              <Check size={12} aria-hidden="true" />
-                            ) : (
-                              <ShoppingBag size={12} aria-hidden="true" />
-                            )
-                          }
-                        >
-                          {s.added ? t("stageshow.heroAdded") : t("stageshow.heroAdd")}
-                        </Button>
-                      </div>
+                      )}
                     </Card>
 
                     {!isCompact && (
