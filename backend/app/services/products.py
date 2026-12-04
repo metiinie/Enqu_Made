@@ -5,16 +5,27 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.auth.guards import assert_owns
 from app.core.cache import invalidate_public_cache
 from app.core.dates import now_utc
-from app.core.errors import ForbiddenError, NotFoundError, ValidationAppError
+from app.core.exceptions import (
+    ForbiddenError,
+    NotFoundError,
+    ValidationAppError,
+    assert_owns,
+)
 from app.core.geo import normalize_city_key
 from app.core.money import CURRENCY, ensure_positive_minor
 from app.core.slug import slugify
 from app.models.catalogue import Category, Product, ProductImage
-from app.models.commerce import DeliveryZone
-from app.models.enums import ProductStatus, ReviewStatus, SellerStatus, UserStatus
+from app.models.commerce import DeliveryZone, Order, OrderItem
+from app.models.enums import (
+    ItemStatus,
+    PaymentStatus,
+    ProductStatus,
+    ReviewStatus,
+    SellerStatus,
+    UserStatus,
+)
 from app.models.seller import SellerProfile
 from app.models.trust import Review
 from app.models.user import User
@@ -33,6 +44,7 @@ from app.schemas.catalogue import (
 )
 from app.services import settings as settings_service
 from app.services.audit import record_audit
+from app.services.emails import enqueue_email
 from app.services.notifications import send_product_moderation_email
 
 
@@ -308,7 +320,8 @@ def create_seller_product(
     for url, alt, pos in validated_images:
         db.add(ProductImage(product_id=product.id, url=url, alt=alt, position=pos))
 
-    db.commit()
+    db.flush()
+    db.expire(product, ["images"])
     invalidate_public_cache()
     return _load_seller_product(db, product.id, seller.id)
 
@@ -331,7 +344,7 @@ def update_seller_product(
         cleaned_title = data.title.strip()
         if len(cleaned_title) < 2:
             raise ValidationAppError("Title must be at least 2 characters.")
-        if cleaned_title != product.title:
+        if cleaned_title != product.title and product.published_at is None:
             product.slug = _unique_product_slug(db, cleaned_title, exclude_id=product.id)
         product.title = cleaned_title
 
@@ -380,7 +393,9 @@ def update_seller_product(
         product.status = ProductStatus.DRAFT
         product.status_reason = None
 
-    db.commit()
+    db.flush()
+    if data.images is not None:
+        db.expire(product, ["images"])
     invalidate_public_cache()
     return _load_seller_product(db, product.id, seller.id)
 
@@ -398,7 +413,7 @@ def publish_seller_product(db: Session, *, product_id: str, seller: SellerProfil
     product.status_reason = None
     if set_published and product.published_at is None:
         product.published_at = now_utc()
-    db.commit()
+    db.flush()
     invalidate_public_cache()
     return _load_seller_product(db, product.id, seller.id)
 
@@ -408,15 +423,45 @@ def pause_seller_product(db: Session, *, product_id: str, seller_id: str) -> Pro
     if product.status != ProductStatus.PUBLISHED:
         raise ValidationAppError("Only published products can be paused.")
     product.status = ProductStatus.PAUSED
-    db.commit()
+    db.flush()
+    invalidate_public_cache()
     return _load_seller_product(db, product.id, seller_id)
+
+
+def resume_seller_product(db: Session, *, product_id: str, seller: SellerProfile) -> Product:
+    product = _load_seller_product(db, product_id, seller.id)
+    if seller.status != SellerStatus.APPROVED:
+        raise ForbiddenError(
+            "Only approved sellers can resume products.",
+            code="SELLER_NOT_APPROVED",
+        )
+    if product.status != ProductStatus.PAUSED:
+        raise ValidationAppError("Only paused products can be resumed.")
+    if product.price_minor <= 0:
+        raise ValidationAppError("Product price must be greater than ETB 0 before resuming.")
+    if len(product.images) == 0:
+        raise ValidationAppError("Add at least one product image before resuming.")
+    _require_active_category(db, product.category_id)
+
+    if product.published_at is not None and not product.status_reason:
+        product.status = ProductStatus.PUBLISHED
+    else:
+        target_status, set_published = _resolve_publish_status(db, seller)
+        product.status = target_status
+        product.status_reason = None
+        if set_published and product.published_at is None:
+            product.published_at = now_utc()
+
+    db.flush()
+    invalidate_public_cache()
+    return _load_seller_product(db, product.id, seller.id)
 
 
 def delete_seller_product(db: Session, *, product_id: str, seller_id: str) -> None:
     product = _load_seller_product(db, product_id, seller_id)
     product.deleted_at = now_utc()
     product.status = ProductStatus.PAUSED
-    db.commit()
+    db.flush()
     invalidate_public_cache()
 
 
@@ -516,7 +561,24 @@ def moderate_product(
             "sellerId": product.seller_id,
         },
     )
-    db.commit()
+    enqueue_email(
+        db,
+        to_email=product.seller.user.email,
+        subject=f"Product moderation update: {product.title} ({product.status.value})",
+        template="product.moderated",
+        body_text=(
+            f"Hello {product.seller.user.name},\n\n"
+            f"Your product '{product.title}' is now {product.status.value}."
+            + (f"\nReason: {cleaned_reason}\n" if cleaned_reason else "\n")
+        ),
+        payload={
+            "productId": product.id,
+            "status": product.status.value,
+            "reason": cleaned_reason,
+        },
+    )
+    db.flush()
+    invalidate_public_cache()
 
     send_product_moderation_email(
         mailer,
@@ -535,6 +597,7 @@ def list_public_products(
     q: str | None = None,
     category_slug: str | None = None,
     city: str | None = None,
+    region: str | None = None,
     min_price_minor: int | None = None,
     max_price_minor: int | None = None,
     in_stock: bool | None = None,
@@ -593,6 +656,8 @@ def list_public_products(
                 sa.func.lower(SellerProfile.city) == target_city_key,
             )
         )
+    if region and region.strip():
+        base_stmt = base_stmt.where(sa.func.lower(SellerProfile.region) == region.strip().lower())
     if min_price_minor is not None:
         base_stmt = base_stmt.where(Product.price_minor >= min_price_minor)
     if max_price_minor is not None:
@@ -605,6 +670,7 @@ def list_public_products(
     count_stmt = sa.select(sa.func.count()).select_from(base_stmt.subquery())
     total = int(db.execute(count_stmt).scalar_one())
 
+    sort_stmt = base_stmt
     order_clauses: tuple[sa.ColumnElement[Any], ...]
     if sort in ("price_asc", "priceAsc"):
         order_clauses = (Product.price_minor.asc(), Product.id.asc())
@@ -612,11 +678,68 @@ def list_public_products(
         order_clauses = (Product.price_minor.desc(), Product.id.asc())
     elif sort == "title_asc":
         order_clauses = (sa.func.lower(Product.title).asc(), Product.id.asc())
+    elif sort in ("top_rated", "topRated"):
+        min_reviews = int(settings_service.get_setting_value(db, "reviews.minCountToShowRating"))
+        rating_subq = (
+            sa.select(
+                Review.product_id.label("r_product_id"),
+                sa.case(
+                    (
+                        sa.func.count(Review.id) >= min_reviews,
+                        sa.func.avg(Review.product_stars),
+                    ),
+                    else_=-1.0,
+                ).label("qual_avg"),
+                sa.func.count(Review.id).label("r_cnt"),
+            )
+            .where(Review.status == ReviewStatus.VISIBLE)
+            .group_by(Review.product_id)
+            .subquery()
+        )
+        sort_stmt = sort_stmt.outerjoin(
+            rating_subq, Product.id == rating_subq.c.r_product_id
+        )
+        order_clauses = (
+            sa.func.coalesce(rating_subq.c.qual_avg, -1.0).desc(),
+            sa.func.coalesce(rating_subq.c.r_cnt, 0).desc(),
+            Product.published_at.desc(),
+            Product.id.asc(),
+        )
+    elif sort in ("best_selling", "bestSelling"):
+        sales_subq = (
+            sa.select(
+                OrderItem.product_id.label("s_product_id"),
+                sa.func.coalesce(
+                    sa.func.sum(
+                        OrderItem.unit_price_minor * OrderItem.quantity
+                        - OrderItem.refunded_minor
+                    ),
+                    0,
+                ).label("net_sales_minor"),
+            )
+            .join(Order, OrderItem.order_id == Order.id)
+            .where(
+                OrderItem.status == ItemStatus.DELIVERED,
+                OrderItem.rank_excluded_at.is_(None),
+                Order.payment_status == PaymentStatus.SUCCESS,
+                (OrderItem.unit_price_minor * OrderItem.quantity - OrderItem.refunded_minor) > 0,
+            )
+            .group_by(OrderItem.product_id)
+            .subquery()
+        )
+        sort_stmt = sort_stmt.outerjoin(
+            sales_subq, Product.id == sales_subq.c.s_product_id
+        )
+        order_clauses = (
+            sa.func.coalesce(sales_subq.c.net_sales_minor, 0).desc(),
+            Product.published_at.desc(),
+            Product.id.asc(),
+        )
     else:
         order_clauses = (Product.published_at.desc(), Product.id.asc())
 
     stmt = (
-        base_stmt.options(
+        sort_stmt.options(
             joinedload(Product.category),
             joinedload(Product.seller),
             selectinload(Product.images),

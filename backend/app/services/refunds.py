@@ -13,12 +13,12 @@ from datetime import timedelta
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.auth.guards import assert_owns
 from app.core.dates import coerce_utc, now_utc
-from app.core.errors import ConflictError, NotFoundError, ValidationAppError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError, assert_owns
 from app.core.money import ensure_positive_minor, etb, multiply_minor, round_half_up_ratio
 from app.models.catalogue import Product
 from app.models.commerce import Order, OrderEvent, OrderItem, Refund, Shipment
+from app.models.seller import SellerProfile
 from app.models.enums import (
     ItemStatus,
     OrderEventType,
@@ -54,7 +54,7 @@ def _load_order_for_refund(db: Session, order_id: str) -> Order:
         sa.select(Order)
         .options(
             joinedload(Order.customer),
-            selectinload(Order.items).joinedload(OrderItem.seller),
+            selectinload(Order.items).joinedload(OrderItem.seller).joinedload(SellerProfile.user),
             selectinload(Order.payments),
             selectinload(Order.shipments).selectinload(Shipment.events),
             selectinload(Order.events),
@@ -258,8 +258,33 @@ def request_customer_refund(
             note=f"Refund requested ({etb(requested_amount)}): {reason_label}",
         )
     )
-    db.commit()
-    db.refresh(refund)
+    db.flush()
+    enqueue_email(
+        db,
+        to_email=order.customer.email,
+        subject=f"Refund request received for order {order.order_number}",
+        template="refund.requested",
+        body_text=(
+            f"Hello {order.customer.name},\n\n"
+            f"We received your refund request of {etb(requested_amount)} "
+            f"for {item.title_snapshot} (order {order.order_number}).\n"
+        ),
+        payload={"orderId": order.id, "refundId": refund.id, "status": "REQUESTED"},
+    )
+    if item.seller and item.seller.user and item.seller.user.email:
+        enqueue_email(
+            db,
+            to_email=item.seller.user.email,
+            subject=f"Refund requested on order {order.order_number}",
+            template="seller.refund_requested",
+            body_text=(
+                f"Hello {item.seller.shop_name},\n\n"
+                f"A buyer requested a refund of {etb(requested_amount)} "
+                f"for '{item.title_snapshot}' on order {order.order_number}.\n"
+            ),
+            payload={"orderId": order.id, "refundId": refund.id, "sellerId": item.seller_id},
+        )
+    db.flush()
     refund.order_item = item
     return to_refund_response(refund, order.order_number)
 
@@ -377,7 +402,25 @@ def _execute_refund_approval(
         ),
         payload={"orderId": order.id, "refundId": refund.id, "status": str(refund.status)},
     )
-    db.commit()
+    if item is not None and item.seller and item.seller.user and item.seller.user.email:
+        enqueue_email(
+            db,
+            to_email=item.seller.user.email,
+            subject=f"Refund update on order {order.order_number}: {refund.status}",
+            template="seller.refund_status_changed",
+            body_text=(
+                f"Hello {item.seller.shop_name},\n\n"
+                f"A refund of {etb(refund.amount_minor)} on '{item.title_snapshot}' "
+                f"(order {order.order_number}) is now {refund.status}.\n"
+            ),
+            payload={
+                "orderId": order.id,
+                "refundId": refund.id,
+                "sellerId": item.seller_id,
+                "status": str(refund.status),
+            },
+        )
+    db.flush()
 
     send_refund_status_email(
         mailer,
@@ -491,7 +534,46 @@ def decide_admin_refund(
                 "reason": data.reason,
             },
         )
-        db.commit()
+        enqueue_email(
+            db,
+            to_email=order.customer.email,
+            subject=f"Refund update for order {order.order_number}: REJECTED",
+            template="refund.status_changed",
+            body_text=(
+                f"Hello {order.customer.name},\n\n"
+                f"Your refund request of {etb(refund_in_order.amount_minor)} "
+                f"for order {order.order_number} was rejected.\n"
+            ),
+            payload={
+                "orderId": order.id,
+                "refundId": refund_in_order.id,
+                "status": "REJECTED",
+            },
+        )
+        rej_item = (
+            next((i for i in order.items if i.id == refund_in_order.order_item_id), None)
+            if refund_in_order.order_item_id
+            else None
+        )
+        if rej_item is not None and rej_item.seller and rej_item.seller.user.email:
+            enqueue_email(
+                db,
+                to_email=rej_item.seller.user.email,
+                subject=f"Refund request rejected on order {order.order_number}",
+                template="seller.refund_status_changed",
+                body_text=(
+                    f"Hello {rej_item.seller.shop_name},\n\n"
+                    f"The refund request on '{rej_item.title_snapshot}' "
+                    f"(order {order.order_number}) was rejected.\n"
+                ),
+                payload={
+                    "orderId": order.id,
+                    "refundId": refund_in_order.id,
+                    "sellerId": rej_item.seller_id,
+                    "status": "REJECTED",
+                },
+            )
+        db.flush()
         send_refund_status_email(
             mailer,
             to_email=order.customer.email,
@@ -573,7 +655,41 @@ def mark_manual_refund_processed(
             "restock": data.restock,
         },
     )
-    db.commit()
+    enqueue_email(
+        db,
+        to_email=order.customer.email,
+        subject=f"Refund processed for order {order.order_number}",
+        template="refund.status_changed",
+        body_text=(
+            f"Hello {order.customer.name},\n\n"
+            f"Your refund of {etb(refund_in_order.amount_minor)} for order {order.order_number} "
+            "has been processed.\n"
+        ),
+        payload={
+            "orderId": order.id,
+            "refundId": refund_in_order.id,
+            "status": "PROCESSED",
+        },
+    )
+    if item is not None and item.seller and item.seller.user and item.seller.user.email:
+        enqueue_email(
+            db,
+            to_email=item.seller.user.email,
+            subject=f"Refund processed on order {order.order_number}",
+            template="seller.refund_status_changed",
+            body_text=(
+                f"Hello {item.seller.shop_name},\n\n"
+                f"A refund of {etb(refund_in_order.amount_minor)} on '{item.title_snapshot}' "
+                f"(order {order.order_number}) has been processed.\n"
+            ),
+            payload={
+                "orderId": order.id,
+                "refundId": refund_in_order.id,
+                "sellerId": item.seller_id,
+                "status": "PROCESSED",
+            },
+        )
+    db.flush()
 
     send_refund_status_email(
         mailer,

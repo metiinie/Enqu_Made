@@ -725,6 +725,34 @@ def cancel_unpaid_customer_order(
                 note="Cancelled by customer while awaiting seller acceptance; full refund created.",
             )
         )
+        enqueue_email(
+            db,
+            to_email=order.customer.email,
+            subject=f"Order {order.order_number} cancelled and refund initiated",
+            template="order.cancelled_refunded",
+            body_text=(
+                f"Hello {order.customer.name},\n\n"
+                f"Your order {order.order_number} was cancelled before seller acceptance "
+                "and a full refund has been initiated.\n"
+            ),
+            payload={"orderId": order.id, "orderNumber": order.order_number},
+        )
+        notified_seller_emails: set[str] = set()
+        for item in order.items:
+            seller_email = item.seller.user.email
+            if seller_email and seller_email not in notified_seller_emails:
+                notified_seller_emails.add(seller_email)
+                enqueue_email(
+                    db,
+                    to_email=seller_email,
+                    subject=f"Order {order.order_number} cancelled before acceptance",
+                    template="seller.order_cancelled",
+                    body_text=(
+                        f"Hello {item.seller.shop_name},\n\n"
+                        f"Customer cancelled order {order.order_number} before acceptance.\n"
+                    ),
+                    payload={"orderId": order.id, "sellerId": item.seller_id},
+                )
         db.flush()
         db.expire(order, ["items", "payments", "shipments", "events", "refunds"])
         reloaded = _load_order_with_relations(db, order.id)

@@ -16,9 +16,14 @@ from datetime import timedelta
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth.guards import assert_owns
 from app.core.dates import coerce_utc, now_utc
-from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationAppError
+from app.core.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationAppError,
+    assert_owns,
+)
 from app.models.catalogue import Product
 from app.models.commerce import OrderItem
 from app.models.enums import ItemStatus, PaymentStatus, ReviewStatus, SellerStatus, UserStatus
@@ -110,7 +115,11 @@ def create_verified_review(
     if item.seller.user_id == user.id:
         raise ForbiddenError("You cannot review your own shop.", code="SELF_REVIEW_FORBIDDEN")
 
-    if item.status != ItemStatus.DELIVERED or item.order.payment_status != PaymentStatus.SUCCESS:
+    if (
+        item.status != ItemStatus.DELIVERED
+        or item.order.payment_status != PaymentStatus.SUCCESS
+        or (item.unit_price_minor * item.quantity) <= item.refunded_minor
+    ):
         raise ValidationAppError(
             "Only delivered items from verified paid orders can be reviewed.",
             code="ITEM_NOT_DELIVERED",
@@ -158,7 +167,7 @@ def create_verified_review(
     )
 
     recompute_on_seller_change(db, item.seller_id)
-    db.commit()
+    db.flush()
 
     loaded = _load_review_with_relations(db, review.id)
     return to_public_review_item(loaded)
@@ -191,7 +200,7 @@ def update_buyer_review(
 
     db.flush()
     recompute_on_seller_change(db, review.seller_id)
-    db.commit()
+    db.flush()
 
     reloaded = _load_review_with_relations(db, review.id)
     return to_public_review_item(reloaded)
@@ -264,11 +273,17 @@ def reply_to_review_as_seller(
         ),
         payload={"reviewId": review.id, "sellerId": seller.id},
     )
-    db.commit()
+    db.flush()
     return to_public_review_item(review)
 
 
-def list_public_reviews_for_product(db: Session, product_slug: str) -> PublicReviewListResponse:
+def list_public_reviews_for_product(
+    db: Session,
+    product_slug: str,
+    *,
+    page: int = 1,
+    page_size: int = 24,
+) -> PublicReviewListResponse:
     prod = db.execute(
         sa.select(Product)
         .join(SellerProfile, Product.seller_id == SellerProfile.id)
@@ -305,15 +320,28 @@ def list_public_reviews_for_product(db: Session, product_slug: str) -> PublicRev
     avg = (
         round(sum(r.product_stars for r in rows) / cnt, 2) if cnt >= min_count and cnt > 0 else None
     )
+    eff_page = max(1, page)
+    eff_size = min(50, max(1, page_size))
+    offset = (eff_page - 1) * eff_size
+    paged = rows[offset : offset + eff_size]
     return PublicReviewListResponse(
         rating_avg=avg,
         rating_count=cnt,
         min_count_to_show_rating=min_count,
-        items=[to_public_review_item(r) for r in rows],
+        items=[to_public_review_item(r) for r in paged],
+        page=eff_page,
+        page_size=eff_size,
+        total=cnt,
     )
 
 
-def list_public_reviews_for_artisan(db: Session, seller_slug: str) -> PublicReviewListResponse:
+def list_public_reviews_for_artisan(
+    db: Session,
+    seller_slug: str,
+    *,
+    page: int = 1,
+    page_size: int = 24,
+) -> PublicReviewListResponse:
     seller = db.execute(
         sa.select(SellerProfile)
         .join(User, SellerProfile.user_id == User.id)
@@ -348,11 +376,18 @@ def list_public_reviews_for_artisan(db: Session, seller_slug: str) -> PublicRevi
     avg = (
         round(sum(r.product_stars for r in rows) / cnt, 2) if cnt >= min_count and cnt > 0 else None
     )
+    eff_page = max(1, page)
+    eff_size = min(50, max(1, page_size))
+    offset = (eff_page - 1) * eff_size
+    paged = rows[offset : offset + eff_size]
     return PublicReviewListResponse(
         rating_avg=avg,
         rating_count=cnt,
         min_count_to_show_rating=min_count,
-        items=[to_public_review_item(r) for r in rows],
+        items=[to_public_review_item(r) for r in paged],
+        page=eff_page,
+        page_size=eff_size,
+        total=cnt,
     )
 
 
@@ -420,6 +455,6 @@ def moderate_admin_review(
     )
     db.flush()
     recompute_on_seller_change(db, review.seller_id)
-    db.commit()
+    db.flush()
 
     return to_admin_review_item(review)

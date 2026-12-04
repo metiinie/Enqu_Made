@@ -29,7 +29,7 @@ from app.core.dates import (
     to_eat,
     week_bounds_eat,
 )
-from app.core.errors import NotFoundError
+from app.core.exceptions import NotFoundError
 from app.core.geo import normalize_city_key
 from app.core.money import etb, multiply_minor
 from app.models.catalogue import Category
@@ -178,7 +178,7 @@ def rebuild_period_summaries(
     paid_items = list(
         db.execute(
             sa.select(OrderItem)
-            .options(joinedload(OrderItem.product))
+            .options(joinedload(OrderItem.product), joinedload(OrderItem.shipment))
             .join(Order, OrderItem.order_id == Order.id)
             .where(
                 OrderItem.seller_id.in_(approved_ids),
@@ -206,14 +206,18 @@ def rebuild_period_summaries(
             assert acc.fulfilled_order_ids is not None
 
             ref_ts = item.delivered_at if item.delivered_at is not None else item.created_at
-            if _in_bounds(ref_ts, bounds) and item.status in {
+            was_accepted = item.status in {
                 ItemStatus.ACCEPTED,
                 ItemStatus.PREPARING,
                 ItemStatus.DISPATCHED,
                 ItemStatus.DELIVERED,
                 ItemStatus.REFUNDED,
-                ItemStatus.CANCELLED,
-            }:
+            } or (
+                item.status == ItemStatus.CANCELLED
+                and item.shipment is not None
+                and item.shipment.accepted_at is not None
+            )
+            if _in_bounds(ref_ts, bounds) and was_accepted:
                 acc.accepted_order_ids.add(item.order_id)
                 if item.delivered_at is not None and item.status in {
                     ItemStatus.DELIVERED,
@@ -446,7 +450,7 @@ def set_order_item_rank_exclusion(
         },
     )
     recompute_on_seller_change(db, item.seller_id)
-    db.commit()
+    db.flush()
 
 
 def get_public_leaderboard(
@@ -458,7 +462,12 @@ def get_public_leaderboard(
     region: str | None = None,
     reference_utc: datetime | None = None,
     limit: int = 50,
+    page: int = 1,
+    page_size: int | None = None,
 ) -> LeaderboardResponse:
+    effective_page = max(1, page)
+    effective_page_size = min(50, max(1, page_size if page_size is not None else limit))
+    offset = (effective_page - 1) * effective_page_size
     ref = reference_utc if reference_utc is not None else now_utc()
     week_start_raw = str(settings_service.get_setting_value(db, "leaderboard.weekStartsOn"))
     week_starts_on: WeekStart = "SUN" if week_start_raw == "SUN" else "MON"
@@ -490,6 +499,9 @@ def get_public_leaderboard(
                 score_enabled=score_enabled,
                 min_count_to_show_rating=min_reviews,
                 entries=[],
+                page=effective_page,
+                page_size=effective_page_size,
+                total=0,
             )
         scope = cat.id
         scope_label = cat.slug
@@ -529,13 +541,16 @@ def get_public_leaderboard(
         matching = [r for r in matching if (r.seller.region or "").lower() == target_reg]
 
     matching.sort(key=lambda r: (r.rank or 999_999, r.seller_id))
-    matching = matching[:limit]
+    total_matching = len(matching)
+    paged_rows = matching[offset : offset + effective_page_size]
 
     is_location_filtered = bool((city and city.strip()) or (region and region.strip()))
     entries: list[LeaderboardEntryResponse] = []
-    for idx, row in enumerate(matching):
+    for idx, row in enumerate(paged_rows):
         seller = row.seller
-        display_rank = idx + 1 if is_location_filtered else int(row.rank or (idx + 1))
+        display_rank = (
+            offset + idx + 1 if is_location_filtered else int(row.rank or (offset + idx + 1))
+        )
         band_label = format_sales_band(row.net_sales_minor, bands_minor)
         exact_minor = row.net_sales_minor if sales_display == "EXACT" else None
         badge_types = sorted(
@@ -576,6 +591,9 @@ def get_public_leaderboard(
         score_enabled=score_enabled,
         min_count_to_show_rating=min_reviews,
         entries=entries,
+        page=effective_page,
+        page_size=effective_page_size,
+        total=total_matching,
     )
 
 
@@ -597,7 +615,7 @@ def get_seller_performance(db: Session, seller: SellerProfile) -> SellerPerforma
     )
     if not has_any:
         rebuild_all_rankings_and_badges(db)
-        db.commit()
+        db.flush()
 
     all_rows = list(
         db.execute(

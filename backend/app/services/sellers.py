@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.core.cache import invalidate_public_cache
 from app.core.crypto import decrypt_sensitive_dict, encrypt_sensitive_dict
 from app.core.dates import EPOCH_UTC, coerce_utc, now_utc
-from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationAppError
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationAppError
 from app.core.slug import slugify
 from app.models.catalogue import Category, Product
 from app.models.commerce import Order, OrderItem
@@ -43,6 +43,7 @@ from app.schemas.seller import (
 )
 from app.services import settings as settings_service
 from app.services.audit import record_audit
+from app.services.emails import enqueue_email
 from app.services.notifications import send_seller_status_email
 
 
@@ -133,7 +134,6 @@ def to_admin_seller_item(seller: SellerProfile, storage: StorageAdapter) -> Admi
             AdminSellerDocumentItem(
                 id=doc.id,
                 kind=doc.kind,
-                file_key=doc.file_key,
                 signed_url=storage.create_signed_read_url(
                     file_key=doc.file_key, expires_seconds=300
                 ),
@@ -197,7 +197,8 @@ def submit_seller_application(
         for kind, file_key in validated_docs:
             db.add(SellerDocument(seller_id=existing.id, kind=kind, file_key=file_key))
 
-        db.commit()
+        db.flush()
+        db.expire(existing, ["documents", "categories"])
         refreshed = get_seller_profile_for_user(db, user.id)
         assert refreshed is not None
         return refreshed
@@ -221,7 +222,8 @@ def submit_seller_application(
     for kind, file_key in validated_docs:
         db.add(SellerDocument(seller_id=profile.id, kind=kind, file_key=file_key))
 
-    db.commit()
+    db.flush()
+    db.expire(profile, ["documents", "categories"])
     created = get_seller_profile_for_user(db, user.id)
     assert created is not None
     return created
@@ -243,7 +245,7 @@ def update_seller_shop(
         cleaned_name = data.shop_name.strip()
         if len(cleaned_name) < 2:
             raise ValidationAppError("Shop name must be at least 2 characters.")
-        if cleaned_name != seller.shop_name:
+        if cleaned_name != seller.shop_name and seller.approved_at is None:
             seller.slug = _unique_shop_slug(db, cleaned_name, exclude_id=seller.id)
         seller.shop_name = cleaned_name
 
@@ -271,11 +273,27 @@ def update_seller_shop(
     if data.category_ids is not None:
         seller.categories = _load_active_categories(db, data.category_ids)
 
-    db.commit()
+    db.flush()
     invalidate_public_cache()
     updated = get_seller_profile_for_user(db, user_id)
     assert updated is not None
     return updated
+
+
+def get_seller_for_admin(db: Session, seller_id: str) -> SellerProfile:
+    stmt = (
+        sa.select(SellerProfile)
+        .options(
+            joinedload(SellerProfile.user),
+            selectinload(SellerProfile.categories),
+            selectinload(SellerProfile.documents),
+        )
+        .where(SellerProfile.id == seller_id)
+    )
+    seller = db.execute(stmt).scalar_one_or_none()
+    if seller is None:
+        raise NotFoundError("Seller profile not found.")
+    return seller
 
 
 def list_sellers_for_admin(
@@ -414,7 +432,24 @@ def decide_seller_application(
             "reason": cleaned_reason,
         },
     )
-    db.commit()
+    enqueue_email(
+        db,
+        to_email=seller.user.email,
+        subject=f"Seller shop application update: {seller.shop_name} ({seller.status.value})",
+        template="seller.status_changed",
+        body_text=(
+            f"Hello {seller.user.name},\n\n"
+            f"Your shop '{seller.shop_name}' status is now {seller.status.value}."
+            + (f"\nNote: {cleaned_reason}\n" if cleaned_reason else "\n")
+        ),
+        payload={
+            "sellerId": seller.id,
+            "status": seller.status.value,
+            "reason": cleaned_reason,
+        },
+    )
+    db.flush()
+    invalidate_public_cache()
 
     send_seller_status_email(
         mailer,
@@ -538,9 +573,10 @@ def list_public_artisans(
     q: str | None = None,
     category_slug: str | None = None,
     city: str | None = None,
+    region: str | None = None,
     limit: int = 24,
     offset: int = 0,
-) -> list[PublicArtisanSummary]:
+) -> tuple[list[PublicArtisanSummary], int]:
     stmt = (
         sa.select(SellerProfile)
         .join(User, SellerProfile.user_id == User.id)
@@ -560,8 +596,15 @@ def list_public_artisans(
         )
     if city:
         stmt = stmt.where(sa.func.lower(SellerProfile.city) == city.strip().lower())
+    if region and region.strip():
+        stmt = stmt.where(sa.func.lower(SellerProfile.region) == region.strip().lower())
     if category_slug:
         stmt = stmt.join(SellerProfile.categories).where(Category.slug == category_slug.strip())
+
+    count_stmt = sa.select(sa.func.count(sa.distinct(SellerProfile.id))).select_from(
+        stmt.subquery()
+    )
+    total = int(db.execute(count_stmt).scalar_one())
 
     stmt = (
         stmt.order_by(SellerProfile.approved_at.desc(), SellerProfile.id.asc())
@@ -569,7 +612,7 @@ def list_public_artisans(
         .offset(offset)
     )
     rows = list(db.execute(stmt).scalars().unique().all())
-    return build_public_artisan_summaries(db, rows)
+    return build_public_artisan_summaries(db, rows), total
 
 
 def get_public_artisan_by_slug(db: Session, slug: str) -> SellerProfile:
@@ -623,8 +666,19 @@ def update_seller_payout_method(
         "accountNumber": data.account_number.strip(),
     }
     seller.payout_info = encrypt_sensitive_dict(plain)
-    db.commit()
-    db.refresh(seller)
+    record_audit(
+        db,
+        actor_id=seller.user_id,
+        action="seller.payout_method_updated",
+        entity_type="SellerProfile",
+        entity_id=seller.id,
+        details={
+            "method": plain["method"],
+            "bankOrProvider": plain["bankOrProvider"],
+            "maskedAccountNumber": _mask_account_number(plain["accountNumber"]),
+        },
+    )
+    db.flush()
     return get_seller_payout_method(seller)
 
 
@@ -657,7 +711,7 @@ def get_seller_document_signed_url(
         entity_id=doc.id,
         details={"sellerId": seller_id, "kind": doc.kind},
     )
-    db.commit()
+    db.flush()
     return AdminSellerDocumentUrlResponse(
         id=doc.id,
         kind=doc.kind,
