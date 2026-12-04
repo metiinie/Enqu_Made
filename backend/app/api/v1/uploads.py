@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.guards import require_user, verify_csrf_origin
 from app.core.errors import ForbiddenError, ValidationAppError
+from app.core.rate_limit import rate_limit
 from app.db.session import get_db
 from app.models.enums import Role
 from app.models.user import User
@@ -59,7 +60,11 @@ class LocalUploadResult(CamelModel):
     content_type: str | None = None
 
 
-@router.post("/sign", response_model=SignUploadResponse)
+@router.post(
+    "/sign",
+    response_model=SignUploadResponse,
+    dependencies=[Depends(rate_limit("uploads.sign", limit=30, window_seconds=300))],
+)
 def sign_upload(
     payload: SignUploadRequest,
     user: User = Depends(require_user),

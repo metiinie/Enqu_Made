@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.auth.guards import require_user
@@ -46,10 +46,28 @@ def edit_review(
 
 
 @router.get("/products/{slug}/reviews", response_model=PublicReviewListResponse)
-def get_product_reviews(slug: str, db: Session = Depends(get_db)) -> PublicReviewListResponse:
-    return reviews_service.list_public_reviews_for_product(db, slug)
+def get_product_reviews(
+    slug: str,
+    response: Response,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=24, alias="pageSize", ge=1, le=50),
+    db: Session = Depends(get_db),
+) -> PublicReviewListResponse:
+    response.headers["Cache-Control"] = "public, max-age=10, stale-while-revalidate=30"
+    return reviews_service.list_public_reviews_for_product(
+        db, slug, page=page, page_size=page_size
+    )
 
 
 @router.get("/artisans/{slug}/reviews", response_model=PublicReviewListResponse)
-def get_artisan_reviews(slug: str, db: Session = Depends(get_db)) -> PublicReviewListResponse:
-    return reviews_service.list_public_reviews_for_artisan(db, slug)
+def get_artisan_reviews(
+    slug: str,
+    response: Response,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=24, alias="pageSize", ge=1, le=50),
+    db: Session = Depends(get_db),
+) -> PublicReviewListResponse:
+    response.headers["Cache-Control"] = "public, max-age=10, stale-while-revalidate=30"
+    return reviews_service.list_public_reviews_for_artisan(
+        db, slug, page=page, page_size=page_size
+    )

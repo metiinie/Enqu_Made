@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.orm import Session
 
+from app.auth.csrf import verify_csrf
 from app.auth.guards import require_user
 from app.db.session import get_db
 from app.models.user import User
@@ -67,6 +68,8 @@ def merge_cart(
 @router.post("/quote", response_model=CartResponse)
 def quote_guest_cart(
     payload: CartQuoteRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> CartResponse:
+    verify_csrf(request)
     return cart_service.quote_guest_cart(db, payload.items)

@@ -576,7 +576,7 @@ def list_public_artisans(
     region: str | None = None,
     limit: int = 24,
     offset: int = 0,
-) -> tuple[list[PublicArtisanSummary], int]:
+) -> list[PublicArtisanSummary]:
     stmt = (
         sa.select(SellerProfile)
         .join(User, SellerProfile.user_id == User.id)
@@ -601,18 +601,13 @@ def list_public_artisans(
     if category_slug:
         stmt = stmt.join(SellerProfile.categories).where(Category.slug == category_slug.strip())
 
-    count_stmt = sa.select(sa.func.count(sa.distinct(SellerProfile.id))).select_from(
-        stmt.subquery()
-    )
-    total = int(db.execute(count_stmt).scalar_one())
-
     stmt = (
         stmt.order_by(SellerProfile.approved_at.desc(), SellerProfile.id.asc())
         .limit(limit)
         .offset(offset)
     )
     rows = list(db.execute(stmt).scalars().unique().all())
-    return build_public_artisan_summaries(db, rows), total
+    return build_public_artisan_summaries(db, rows)
 
 
 def get_public_artisan_by_slug(db: Session, slug: str) -> SellerProfile:

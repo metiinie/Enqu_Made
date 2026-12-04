@@ -25,7 +25,9 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/enku_made
+      SECRET_KEY: ci-secret-key-at-least-32-chars-long-enku-made
       SESSION_SECRET: ci-session-secret-at-least-32-chars-long
+      ENCRYPTION_KEY: ci-encryption-key-at-least-32-chars-long
       CRON_SECRET: ci-cron-secret-at-least-16-chars
       PAYMENT_WEBHOOK_SECRET: ci-payment-webhook-secret-32-chars
     defaults:

@@ -162,6 +162,7 @@ def update_my_product(
 
 
 @router.post("/seller/products/{product_id}/publish", response_model=SellerProductResponse)
+@router.post("/seller/products/{product_id}/submit", response_model=SellerProductResponse)
 def publish_my_product(
     product_id: str,
     seller: SellerProfile = Depends(require_approved_seller),
@@ -180,6 +181,16 @@ def pause_my_product(
     profile = _require_seller_profile(db, user)
     paused = products_service.pause_seller_product(db, product_id=product_id, seller_id=profile.id)
     return products_service.to_seller_product_response(paused)
+
+
+@router.post("/seller/products/{product_id}/resume", response_model=SellerProductResponse)
+def resume_my_product(
+    product_id: str,
+    seller: SellerProfile = Depends(require_approved_seller),
+    db: Session = Depends(get_db),
+) -> SellerProductResponse:
+    resumed = products_service.resume_seller_product(db, product_id=product_id, seller=seller)
+    return products_service.to_seller_product_response(resumed)
 
 
 @router.delete("/seller/products/{product_id}", status_code=status.HTTP_204_NO_CONTENT)

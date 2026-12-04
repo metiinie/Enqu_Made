@@ -31,9 +31,11 @@ from app.services import users as users_service
 from app.services import wishlist as wishlist_service
 
 router = APIRouter(prefix="/account", tags=["account"])
+wishlist_router = APIRouter(prefix="/wishlist", tags=["wishlist"])
 
 
 @router.get("/wishlist", response_model=list[PublicProductSummary])
+@wishlist_router.get("", response_model=list[PublicProductSummary])
 def get_my_wishlist(
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
@@ -46,6 +48,9 @@ def get_my_wishlist(
 
 
 @router.post("/wishlist/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.put("/wishlist/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+@wishlist_router.put("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+@wishlist_router.post("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
 def save_wishlist_item(
     product_id: str,
     user: User = Depends(require_user),
@@ -56,6 +61,7 @@ def save_wishlist_item(
 
 
 @router.delete("/wishlist/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+@wishlist_router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_wishlist_item(
     product_id: str,
     user: User = Depends(require_user),

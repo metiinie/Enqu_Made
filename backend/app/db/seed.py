@@ -753,6 +753,18 @@ def seed_full_marketplace(db: Session) -> dict[str, int]:
                 None,
                 None,
             ),
+            (
+                "EM-261106-SEED06",
+                "seed-idem-6",
+                OrderStatus.CANCELLED,
+                ItemStatus.CANCELLED,
+                "clay-incense-burner-girgira",
+                1,
+                0,
+                None,
+                None,
+                None,
+            ),
         )
 
         for (
@@ -784,11 +796,12 @@ def seed_full_marketplace(db: Session) -> dict[str, int]:
                 now - timedelta(days=1) if item_status == ItemStatus.DELIVERED else None
             )
 
+            is_cancelled = ord_status == OrderStatus.CANCELLED
             order = Order(
                 order_number=order_num,
                 customer_id=customer.id,
                 status=ord_status,
-                payment_status=PaymentStatus.SUCCESS,
+                payment_status=PaymentStatus.FAILED if is_cancelled else PaymentStatus.SUCCESS,
                 subtotal_minor=line_gross,
                 delivery_fee_minor=0,
                 discount_minor=0,
@@ -797,15 +810,18 @@ def seed_full_marketplace(db: Session) -> dict[str, int]:
                 shipping_address=addr_snapshot,
                 idempotency_key=idem_key,
                 placed_at=placed_time,
+                cancelled_at=placed_time + timedelta(hours=1) if is_cancelled else None,
+                cancel_reason="Cancelled before seller acceptance" if is_cancelled else None,
             )
             db.add(order)
             db.flush()
 
-            ship_status = (
-                ShipmentStatus.DELIVERED
-                if item_status == ItemStatus.DELIVERED
-                else ShipmentStatus.ACCEPTED
-            )
+            if is_cancelled:
+                ship_status = ShipmentStatus.CANCELLED
+            elif item_status == ItemStatus.DELIVERED:
+                ship_status = ShipmentStatus.DELIVERED
+            else:
+                ship_status = ShipmentStatus.ACCEPTED
             shipment = Shipment(
                 order_id=order.id,
                 seller_id=product.seller_id,
@@ -815,9 +831,10 @@ def seed_full_marketplace(db: Session) -> dict[str, int]:
                     f"ETH-SEED-{order_num[-4:]}" if item_status == ItemStatus.DELIVERED else None
                 ),
                 status=ship_status,
-                accepted_at=placed_time + timedelta(hours=2),
+                accepted_at=None if is_cancelled else placed_time + timedelta(hours=2),
                 dispatched_at=delivered_time - timedelta(hours=6) if delivered_time else None,
                 delivered_at=delivered_time,
+                cancelled_at=placed_time + timedelta(hours=1) if is_cancelled else None,
             )
             db.add(shipment)
             db.flush()
@@ -845,7 +862,7 @@ def seed_full_marketplace(db: Session) -> dict[str, int]:
                 provider_ref=f"mock_seed_ref_{order_num.lower()}",
                 amount_minor=line_gross,
                 currency="ETB",
-                status=PaymentStatus.SUCCESS,
+                status=PaymentStatus.FAILED if is_cancelled else PaymentStatus.SUCCESS,
                 verified_at=placed_time,
             )
             db.add(payment)
@@ -929,9 +946,14 @@ def main(argv: list[str] | None = None) -> None:
         help="Alias for --demo.",
     )
     args = parser.parse_args(argv if argv is not None else sys.argv[1:])
+    app_env = os.getenv("APP_ENV", "development").strip().lower()
+    if app_env == "production" and (args.demo or args.full):
+        raise RuntimeError(
+            "Demo seed data (--demo / --full) cannot be loaded when APP_ENV=production."
+        )
 
     with SessionLocal() as db:
-        if args.admin and not (args.demo or args.full):
+        if args.admin or (app_env == "production" and not (args.demo or args.full)):
             summary = seed_phase1(db, admin_only=True)
         else:
             base_summary = seed_phase1(db, admin_only=False)

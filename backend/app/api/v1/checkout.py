@@ -6,6 +6,7 @@ from app.auth.guards import assert_owns, require_user
 from app.core.cache import cached_public_read
 from app.core.config import get_settings
 from app.core.errors import ForbiddenError, NotFoundError
+from app.core.rate_limit import rate_limit
 from app.db.session import get_db
 from app.models.commerce import Payment
 from app.models.user import User
@@ -75,6 +76,7 @@ def get_checkout_quote(
     "/checkout",
     response_model=CheckoutCreatedResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("checkout.submit", limit=15, window_seconds=300))],
 )
 def submit_checkout(
     payload: CheckoutSubmitRequest,

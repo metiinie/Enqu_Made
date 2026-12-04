@@ -112,18 +112,28 @@ def list_public_products(
     q: str | None = Query(default=None, max_length=120),
     category: str | None = Query(default=None, max_length=140),
     city: str | None = Query(default=None, max_length=100),
+    region: str | None = Query(default=None, max_length=100),
     min_price_minor: int | None = Query(default=None, alias="minPriceMinor", ge=0),
     max_price_minor: int | None = Query(default=None, alias="maxPriceMinor", ge=0),
+    min_price: int | None = Query(default=None, alias="minPrice", ge=0),
+    max_price: int | None = Query(default=None, alias="maxPrice", ge=0),
     in_stock: bool | None = Query(default=None, alias="inStock"),
     sort: ProductSortOption = Query(default="newest"),
+    page: int | None = Query(default=None, ge=1),
+    page_size: int | None = Query(default=None, alias="pageSize", ge=1, le=50),
     limit: int = Query(default=24, ge=1, le=60),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ) -> PublicProductListResponse:
     response.headers["Cache-Control"] = "public, max-age=10, stale-while-revalidate=30"
+    eff_min = min_price_minor if min_price_minor is not None else min_price
+    eff_max = max_price_minor if max_price_minor is not None else max_price
+    eff_limit = page_size if page_size is not None else limit
+    eff_offset = ((page - 1) * eff_limit) if page is not None else offset
+    eff_page = page if page is not None else ((eff_offset // max(1, eff_limit)) + 1)
     cache_key = (
-        f"products:list:{q or ''}:{category or ''}:{city or ''}:"
-        f"{min_price_minor}:{max_price_minor}:{in_stock}:{sort}:{limit}:{offset}"
+        f"products:list:{q or ''}:{category or ''}:{city or ''}:{region or ''}:"
+        f"{eff_min}:{eff_max}:{in_stock}:{sort}:{eff_limit}:{eff_offset}"
     )
 
     def _load() -> PublicProductListResponse:
@@ -132,12 +142,13 @@ def list_public_products(
             q=q,
             category_slug=category,
             city=city,
-            min_price_minor=min_price_minor,
-            max_price_minor=max_price_minor,
+            region=region,
+            min_price_minor=eff_min,
+            max_price_minor=eff_max,
             in_stock=in_stock,
             sort=sort,
-            limit=limit,
-            offset=offset,
+            limit=eff_limit,
+            offset=eff_offset,
         )
         rating_map = products_service.get_product_rating_map(db, [r.id for r in rows])
         return PublicProductListResponse(
@@ -146,8 +157,10 @@ def list_public_products(
                 for r in rows
             ],
             total=total,
-            limit=limit,
-            offset=offset,
+            limit=eff_limit,
+            offset=eff_offset,
+            page=eff_page,
+            page_size=eff_limit,
         )
 
     return cached_public_read(db, cache_key, _load, ttl_seconds=10.0)

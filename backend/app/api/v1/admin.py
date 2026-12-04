@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated
 
 import sqlalchemy as sa
@@ -14,6 +14,7 @@ from app.models.catalogue import Category
 from app.models.commerce import Order, Refund, Shipment
 from app.models.enums import (
     ContentStatus,
+    EnquiryStatus,
     OrderStatus,
     PaymentStatus,
     PayoutStatus,
@@ -55,6 +56,7 @@ from app.schemas.catalogue import (
 )
 from app.schemas.fulfilment import (
     AdminAnomalyReportResponse,
+    AdminEnquiryListResponse,
     AdminOrderDetailResponse,
     AdminOrderListResponse,
     AdminPayoutCreateRequest,
@@ -81,6 +83,7 @@ from app.schemas.seller import (
     AdminSellerListResponse,
 )
 from app.schemas.trust import (
+    AdminReviewHideRequest,
     AdminReviewItemResponse,
     AdminReviewListResponse,
     AdminReviewModerationRequest,
@@ -89,6 +92,7 @@ from app.services import addresses as addresses_service
 from app.services import audit as audit_service
 from app.services import catalogue as catalogue_service
 from app.services import content as content_service
+from app.services import enquiries as enquiries_service
 from app.services import fulfilment as fulfilment_service
 from app.services import homepage as homepage_service
 from app.services import payouts as payouts_service
@@ -207,6 +211,7 @@ def list_admin_users(
 
 
 @router.patch("/users/{user_id}/status", response_model=AdminUserItem)
+@router.patch("/users/{user_id}", response_model=AdminUserItem)
 def change_user_status(
     user_id: str,
     payload: UserStatusUpdateRequest,
@@ -241,6 +246,16 @@ def list_admin_sellers(
         limit=limit,
         offset=offset,
     )
+
+
+@router.get("/sellers/{seller_id}", response_model=AdminSellerItem)
+def get_admin_seller(
+    seller_id: str,
+    db: Session = Depends(get_db),
+    storage: StorageAdapter = Depends(get_storage),
+) -> AdminSellerItem:
+    seller = sellers_service.get_seller_for_admin(db, seller_id)
+    return sellers_service.to_admin_seller_item(seller, storage)
 
 
 @router.get(
@@ -302,6 +317,7 @@ def list_admin_products(
 
 
 @router.post("/products/{product_id}/moderation", response_model=AdminProductItem)
+@router.post("/products/{product_id}/decision", response_model=AdminProductItem)
 def moderate_admin_product(
     product_id: str,
     payload: AdminProductModerationRequest,
@@ -478,17 +494,19 @@ def decide_admin_refund(
 
 
 @router.post("/refunds/{refund_id}/mark-processed", response_model=RefundResponse)
+@router.post("/refunds/{refund_id}/process", response_model=RefundResponse)
 def mark_admin_refund_processed(
     refund_id: str,
-    payload: AdminRefundMarkProcessedRequest,
+    payload: Annotated[AdminRefundMarkProcessedRequest | None, Body()] = None,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
     mailer: Mailer = Depends(get_mailer),
 ) -> RefundResponse:
+    req = payload or AdminRefundMarkProcessedRequest()
     return refunds_service.mark_manual_refund_processed(
         db,
         refund_id=refund_id,
-        data=payload,
+        data=req,
         actor_id=admin.id,
         mailer=mailer,
     )
@@ -541,13 +559,49 @@ def mark_admin_payout_paid(
 
 
 @router.get("/reports", response_model=AdminReportsResponse)
+@router.get("/reports/sales", response_model=AdminReportsResponse)
 def get_admin_reports(db: Session = Depends(get_db)) -> AdminReportsResponse:
     return payouts_service.get_marketplace_reports(db)
+
+
+@router.get("/reports/orders", response_model=dict[str, int])
+def get_admin_order_reports(db: Session = Depends(get_db)) -> dict[str, int]:
+    return payouts_service.get_marketplace_reports(db).orders_by_status
 
 
 @router.get("/reports/anomalies", response_model=AdminAnomalyReportResponse)
 def get_admin_anomaly_reports(db: Session = Depends(get_db)) -> AdminAnomalyReportResponse:
     return payouts_service.get_anomaly_reports(db)
+
+
+@router.get("/enquiries", response_model=AdminEnquiryListResponse)
+def list_admin_enquiries(
+    enquiry_status: EnquiryStatus | None = Query(default=None, alias="status"),
+    seller_id: str | None = Query(default=None, alias="sellerId"),
+    page: int | None = Query(default=None, ge=1),
+    page_size: int | None = Query(default=None, alias="pageSize", ge=1, le=50),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+) -> AdminEnquiryListResponse:
+    eff_limit = page_size if page_size is not None else limit
+    eff_offset = ((page - 1) * eff_limit) if page is not None else offset
+    eff_page = page if page is not None else ((eff_offset // max(1, eff_limit)) + 1)
+    items, total = enquiries_service.list_admin_enquiries(
+        db,
+        status=enquiry_status,
+        seller_id=seller_id,
+        limit=eff_limit,
+        offset=eff_offset,
+    )
+    return AdminEnquiryListResponse(
+        items=items,
+        total=total,
+        limit=eff_limit,
+        offset=eff_offset,
+        page=eff_page,
+        page_size=eff_limit,
+    )
 
 
 @router.get("/reviews", response_model=AdminReviewListResponse)
@@ -574,6 +628,35 @@ def moderate_admin_review(
         db,
         review_id=review_id,
         data=payload,
+        actor_id=admin.id,
+    )
+
+
+@router.post("/reviews/{review_id}/hide", response_model=AdminReviewItemResponse)
+def hide_admin_review(
+    review_id: str,
+    payload: AdminReviewHideRequest,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AdminReviewItemResponse:
+    return reviews_service.moderate_admin_review(
+        db,
+        review_id=review_id,
+        data=AdminReviewModerationRequest(decision="HIDE", reason=payload.reason),
+        actor_id=admin.id,
+    )
+
+
+@router.post("/reviews/{review_id}/unhide", response_model=AdminReviewItemResponse)
+def unhide_admin_review(
+    review_id: str,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AdminReviewItemResponse:
+    return reviews_service.moderate_admin_review(
+        db,
+        review_id=review_id,
+        data=AdminReviewModerationRequest(decision="RESTORE"),
         actor_id=admin.id,
     )
 
@@ -624,6 +707,20 @@ def update_admin_category(
         actor_id=admin.id,
     )
     return CategoryResponse.model_validate(updated)
+
+
+@router.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_admin_category(
+    category_id: str,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> Response:
+    catalogue_service.delete_category(
+        db,
+        category_id=category_id,
+        actor_id=admin.id,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/settings", response_model=list[SettingItemResponse])
@@ -807,13 +904,30 @@ def update_admin_delivery_zone(
 @router.get("/audit-log", response_model=AuditLogListResponse)
 def list_admin_audit_logs(
     entity_type: str | None = Query(default=None, alias="entityType", max_length=80),
+    entity_id: str | None = Query(default=None, alias="entityId", max_length=64),
+    actor_id: str | None = Query(default=None, alias="actorId", max_length=64),
     action: str | None = Query(default=None, max_length=120),
+    from_date: datetime | None = Query(default=None, alias="fromDate"),
+    to_date: datetime | None = Query(default=None, alias="toDate"),
+    page: int | None = Query(default=None, ge=1),
+    page_size: int | None = Query(default=None, alias="pageSize", ge=1, le=50),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ) -> AuditLogListResponse:
+    eff_limit = page_size if page_size is not None else limit
+    eff_offset = ((page - 1) * eff_limit) if page is not None else offset
+    eff_page = page if page is not None else ((eff_offset // max(1, eff_limit)) + 1)
     rows, total = audit_service.list_audit_logs(
-        db, entity_type=entity_type, action=action, limit=limit, offset=offset
+        db,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        actor_id=actor_id,
+        action=action,
+        from_date=from_date,
+        to_date=to_date,
+        limit=eff_limit,
+        offset=eff_offset,
     )
     return AuditLogListResponse(
         items=[
@@ -834,6 +948,8 @@ def list_admin_audit_logs(
             for row in rows
         ],
         total=total,
-        limit=limit,
-        offset=offset,
+        limit=eff_limit,
+        offset=eff_offset,
+        page=eff_page,
+        page_size=eff_limit,
     )

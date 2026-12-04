@@ -109,7 +109,7 @@ def logout(
     verify_csrf(request)
     raw_token = extract_session_cookie(request)
     revoke_session_by_token(db, raw_token)
-    db.commit()
+    db.flush()
     clear_session_cookie(response)
     return MessageResponse(message="Signed out.")
 

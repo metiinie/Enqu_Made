@@ -20,7 +20,7 @@ from app.core.config import get_settings
 from app.core.dates import now_utc
 from app.core.rate_limit import reset_rate_limits
 from app.db.seed import seed_discovery_sample, seed_phase1
-from app.db.session import get_db
+from app.db.session import get_db, unit_of_work
 from app.main import create_app
 from app.models import Base, DeliveryZone, OrderItem, Review
 from app.models.enums import RankPeriod
@@ -67,11 +67,7 @@ def phase6_env() -> Generator[tuple[TestClient, sessionmaker[Session]], None, No
     app = create_app()
 
     def _override_db() -> Generator[Session, None, None]:
-        db = session_factory()
-        try:
-            yield db
-        finally:
-            db.close()
+        yield from unit_of_work(session_factory)
 
     app.dependency_overrides[get_db] = _override_db
 
