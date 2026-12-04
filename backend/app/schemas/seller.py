@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import EmailStr, Field, field_validator
 
 from app.models.enums import BadgeType, SellerStatus
-from app.schemas.base import CamelModel
+from app.schemas.base import CamelModel, validate_safe_media_url
 from app.schemas.catalogue import CategoryResponse
 
 DocumentKind = Literal["ID", "BUSINESS_LICENSE", "OTHER"]
@@ -43,6 +43,16 @@ class SellerShopUpdateRequest(CamelModel):
     profile_image_url: str | None = Field(default=None, max_length=512)
     cover_image_url: str | None = Field(default=None, max_length=512)
     contact_preference: str | None = Field(default=None, max_length=120)
+
+    @field_validator("profile_image_url", "cover_image_url")
+    @classmethod
+    def check_optional_media_url(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            return None
+        return validate_safe_media_url(cleaned)
 
 
 class SellerProfileResponse(CamelModel):

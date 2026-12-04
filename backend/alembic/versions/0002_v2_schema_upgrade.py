@@ -8,7 +8,7 @@ Create Date: 2026-11-26
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-from alembic import op
+from alembic import context, op
 
 from app.models import Base  # noqa: F401 — registers all ORM metadata
 
@@ -79,7 +79,6 @@ _UUID_COLUMNS: tuple[tuple[str, str], ...] = (
     ("enquiries", "product_id"),
     ("enquiries", "customer_id"),
     ("homepage_features", "id"),
-    ("homepage_features", "ref_id"),
     ("settings", "updated_by_id"),
     ("audit_logs", "id"),
     ("audit_logs", "actor_id"),
@@ -240,14 +239,17 @@ def _upgrade_postgres_v1_if_needed(bind: sa.Connection) -> None:
 def upgrade() -> None:
     bind = op.get_bind()
     is_pg = bind.dialect.name == "postgresql"
+    is_offline = context.is_offline_mode()
 
     if is_pg:
         op.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
-        _upgrade_postgres_v1_if_needed(bind)
+        if not is_offline:
+            _upgrade_postgres_v1_if_needed(bind)
 
-    # Create all missing v2 tables, constraints, and indexes (`order_events`, `payout_items`,
-    # `content_pages`, `email_outbox`, `rate_limit_counters`, `email_verification_tokens`).
-    Base.metadata.create_all(bind=bind)
+    if not is_offline:
+        # Create all missing v2 tables, constraints, and indexes (`order_events`, `payout_items`,
+        # `content_pages`, `email_outbox`, `rate_limit_counters`, `email_verification_tokens`).
+        Base.metadata.create_all(bind=bind)
 
     if is_pg:
         op.execute(

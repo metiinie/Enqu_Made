@@ -121,7 +121,11 @@ def simulate_mock_payment(
     db: Session = Depends(get_db),
     mailer: Mailer = Depends(get_mailer),
 ) -> OrderDetailResponse:
-    if get_settings().payment_provider.strip().lower() != "mock":
+    settings = get_settings()
+    if (
+        settings.app_env.strip().lower() == "production"
+        or settings.payment_provider.strip().lower() != "mock"
+    ):
         raise ForbiddenError("Mock payment simulation is disabled.")
     payment = db.execute(
         sa.select(Payment).where(Payment.tx_ref == payload.tx_ref.strip())

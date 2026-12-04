@@ -381,6 +381,7 @@ def transition_admin_shipment(
         note=payload.note,
         actor_id=admin.id,
         seller_id_scope=None,
+        order_id_scope=order_id,
         is_admin=True,
         mailer=mailer,
     )

@@ -34,5 +34,6 @@ async def handle_payment_webhook(
         tx_ref=parsed.tx_ref,
         provider=provider,
         mailer=mailer,
+        expected_provider=provider.name,
     )
     return WebhookAckResponse(ok=True, order_status=confirmed.status.value)

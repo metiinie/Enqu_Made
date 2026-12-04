@@ -8,7 +8,7 @@ v2 flow:
 """
 
 import sqlalchemy as sa
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.dates import now_utc
 from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError
@@ -40,25 +40,23 @@ def _compute_item_platform_fee_minor(db: Session, line_gross_minor: int) -> int:
     return min(pct_fee + fixed_fee, line_gross_minor)
 
 
-def _load_payment(db: Session, cleaned_tx: str, *, for_update: bool) -> Payment | None:
+def _load_payment(db: Session, cleaned_tx: str) -> Payment | None:
     stmt = (
         sa.select(Payment)
         .options(
-            joinedload(Payment.order).joinedload(Order.customer),
-            joinedload(Payment.order)
+            selectinload(Payment.order).selectinload(Order.customer),
+            selectinload(Payment.order)
             .selectinload(Order.items)
-            .joinedload(OrderItem.seller)
-            .joinedload(SellerProfile.user),
-            joinedload(Payment.order).selectinload(Order.items).selectinload(OrderItem.review),
-            joinedload(Payment.order).selectinload(Order.payments),
-            joinedload(Payment.order).selectinload(Order.shipments).selectinload(Shipment.events),
-            joinedload(Payment.order).selectinload(Order.events),
-            joinedload(Payment.order).selectinload(Order.refunds),
+            .selectinload(OrderItem.seller)
+            .selectinload(SellerProfile.user),
+            selectinload(Payment.order).selectinload(Order.items).selectinload(OrderItem.review),
+            selectinload(Payment.order).selectinload(Order.payments),
+            selectinload(Payment.order).selectinload(Order.shipments).selectinload(Shipment.events),
+            selectinload(Payment.order).selectinload(Order.events),
+            selectinload(Payment.order).selectinload(Order.refunds),
         )
         .where(Payment.tx_ref == cleaned_tx)
     )
-    if for_update:
-        stmt = stmt.with_for_update()
     return db.scalars(stmt).one_or_none()
 
 
@@ -68,44 +66,62 @@ def confirm_payment(
     tx_ref: str,
     provider: PaymentProvider,
     mailer: Mailer,
+    expected_provider: str | None = None,
 ) -> OrderDetailResponse:
     cleaned_tx = tx_ref.strip()
 
     # Step 1: Load unlocked first so HTTP verification never holds a DB row lock
-    initial_payment = _load_payment(db, cleaned_tx, for_update=False)
+    initial_payment = _load_payment(db, cleaned_tx)
     if initial_payment is None:
         raise NotFoundError("Payment reference not found.")
-
-    initial_order = initial_payment.order
-    if initial_payment.status == PaymentStatus.SUCCESS and initial_order.status in {
-        OrderStatus.PAID,
-        OrderStatus.COMPLETED,
-    }:
-        return orders_service.to_order_detail_response(initial_order)
-
-    if initial_order.status in {OrderStatus.EXPIRED, OrderStatus.CANCELLED}:
+    if expected_provider is not None and initial_payment.provider != expected_provider:
         raise ConflictError(
-            "This order is no longer active and cannot be marked paid.",
-            code="ORDER_NOT_PAYABLE",
+            "Payment webhook provider does not match payment record.",
+            code="PAYMENT_PROVIDER_MISMATCH",
         )
 
-    # Step 2: Call provider over HTTP outside row lock
+    initial_order = initial_payment.order
+    if initial_payment.status == PaymentStatus.SUCCESS:
+        return orders_service.to_order_detail_response(initial_order)
+
+    # Step 2: Call provider over HTTP outside any DB row lock (still run on EXPIRED/CANCELLED
+    # orders so genuine late payments are detected, audited, and rejected safely in Step 3/4)
     verified = provider.verify(cleaned_tx)
 
-    # Step 3: Expire identity-map state, acquire row lock (`FOR UPDATE`), and re-check state
+    # Step 3: Expire identity-map state, lock Order -> Payment (single-table FOR UPDATE, no outer
+    # join, consistent lock ordering to avoid PostgreSQL errors/deadlocks), then reload relations.
     db.expire_all()
-    payment = _load_payment(db, cleaned_tx, for_update=True)
+    locked_order_id = db.execute(
+        sa.select(Order.id).where(Order.id == initial_payment.order_id).with_for_update()
+    ).scalar_one_or_none()
+    if locked_order_id is None:
+        raise NotFoundError("Order not found.")
+    locked_payment_id = db.execute(
+        sa.select(Payment.id).where(Payment.tx_ref == cleaned_tx).with_for_update()
+    ).scalar_one_or_none()
+    if locked_payment_id is None:
+        raise NotFoundError("Payment reference not found.")
+
+    payment = _load_payment(db, cleaned_tx)
     if payment is None:
         raise NotFoundError("Payment reference not found.")
     order = payment.order
 
-    if payment.status == PaymentStatus.SUCCESS and order.status in {
-        OrderStatus.PAID,
-        OrderStatus.COMPLETED,
-    }:
+    if payment.status == PaymentStatus.SUCCESS:
         return orders_service.to_order_detail_response(order)
 
     if verified.status == "PENDING":
+        if order.status in {
+            OrderStatus.EXPIRED,
+            OrderStatus.CANCELLED,
+            OrderStatus.FAILED,
+            OrderStatus.PAID,
+            OrderStatus.COMPLETED,
+        }:
+            raise ConflictError(
+                "This order is no longer active and cannot be marked paid.",
+                code="ORDER_NOT_PAYABLE",
+            )
         payment.status = PaymentStatus.PENDING
         payment.raw_payload = verified.raw
         if order.status == OrderStatus.PENDING_PAYMENT:
@@ -200,15 +216,46 @@ def confirm_payment(
             persist_changes=True,
         )
 
-    dup_ref = db.execute(
-        sa.select(Payment.id).where(
-            Payment.provider == payment.provider,
-            Payment.provider_ref == verified.provider_ref,
-            Payment.id != payment.id,
-        )
-    ).scalar_one_or_none()
+    dup_ref: str | None = None
+    if verified.provider_ref:
+        dup_ref = db.execute(
+            sa.select(Payment.id).where(
+                Payment.provider == payment.provider,
+                Payment.provider_ref == verified.provider_ref,
+                Payment.id != payment.id,
+            )
+        ).scalar_one_or_none()
     if dup_ref is not None:
         raise ConflictError("Duplicate payment provider reference.", code="DUPLICATE_PROVIDER_REF")
+
+    if order.status != OrderStatus.PENDING_PAYMENT:
+        payment.raw_payload = verified.raw
+        late_note = (
+            f"Late payment verification for {cleaned_tx} "
+            f"(providerRef={verified.provider_ref or 'n/a'}) ignored because order is "
+            f"{order.status.value}; manual review/refund may be required."
+        )
+        already_noted = any(
+            ev.type == OrderEventType.NOTE_ADDED and ev.note == late_note for ev in order.events
+        )
+        if not already_noted:
+            db.add(
+                OrderEvent(
+                    order_id=order.id,
+                    type=OrderEventType.NOTE_ADDED,
+                    from_status=order.status.value,
+                    to_status=order.status.value,
+                    actor_id=None,
+                    actor_role="SYSTEM",
+                    note=late_note,
+                )
+            )
+        db.flush()
+        raise ConflictError(
+            "This order is no longer active and cannot be marked paid.",
+            code="ORDER_NOT_PAYABLE",
+            persist_changes=True,
+        )
 
     payment.status = PaymentStatus.SUCCESS
     payment.provider_ref = verified.provider_ref

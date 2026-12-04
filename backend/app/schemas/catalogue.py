@@ -4,7 +4,7 @@ from typing import Any, Literal
 from pydantic import Field, StrictInt, field_validator
 
 from app.models.enums import ProductStatus, SellerStatus
-from app.schemas.base import CamelModel
+from app.schemas.base import CamelModel, validate_safe_media_url
 
 
 class CategoryResponse(CamelModel):
@@ -61,6 +61,11 @@ class ProductImageInput(CamelModel):
     url: str = Field(min_length=5, max_length=512)
     alt: str | None = Field(default=None, max_length=255)
     position: int = Field(default=0, ge=0)
+
+    @field_validator("url")
+    @classmethod
+    def check_url_scheme(cls, v: str) -> str:
+        return validate_safe_media_url(v)
 
 
 class ProductImageResponse(CamelModel):

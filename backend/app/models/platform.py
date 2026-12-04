@@ -57,7 +57,9 @@ class AuditLog(Base):
     )
 
     id: Mapped[str] = mapped_column(UuidStr(), primary_key=True, default=new_id)
-    actor_id: Mapped[str] = mapped_column(UuidStr(), sa.ForeignKey("users.id"), nullable=False)
+    actor_id: Mapped[str | None] = mapped_column(
+        UuidStr(), sa.ForeignKey("users.id"), nullable=True
+    )
     action: Mapped[str] = mapped_column(sa.String(120), nullable=False)
     entity_type: Mapped[str] = mapped_column(sa.String(80), nullable=False)
     entity_id: Mapped[str] = mapped_column(sa.String(64), nullable=False)
@@ -68,7 +70,7 @@ class AuditLog(Base):
         sa.DateTime(timezone=True), nullable=False, default=utcnow, server_default=sa.func.now()
     )
 
-    actor: Mapped[User] = relationship(back_populates="audit_logs")
+    actor: Mapped[User | None] = relationship(back_populates="audit_logs")
 
     @property
     def meta(self) -> dict[str, Any] | None:

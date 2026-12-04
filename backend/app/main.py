@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.router import api_router
-from app.core.config import get_settings
+from app.core.config import AppSettings, get_settings
 from app.core.context import (
     reset_client_ip,
     reset_request_id,
@@ -25,8 +25,10 @@ from app.core.errors import (
     request_validation_error_handler,
 )
 from app.core.logging import log_http_request, log_unhandled_error
+from app.core.ratelimit import extract_client_ip
 
 _PRIVATE_ROUTE_PREFIXES: tuple[str, ...] = (
+    "/api/v1/auth/csrf",
     "/api/v1/auth/me",
     "/api/v1/account",
     "/api/v1/cart",
@@ -38,17 +40,35 @@ _PRIVATE_ROUTE_PREFIXES: tuple[str, ...] = (
 )
 
 
+def validate_production_config(settings: AppSettings) -> None:
+    """Fail fast on insecure defaults or dev-only providers when running in production."""
+    if settings.app_env.strip().lower() != "production":
+        return
+    if (
+        not settings.secret_key
+        or settings.secret_key == "change-me-in-production"
+        or len(settings.secret_key.strip()) < 16
+    ):
+        raise RuntimeError("SECRET_KEY must be set to a strong secret (>=16 chars) in production.")
+    if (
+        not settings.cron_secret
+        or settings.cron_secret == "change-me-cron-secret"
+        or len(settings.cron_secret.strip()) < 16
+    ):
+        raise RuntimeError("CRON_SECRET must be set to a strong secret (>=16 chars) in production.")
+    if not settings.encryption_key or len(settings.encryption_key.strip()) < 16:
+        raise RuntimeError("ENCRYPTION_KEY must be configured (>=16 chars) in production.")
+    if settings.payment_provider.strip().lower() == "mock":
+        raise RuntimeError("PAYMENT_PROVIDER cannot be 'mock' in production.")
+
+
 def _resolve_client_ip(request: Request) -> str | None:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:64]
-    if request.client is not None:
-        return request.client.host[:64]
-    return None
+    return extract_client_ip(request)
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    validate_production_config(settings)
     app = FastAPI(
         title="Enku Made API",
         version="0.2.0",

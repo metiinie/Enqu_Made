@@ -44,7 +44,7 @@ from app.models.enums import (
 )
 from app.models.seller import SellerProfile
 from app.models.user import User
-from app.providers.payments import get_payment_provider
+from app.providers.payments import get_payment_provider, get_payment_provider_by_name
 from app.providers.payments.types import CheckoutInput, PaymentProvider
 from app.schemas.orders import (
     CheckoutCreatedResponse,
@@ -381,6 +381,10 @@ def create_checkout_order(
     cleaned_idem = data.idempotency_key.strip()
     payload_hash = _compute_checkout_payload_hash(data.address_id, data.customer_note)
 
+    # Serialize concurrent checkouts per customer (PostgreSQL single-row lock, zero joins)
+    # so duplicate idempotencyKey submissions and maxPendingOrders cannot race.
+    db.execute(sa.select(User.id).where(User.id == user.id).with_for_update()).scalar_one()
+
     existing_order = db.execute(
         sa.select(Order).where(
             Order.customer_id == user.id,
@@ -594,6 +598,21 @@ def get_customer_order(db: Session, *, order_id: str, customer_id: str) -> Order
     return to_order_detail_response(order)
 
 
+def _attempt_provider_refund(
+    provider: PaymentProvider, payment: Payment | None, amount_minor: int
+) -> tuple[bool, str | None]:
+    if payment is None or not payment.provider_ref or amount_minor <= 0:
+        return False, None
+    try:
+        ok, raw_res = provider.refund(payment.provider_ref, amount_minor)
+    except Exception:
+        return False, None
+    if not ok:
+        return False, None
+    ref_id = str(raw_res.get("providerRef") or "") or None if isinstance(raw_res, dict) else None
+    return True, ref_id
+
+
 def cancel_unpaid_customer_order(
     db: Session,
     *,
@@ -601,7 +620,12 @@ def cancel_unpaid_customer_order(
     customer_id: str,
 ) -> OrderDetailResponse:
     """Cancel an unpaid order OR a paid order whose shipments are all still `PENDING` (§13)."""
-    order = _load_order_with_relations(db, order_id)
+    locked_order_id = db.execute(
+        sa.select(Order.id).where(Order.id == order_id).with_for_update()
+    ).scalar_one_or_none()
+    if locked_order_id is None:
+        raise NotFoundError("Order not found.")
+    order = _load_order_with_relations(db, locked_order_id)
     if order is None:
         raise NotFoundError("Order not found.")
     assert_owns(order.customer_id, customer_id, "order")
@@ -649,23 +673,31 @@ def cancel_unpaid_customer_order(
         paid_record: Payment | None = next(
             (p for p in order.payments if p.status == PaymentStatus.SUCCESS), None
         )
-        provider = get_payment_provider()
+        provider = (
+            get_payment_provider_by_name(paid_record.provider)
+            if paid_record is not None
+            else get_payment_provider()
+        )
 
         for item in order.items:
             line_gross = multiply_minor(item.unit_price_minor, item.quantity)
-            rem_minor = line_gross - item.refunded_minor
+            existing_pending_minor = sum(
+                r.amount_minor
+                for r in order.refunds
+                if r.order_item_id == item.id
+                and r.kind == RefundKind.ITEM
+                and r.status == RefundStatus.PENDING_MANUAL
+            )
+            rem_minor = max(0, line_gross - item.refunded_minor - existing_pending_minor)
             item.status = ItemStatus.CANCELLED
             item.platform_fee_minor = 0
             if rem_minor > 0:
-                provider_ok = False
-                if paid_record is not None and paid_record.provider_ref:
-                    try:
-                        ok, _ = provider.refund(paid_record.provider_ref, rem_minor)
-                        provider_ok = ok
-                    except Exception:
-                        provider_ok = False
-                item.refunded_minor = line_gross
-                item.refunded_quantity = item.quantity
+                provider_ok, provider_refund_ref = _attempt_provider_refund(
+                    provider, paid_record, rem_minor
+                )
+                if provider_ok:
+                    item.refunded_minor = min(line_gross, item.refunded_minor + rem_minor)
+                    item.refunded_quantity = item.quantity
                 db.add(
                     Refund(
                         order_id=order.id,
@@ -679,23 +711,28 @@ def cancel_unpaid_customer_order(
                         status=(
                             RefundStatus.PROCESSED if provider_ok else RefundStatus.PENDING_MANUAL
                         ),
+                        provider_refund_ref=provider_refund_ref,
                         requested_by_id=customer_id,
                         decided_at=now,
                         processed_at=now if provider_ok else None,
                     )
                 )
 
+        existing_delivery_refunds = sum(
+            r.amount_minor
+            for r in order.refunds
+            if r.kind == RefundKind.DELIVERY_FEE and r.status != RefundStatus.REJECTED
+        )
+        remaining_delivery_fee = max(0, order.delivery_fee_minor - existing_delivery_refunds)
         for shipment in order.shipments:
             shipment.status = ShipmentStatus.CANCELLED
             shipment.cancelled_at = now
-            if shipment.fee_minor > 0:
-                provider_ok = False
-                if paid_record is not None and paid_record.provider_ref:
-                    try:
-                        ok, _ = provider.refund(paid_record.provider_ref, shipment.fee_minor)
-                        provider_ok = ok
-                    except Exception:
-                        provider_ok = False
+            fee_to_refund = min(shipment.fee_minor, remaining_delivery_fee)
+            if fee_to_refund > 0:
+                remaining_delivery_fee -= fee_to_refund
+                provider_ok, provider_refund_ref = _attempt_provider_refund(
+                    provider, paid_record, fee_to_refund
+                )
                 db.add(
                     Refund(
                         order_id=order.id,
@@ -703,11 +740,12 @@ def cancel_unpaid_customer_order(
                         payment_id=paid_record.id if paid_record is not None else None,
                         kind=RefundKind.DELIVERY_FEE,
                         reason_code=RefundReason.CANCELLED_BEFORE_DISPATCH,
-                        amount_minor=shipment.fee_minor,
+                        amount_minor=fee_to_refund,
                         reason=f"Delivery fee refund for cancelled shipment ({shipment.id[:8]}).",
                         status=(
                             RefundStatus.PROCESSED if provider_ok else RefundStatus.PENDING_MANUAL
                         ),
+                        provider_refund_ref=provider_refund_ref,
                         requested_by_id=customer_id,
                         decided_at=now,
                         processed_at=now if provider_ok else None,

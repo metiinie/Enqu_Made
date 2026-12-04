@@ -348,6 +348,9 @@ def rebuild_all_rankings_and_badges(
     *,
     extra_reference_timestamps: list[datetime] | None = None,
 ) -> dict[str, int]:
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(sa.text("SELECT pg_advisory_xact_lock(:lock_key)"), {"lock_key": 901005})
+
     refs = [now_utc()]
     if extra_reference_timestamps:
         for ts in extra_reference_timestamps:

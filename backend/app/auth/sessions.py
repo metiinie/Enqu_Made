@@ -32,9 +32,12 @@ def set_session_cookie(response: Response, raw_token: str) -> None:
 
 def clear_session_cookie(response: Response) -> None:
     settings = get_settings()
+    is_secure = settings.app_env == "production" or settings.frontend_url.startswith("https://")
     response.delete_cookie(
         key=settings.session_cookie_name,
         path="/",
+        httponly=True,
+        secure=is_secure,
         samesite="lax",
     )
 

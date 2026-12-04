@@ -104,6 +104,37 @@ def _load_full_order(db: Session, order_id: str) -> Order | None:
     return db.execute(stmt).scalar_one_or_none()
 
 
+def _lock_and_load_full_order(db: Session, order_id: str) -> Order | None:
+    locked_id = db.execute(
+        sa.select(Order.id).where(Order.id == order_id).with_for_update()
+    ).scalar_one_or_none()
+    if locked_id is None:
+        return None
+    return _load_full_order(db, locked_id)
+
+
+def _cancelled_delivery_fee_budget_minor(order: Order, shipment_fee_minor: int) -> int:
+    """Compute remaining refundable delivery fee attributable to a newly cancelled shipment."""
+    if shipment_fee_minor <= 0:
+        return 0
+    cancelled_shipments_total = sum(
+        s.fee_minor for s in order.shipments if s.status == ShipmentStatus.CANCELLED
+    )
+    existing_delivery_refunds = sum(
+        r.amount_minor
+        for r in order.refunds
+        if r.kind == RefundKind.DELIVERY_FEE and r.status != RefundStatus.REJECTED
+    )
+    eligible_cap = min(order.delivery_fee_minor, cancelled_shipments_total)
+    return min(shipment_fee_minor, max(0, eligible_cap - existing_delivery_refunds))
+
+
+def _extract_provider_refund_ref(raw_res: object) -> str | None:
+    if isinstance(raw_res, dict):
+        return str(raw_res.get("providerRef") or "") or None
+    return None
+
+
 def to_refund_response(refund: Refund, order_number: str) -> RefundResponse:
     return RefundResponse(
         id=refund.id,
@@ -233,7 +264,7 @@ def transition_order_item_status(
     is_admin: bool,
     mailer: Mailer,
 ) -> Order:
-    order = _load_full_order(db, order_id)
+    order = _lock_and_load_full_order(db, order_id)
     if order is None:
         raise NotFoundError("Order not found.")
 
@@ -316,11 +347,8 @@ def transition_order_item_status(
         shipment.status = derive_shipment_status(seller_items)
         _apply_shipment_timestamps(shipment, shipment.status)
         if shipment.status == ShipmentStatus.CANCELLED and shipment.fee_minor > 0:
-            has_fee_refund = any(
-                r.kind == RefundKind.DELIVERY_FEE and r.status != RefundStatus.REJECTED
-                for r in order.refunds
-            )
-            if not has_fee_refund:
+            fee_refund_minor = _cancelled_delivery_fee_budget_minor(order, shipment.fee_minor)
+            if fee_refund_minor > 0:
                 payment = next(
                     (p for p in order.payments if p.status == PaymentStatus.SUCCESS),
                     None,
@@ -332,7 +360,7 @@ def transition_order_item_status(
                         payment_id=payment.id if payment is not None else None,
                         kind=RefundKind.DELIVERY_FEE,
                         reason_code=RefundReason.SELLER_CANCELLED,
-                        amount_minor=shipment.fee_minor,
+                        amount_minor=fee_refund_minor,
                         reason="Delivery fee refund for cancelled shipment.",
                         status=RefundStatus.REQUESTED,
                         requested_by_id=actor_id,
@@ -444,15 +472,21 @@ def transition_shipment_status(
     seller_id_scope: str | None,
     is_admin: bool,
     mailer: Mailer,
+    order_id_scope: str | None = None,
 ) -> Order:
     """Transition an entire seller `Shipment` and mirror its non-terminal `OrderItem`s (§2)."""
-    shipment_row = db.get(Shipment, shipment_id)
-    if shipment_row is None:
+    ship_meta = db.execute(
+        sa.select(Shipment.order_id, Shipment.seller_id).where(Shipment.id == shipment_id)
+    ).one_or_none()
+    if ship_meta is None:
         raise NotFoundError("Shipment not found.")
-    if seller_id_scope is not None and shipment_row.seller_id != seller_id_scope:
+    ship_order_id, ship_seller_id = ship_meta
+    if order_id_scope is not None and ship_order_id != order_id_scope:
+        raise NotFoundError("Shipment not found.")
+    if seller_id_scope is not None and ship_seller_id != seller_id_scope:
         raise NotFoundError("Shipment not found.")
 
-    order = _load_full_order(db, shipment_row.order_id)
+    order = _lock_and_load_full_order(db, ship_order_id)
     assert order is not None
     shipment = next(s for s in order.shipments if s.id == shipment_id)
 
@@ -488,10 +522,14 @@ def transition_shipment_status(
         payment = next((p for p in order.payments if p.status == PaymentStatus.SUCCESS), None)
         for item in seller_items:
             line_gross = multiply_minor(item.unit_price_minor, item.quantity)
+            has_existing_refund = any(
+                r.order_item_id == item.id and r.status != RefundStatus.REJECTED
+                for r in order.refunds
+            )
             rem = line_gross - item.refunded_minor
             item.status = ItemStatus.CANCELLED
             item.platform_fee_minor = 0
-            if rem > 0:
+            if rem > 0 and not has_existing_refund:
                 db.add(
                     Refund(
                         order_id=order.id,
@@ -505,7 +543,9 @@ def transition_shipment_status(
                         requested_by_id=actor_id,
                     )
                 )
-        if shipment.fee_minor > 0:
+        shipment.status = ShipmentStatus.CANCELLED
+        fee_refund_minor = _cancelled_delivery_fee_budget_minor(order, shipment.fee_minor)
+        if fee_refund_minor > 0:
             db.add(
                 Refund(
                     order_id=order.id,
@@ -513,7 +553,7 @@ def transition_shipment_status(
                     payment_id=payment.id if payment is not None else None,
                     kind=RefundKind.DELIVERY_FEE,
                     reason_code=RefundReason.SELLER_CANCELLED,
-                    amount_minor=shipment.fee_minor,
+                    amount_minor=fee_refund_minor,
                     reason="Delivery fee refund for cancelled shipment.",
                     status=RefundStatus.REQUESTED,
                     requested_by_id=actor_id,
@@ -629,7 +669,7 @@ def expire_unaccepted_shipments(
     cutoff = now_utc() - timedelta(hours=int(sla_hours))
 
     stmt = (
-        sa.select(Shipment)
+        sa.select(Shipment.id, Shipment.order_id)
         .join(Order, Shipment.order_id == Order.id)
         .where(
             Shipment.status == ShipmentStatus.PENDING,
@@ -638,17 +678,17 @@ def expire_unaccepted_shipments(
             Shipment.created_at <= cutoff,
         )
     )
-    stale_shipments = list(db.execute(stmt).scalars().all())
-    if not stale_shipments:
+    stale_refs = list(db.execute(stmt).all())
+    if not stale_refs:
         return 0
 
     now = now_utc()
     processed_count = 0
-    for stale in stale_shipments:
-        order = _load_full_order(db, stale.order_id)
+    for stale_id, stale_order_id in stale_refs:
+        order = _lock_and_load_full_order(db, stale_order_id)
         if order is None:
             continue
-        shipment = next((s for s in order.shipments if s.id == stale.id), None)
+        shipment = next((s for s in order.shipments if s.id == stale_id), None)
         if shipment is None or shipment.status != ShipmentStatus.PENDING:
             continue
 
@@ -662,19 +702,30 @@ def expire_unaccepted_shipments(
 
         for item in seller_items:
             line_gross = multiply_minor(item.unit_price_minor, item.quantity)
-            rem = line_gross - item.refunded_minor
+            existing_pending_minor = sum(
+                r.amount_minor
+                for r in order.refunds
+                if r.order_item_id == item.id
+                and r.kind == RefundKind.ITEM
+                and r.status == RefundStatus.PENDING_MANUAL
+            )
+            rem = max(0, line_gross - item.refunded_minor - existing_pending_minor)
             item.status = ItemStatus.CANCELLED
             item.platform_fee_minor = 0
             if rem > 0:
                 provider_ok = False
+                provider_refund_ref: str | None = None
                 if payment is not None and payment.provider_ref:
                     try:
-                        ok, _ = payment_provider.refund(payment.provider_ref, rem)
+                        ok, raw_res = payment_provider.refund(payment.provider_ref, rem)
                         provider_ok = ok
+                        provider_refund_ref = _extract_provider_refund_ref(raw_res) if ok else None
                     except Exception:
                         provider_ok = False
-                item.refunded_minor = line_gross
-                item.refunded_quantity = item.quantity
+                        provider_refund_ref = None
+                if provider_ok:
+                    item.refunded_minor = min(line_gross, item.refunded_minor + rem)
+                    item.refunded_quantity = item.quantity
                 db.add(
                     Refund(
                         order_id=order.id,
@@ -687,6 +738,7 @@ def expire_unaccepted_shipments(
                         status=(
                             RefundStatus.PROCESSED if provider_ok else RefundStatus.PENDING_MANUAL
                         ),
+                        provider_refund_ref=provider_refund_ref,
                         decided_at=now,
                         processed_at=now if provider_ok else None,
                     )
@@ -694,14 +746,18 @@ def expire_unaccepted_shipments(
 
         shipment.status = ShipmentStatus.CANCELLED
         shipment.cancelled_at = now
-        if shipment.fee_minor > 0:
+        fee_refund_minor = _cancelled_delivery_fee_budget_minor(order, shipment.fee_minor)
+        if fee_refund_minor > 0:
             provider_ok = False
+            provider_refund_ref = None
             if payment is not None and payment.provider_ref:
                 try:
-                    ok, _ = payment_provider.refund(payment.provider_ref, shipment.fee_minor)
+                    ok, raw_res = payment_provider.refund(payment.provider_ref, fee_refund_minor)
                     provider_ok = ok
+                    provider_refund_ref = _extract_provider_refund_ref(raw_res) if ok else None
                 except Exception:
                     provider_ok = False
+                    provider_refund_ref = None
             db.add(
                 Refund(
                     order_id=order.id,
@@ -709,9 +765,10 @@ def expire_unaccepted_shipments(
                     payment_id=payment.id if payment is not None else None,
                     kind=RefundKind.DELIVERY_FEE,
                     reason_code=RefundReason.SLA_EXPIRED,
-                    amount_minor=shipment.fee_minor,
+                    amount_minor=fee_refund_minor,
                     reason=f"Delivery fee refund after {sla_hours}h seller acceptance SLA expiry.",
                     status=RefundStatus.PROCESSED if provider_ok else RefundStatus.PENDING_MANUAL,
+                    provider_refund_ref=provider_refund_ref,
                     decided_at=now,
                     processed_at=now if provider_ok else None,
                 )
@@ -758,8 +815,8 @@ def expire_unaccepted_shipments(
                 payload={"orderId": order.id, "shipmentId": shipment.id},
             )
         processed_count += 1
+        db.flush()
 
-    db.flush()
     return processed_count
 
 

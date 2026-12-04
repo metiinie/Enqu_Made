@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.cache import invalidate_public_cache
 from app.core.dates import now_utc
@@ -51,7 +51,7 @@ def reserve_stock_atomic(
 def release_reserved_stock(db: Session, items: Sequence[OrderItem]) -> None:
     """Return reserved units idempotently when an unpaid or pre-dispatch item is cancelled."""
     released_any = False
-    for item in items:
+    for item in sorted(items, key=lambda it: (it.product_id, it.id)):
         if item.status == ItemStatus.CANCELLED:
             continue
         restock_qty = item.quantity - item.refunded_quantity
@@ -73,7 +73,7 @@ def expire_stale_reservations(db: Session) -> int:
     stmt = (
         sa.select(Order)
         .options(
-            joinedload(Order.customer),
+            selectinload(Order.customer),
             selectinload(Order.items),
             selectinload(Order.payments),
             selectinload(Order.shipments),

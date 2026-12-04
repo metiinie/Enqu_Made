@@ -97,6 +97,10 @@ def list_admin_payouts(
     return [to_payout_response(r) for r in rows]
 
 
+_PARTIAL_ADVANCE_NOTE_PREFIX = "Partial balance advance"
+_PARTIAL_OFFSET_NOTE_PREFIX = "Applied prior partial payout balance"
+
+
 def _item_net_payable_minor(item: OrderItem) -> int:
     gross = multiply_minor(item.unit_price_minor, item.quantity)
     return max(0, (gross - item.refunded_minor) - item.platform_fee_minor)
@@ -108,13 +112,23 @@ def create_admin_payout(
     data: AdminPayoutCreateRequest,
     actor_id: str,
 ) -> PayoutResponse:
+    # Lock SellerProfile row first (single-table FOR UPDATE, zero joins) so concurrent payout
+    # creation/updates for the same seller serialize cleanly on PostgreSQL.
+    locked_seller_id = db.execute(
+        sa.select(SellerProfile.id).where(SellerProfile.id == data.seller_id).with_for_update()
+    ).scalar_one_or_none()
+    if locked_seller_id is None:
+        raise NotFoundError("Seller profile not found.")
     seller = db.execute(
         sa.select(SellerProfile)
         .options(joinedload(SellerProfile.user))
-        .where(SellerProfile.id == data.seller_id)
-    ).scalar_one_or_none()
-    if seller is None:
-        raise NotFoundError("Seller profile not found.")
+        .where(SellerProfile.id == locked_seller_id)
+    ).scalar_one()
+
+    if data.order_item_ids is not None and len(data.order_item_ids) != len(
+        set(data.order_item_ids)
+    ):
+        raise ValidationAppError("Duplicate order item IDs are not allowed in a payout.")
 
     now = now_utc()
     hold_days = int(settings_service.get_setting_value(db, "payouts.holdDays"))
@@ -201,6 +215,31 @@ def create_admin_payout(
                 )
             )
 
+    # Prior partial advance adjustments not tied to specific order items
+    unlinked_advance_rows = list(
+        db.execute(
+            sa.select(PayoutItem)
+            .join(Payout, PayoutItem.payout_id == Payout.id)
+            .where(
+                Payout.seller_id == seller.id,
+                Payout.status != PayoutStatus.CANCELLED,
+                PayoutItem.kind == PayoutItemKind.ADJUSTMENT,
+                PayoutItem.order_item_id.is_(None),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    prior_unlinked_advance = sum(
+        row.amount_minor
+        for row in unlinked_advance_rows
+        if row.note
+        and (
+            row.note.startswith(_PARTIAL_ADVANCE_NOTE_PREFIX)
+            or row.note.startswith(_PARTIAL_OFFSET_NOTE_PREFIX)
+        )
+    )
+
     # 2. Unsettled SALE lines
     if data.order_item_ids is not None:
         for req_id in data.order_item_ids:
@@ -219,42 +258,89 @@ def create_admin_payout(
                         f"Settlement for {target.title_snapshot}",
                     )
                 )
+        computed_ledger_total = sum(amt for _, _, amt, _ in ledger_entries)
+        if data.amount_minor is not None:
+            final_amount = ensure_positive_minor(data.amount_minor, "amount_minor")
+            if computed_ledger_total != final_amount:
+                diff = final_amount - computed_ledger_total
+                ledger_entries.append(
+                    (
+                        None,
+                        PayoutItemKind.ADJUSTMENT,
+                        diff,
+                        "Manual settlement balance adjustment",
+                    )
+                )
+        else:
+            if computed_ledger_total <= 0:
+                raise ConflictError(
+                    "No positive payable balance is currently eligible for settlement.",
+                    code="NO_PAYABLE_ITEMS",
+                )
+            final_amount = computed_ledger_total
     else:
+        if prior_unlinked_advance != 0:
+            ledger_entries.append(
+                (
+                    None,
+                    PayoutItemKind.ADJUSTMENT,
+                    -prior_unlinked_advance,
+                    _PARTIAL_OFFSET_NOTE_PREFIX,
+                )
+            )
+        candidate_sales: list[tuple[str, int, str]] = []
         for item in delivered_items:
             if item.id in settled_sale_by_item:
                 continue
             payable = _item_net_payable_minor(item)
             if payable <= 0:
                 continue
-            ledger_entries.append(
-                (
-                    item.id,
-                    PayoutItemKind.SALE,
-                    payable,
-                    f"Settlement for {item.title_snapshot}",
-                )
-            )
+            candidate_sales.append((item.id, payable, f"Settlement for {item.title_snapshot}"))
 
-    computed_ledger_total = sum(amt for _, _, amt, _ in ledger_entries)
-    if data.amount_minor is not None:
-        final_amount = ensure_positive_minor(data.amount_minor, "amount_minor")
-        if computed_ledger_total != final_amount:
-            diff = final_amount - computed_ledger_total
-            ledger_entries.append(
-                (
-                    None,
-                    PayoutItemKind.ADJUSTMENT,
-                    diff,
-                    "Manual settlement balance adjustment",
+        base_sum = sum(amt for _, _, amt, _ in ledger_entries)
+        full_auto_total = base_sum + sum(payable for _, payable, _ in candidate_sales)
+
+        if data.amount_minor is not None:
+            final_amount = ensure_positive_minor(data.amount_minor, "amount_minor")
+            if final_amount < full_auto_total:
+                # Settle only whole delivered items that fit within `final_amount`; record any
+                # remainder as a trackable partial advance so remaining items stay eligible later.
+                running = base_sum
+                for item_id, payable, note in candidate_sales:
+                    if running + payable <= final_amount:
+                        ledger_entries.append((item_id, PayoutItemKind.SALE, payable, note))
+                        running += payable
+                remainder = final_amount - running
+                if remainder != 0:
+                    ledger_entries.append(
+                        (
+                            None,
+                            PayoutItemKind.ADJUSTMENT,
+                            remainder,
+                            _PARTIAL_ADVANCE_NOTE_PREFIX,
+                        )
+                    )
+            else:
+                for item_id, payable, note in candidate_sales:
+                    ledger_entries.append((item_id, PayoutItemKind.SALE, payable, note))
+                if full_auto_total != final_amount:
+                    ledger_entries.append(
+                        (
+                            None,
+                            PayoutItemKind.ADJUSTMENT,
+                            final_amount - full_auto_total,
+                            "Manual settlement balance adjustment",
+                        )
+                    )
+        else:
+            for item_id, payable, note in candidate_sales:
+                ledger_entries.append((item_id, PayoutItemKind.SALE, payable, note))
+            if full_auto_total <= 0:
+                raise ConflictError(
+                    "No positive payable balance is currently eligible for settlement.",
+                    code="NO_PAYABLE_ITEMS",
                 )
-            )
-    else:
-        if computed_ledger_total <= 0:
-            raise ConflictError(
-                "No positive payable balance is currently eligible for settlement.",
-                code="NO_PAYABLE_ITEMS",
-            )
-        final_amount = computed_ledger_total
+            final_amount = full_auto_total
 
     status = PayoutStatus.PAID if data.mark_paid else PayoutStatus.PENDING
     payout = Payout(
@@ -325,6 +411,18 @@ def update_admin_payout(
     data: AdminPayoutUpdateRequest,
     actor_id: str,
 ) -> PayoutResponse:
+    seller_id = db.execute(
+        sa.select(Payout.seller_id).where(Payout.id == payout_id)
+    ).scalar_one_or_none()
+    if seller_id is None:
+        raise NotFoundError("Payout record not found.")
+
+    # Consistent lock order: SellerProfile -> Payout (single-table FOR UPDATE, zero joins)
+    db.execute(
+        sa.select(SellerProfile.id).where(SellerProfile.id == seller_id).with_for_update()
+    ).scalar_one()
+    db.execute(sa.select(Payout.id).where(Payout.id == payout_id).with_for_update()).scalar_one()
+
     stmt = (
         sa.select(Payout)
         .options(

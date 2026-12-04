@@ -173,7 +173,7 @@ class LocalStorageAdapter:
             raise ValidationAppError("Invalid storage file key.")
         base = (self.root_dir / bucket).resolve()
         target = (base / cleaned).resolve()
-        if not str(target).startswith(str(base)):
+        if not target.is_relative_to(base):
             raise ValidationAppError("Invalid storage file key.")
         return target
 

@@ -263,6 +263,16 @@ def test_api_md_endpoint_parity_and_privacy_invariants(
     assert seller_detail.status_code == 200
     assert "fileKey" not in seller_detail.text
 
+    # Admin seller camelCase 'needsInfo' decision normalization on pending seller
+    pending_sellers = client.get("/api/v1/admin/sellers?status=PENDING").json()["items"]
+    assert len(pending_sellers) >= 1
+    needs_info_res = client.post(
+        f"/api/v1/admin/sellers/{pending_sellers[0]['id']}/decision",
+        json={"decision": "needsInfo", "reason": "Please attach a clearer workshop ID photo"},
+    )
+    assert needs_info_res.status_code == 200
+    assert needs_info_res.json()["status"] == "NEEDS_INFO"
+
     # Admin product /decision alias on pending product
     pending_prods = client.get("/api/v1/admin/products?status=PENDING_REVIEW").json()["items"]
     assert len(pending_prods) >= 1
@@ -339,11 +349,11 @@ def test_session_half_life_refresh_production_csrf_and_seller_unpaid_balance_gua
         assert coerce_utc(refreshed.expires_at) > near_expiry + timedelta(days=10)
     client.post("/api/v1/auth/logout")
 
-    # 2. Seller with unpaid delivered earnings cannot delete account (ACCOUNT_HAS_UNPAID_BALANCE)
+    # 2. Seller with unpaid delivered earnings cannot delete account (SELLER_HAS_UNPAID_BALANCE)
     _login(client, "seller@enkumade.et", "SellerPass!2026")
     seller_del = client.post("/api/v1/account/delete", json={"password": "SellerPass!2026"})
     assert seller_del.status_code == 409
-    assert seller_del.json()["error"]["code"] == "ACCOUNT_HAS_UNPAID_BALANCE"
+    assert seller_del.json()["error"]["code"] == "SELLER_HAS_UNPAID_BALANCE"
     client.post("/api/v1/auth/logout")
 
     # 3. Production CSRF enforcement requires BOTH Origin AND matching double-submit token
@@ -375,18 +385,19 @@ def test_session_half_life_refresh_production_csrf_and_seller_unpaid_balance_gua
     assert no_token.status_code == 403
     assert no_token.json()["error"]["code"] == "CSRF_FAILED"
 
-    # Issue CSRF cookie + send matching X-CSRF-Token + Origin -> 200 OK
-    csrf_res = client.get("/api/v1/auth/csrf")
-    csrf_tok = csrf_res.json()["csrfToken"]
-    ok_prod_login = client.post(
-        "/api/v1/auth/login",
-        headers={
-            "Origin": "https://enkumade.et",
-            "X-CSRF-Token": csrf_tok,
-        },
-        json={"email": "customer@enkumade.et", "password": "CustomerPass!2026"},
-    )
-    assert ok_prod_login.status_code == 200
+    # Issue Secure CSRF cookie over HTTPS + send matching X-CSRF-Token + Origin -> 200 OK
+    with TestClient(client.app, base_url="https://enkumade.et") as https_client:
+        csrf_res = https_client.get("/api/v1/auth/csrf")
+        csrf_tok = csrf_res.json()["csrfToken"]
+        ok_prod_login = https_client.post(
+            "/api/v1/auth/login",
+            headers={
+                "Origin": "https://enkumade.et",
+                "X-CSRF-Token": csrf_tok,
+            },
+            json={"email": "customer@enkumade.et", "password": "CustomerPass!2026"},
+        )
+        assert ok_prod_login.status_code == 200
 
     # Restore cached dev settings
     get_settings.cache_clear()

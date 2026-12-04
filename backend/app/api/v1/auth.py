@@ -10,7 +10,7 @@ from app.auth.sessions import (
     set_session_cookie,
 )
 from app.core.config import get_settings
-from app.core.ratelimit import rate_limit
+from app.core.ratelimit import extract_client_ip, rate_limit
 from app.db.session import get_db
 from app.models.user import User
 from app.providers.mail import Mailer, get_mailer
@@ -31,16 +31,12 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def _client_ip(request: Request) -> str | None:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    if request.client is not None:
-        return request.client.host
-    return None
+    return extract_client_ip(request)
 
 
 @router.get("/csrf", response_model=CsrfTokenResponse)
 def get_csrf_token(request: Request, response: Response) -> CsrfTokenResponse:
+    response.headers["Cache-Control"] = "private, no-store"
     existing = request.cookies.get(get_settings().csrf_cookie_name)
     token = issue_csrf_cookie(response, existing)
     return CsrfTokenResponse(csrf_token=token)

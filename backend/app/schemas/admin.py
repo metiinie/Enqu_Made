@@ -69,7 +69,7 @@ class SettingUpdateRequest(CamelModel):
 
 class AuditLogItemResponse(CamelModel):
     id: str
-    actor_id: str
+    actor_id: str | None = None
     actor_email: str
     actor_name: str
     action: str

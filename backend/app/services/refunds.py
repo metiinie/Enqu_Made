@@ -13,6 +13,7 @@ from datetime import timedelta
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.core.cache import invalidate_public_cache
 from app.core.dates import coerce_utc, now_utc
 from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError, assert_owns
 from app.core.money import ensure_positive_minor, etb, multiply_minor, round_half_up_ratio
@@ -46,10 +47,20 @@ from app.services.fulfilment import (
     to_refund_response,
 )
 from app.services.notifications import send_refund_status_email
-from app.services.payments import _compute_item_platform_fee_minor
 
 
-def _load_order_for_refund(db: Session, order_id: str) -> Order:
+def _load_order_for_refund(
+    db: Session,
+    order_id: str,
+    *,
+    for_update: bool = False,
+) -> Order:
+    if for_update:
+        locked_id = db.execute(
+            sa.select(Order.id).where(Order.id == order_id).with_for_update()
+        ).scalar_one_or_none()
+        if locked_id is None:
+            raise NotFoundError("Order not found.")
     stmt = (
         sa.select(Order)
         .options(
@@ -121,35 +132,38 @@ def _apply_processed_refund_to_item(
     new_net = line_gross - new_refunded
 
     # Cumulative proportional fee retention (`BUSINESS_RULES.md` §5):
-    # Recompute from the full-line fee snapshot when unrefunded, or scale cumulatively
+    # Scale strictly from the snapshotted fee on the order item (never current fee settings)
     if new_net == 0:
         item.platform_fee_minor = 0
-    elif line_gross > 0:
+    elif item.platform_fee_minor > 0 and line_gross > 0:
         if item.refunded_minor == 0:
-            base_full_fee = item.platform_fee_minor
-        else:
-            configured_full_fee = _compute_item_platform_fee_minor(db, line_gross)
-            base_full_fee = (
-                configured_full_fee
-                if configured_full_fee > 0
-                else round_half_up_ratio(item.platform_fee_minor * line_gross, max(1, prev_net))
+            item.platform_fee_minor = round_half_up_ratio(
+                item.platform_fee_minor * new_net, line_gross
             )
-        item.platform_fee_minor = round_half_up_ratio(base_full_fee * new_net, line_gross)
+        elif prev_net > 0:
+            item.platform_fee_minor = round_half_up_ratio(
+                item.platform_fee_minor * new_net, prev_net
+            )
 
+    prev_refunded_qty = item.refunded_quantity
     item.refunded_minor = new_refunded
     if item.unit_price_minor > 0:
         item.refunded_quantity = min(item.quantity, new_refunded // item.unit_price_minor)
+    else:
+        item.refunded_quantity = item.quantity if new_net == 0 else prev_refunded_qty
 
     was_already_cancelled = item.status == ItemStatus.CANCELLED
     if new_net == 0:
         item.status = ItemStatus.REFUNDED
 
-    if restock and not was_already_cancelled:
+    restock_delta = max(0, item.refunded_quantity - prev_refunded_qty)
+    if restock and not was_already_cancelled and restock_delta > 0:
         db.execute(
             sa.update(Product)
             .where(Product.id == item.product_id)
-            .values(stock=Product.stock + item.quantity)
+            .values(stock=Product.stock + restock_delta)
         )
+        invalidate_public_cache()
 
     seller_items = [i for i in order.items if i.seller_id == item.seller_id]
     shipment = next((s for s in order.shipments if s.seller_id == item.seller_id), None)
@@ -182,7 +196,7 @@ def request_customer_refund(
     customer_id: str,
     data: CustomerRefundCreateRequest,
 ) -> RefundResponse:
-    order = _load_order_for_refund(db, order_id)
+    order = _load_order_for_refund(db, order_id, for_update=True)
     assert_owns(order.customer_id, customer_id, "order")
 
     if order.payment_status != PaymentStatus.SUCCESS or order.status not in {
@@ -321,10 +335,31 @@ def _execute_refund_approval(
 ) -> RefundResponse:
     if item is not None:
         line_gross = multiply_minor(item.unit_price_minor, item.quantity)
-        if item.refunded_minor + refund.amount_minor > line_gross:
+        already_pending = sum(
+            r.amount_minor
+            for r in order.refunds
+            if r.order_item_id == item.id
+            and r.id != refund.id
+            and r.status in {RefundStatus.APPROVED, RefundStatus.PENDING_MANUAL}
+        )
+        if item.refunded_minor + already_pending + refund.amount_minor > line_gross:
             raise ConflictError(
                 "Refund amount exceeds the remaining refundable item balance.",
                 code="REFUND_EXCEEDS_LINE_TOTAL",
+            )
+    elif refund.kind == RefundKind.DELIVERY_FEE:
+        already_delivery = sum(
+            r.amount_minor
+            for r in order.refunds
+            if r.kind == RefundKind.DELIVERY_FEE
+            and r.id != refund.id
+            and r.status
+            in {RefundStatus.APPROVED, RefundStatus.PROCESSED, RefundStatus.PENDING_MANUAL}
+        )
+        if already_delivery + refund.amount_minor > order.delivery_fee_minor:
+            raise ConflictError(
+                "Delivery fee refunds cannot exceed the order delivery fee.",
+                code="REFUND_EXCEEDS_DELIVERY_FEE",
             )
     _assert_order_refund_cap(order, refund.amount_minor, exclude_refund_id=refund.id)
 
@@ -443,7 +478,7 @@ def create_admin_refund(
     mailer: Mailer,
 ) -> RefundResponse:
     ensure_positive_minor(data.amount_minor, "amount_minor")
-    order = _load_order_for_refund(db, data.order_id)
+    order = _load_order_for_refund(db, data.order_id, for_update=True)
     if order.payment_status != PaymentStatus.SUCCESS:
         raise ValidationAppError("Cannot refund an unpaid order.")
 
@@ -492,14 +527,19 @@ def decide_admin_refund(
     payment_provider: PaymentProvider,
     mailer: Mailer,
 ) -> RefundResponse:
-    refund = db.get(Refund, refund_id)
-    if refund is None:
+    refund_order_id = db.execute(
+        sa.select(Refund.order_id).where(Refund.id == refund_id)
+    ).scalar_one_or_none()
+    if refund_order_id is None:
         raise NotFoundError("Refund record not found.")
-    if refund.status != RefundStatus.REQUESTED:
-        raise ConflictError(f"Refund is already in '{refund.status}' status.")
 
-    order = _load_order_for_refund(db, refund.order_id)
-    refund_in_order = next(r for r in order.refunds if r.id == refund.id)
+    order = _load_order_for_refund(db, refund_order_id, for_update=True)
+    db.execute(sa.select(Refund.id).where(Refund.id == refund_id).with_for_update()).scalar_one()
+    refund_in_order = next((r for r in order.refunds if r.id == refund_id), None)
+    if refund_in_order is None:
+        raise NotFoundError("Refund record not found.")
+    if refund_in_order.status != RefundStatus.REQUESTED:
+        raise ConflictError(f"Refund is already in '{refund_in_order.status}' status.")
 
     if data.decision == "REJECT":
         now = now_utc()
@@ -613,14 +653,19 @@ def mark_manual_refund_processed(
     actor_id: str,
     mailer: Mailer,
 ) -> RefundResponse:
-    refund = db.get(Refund, refund_id)
-    if refund is None:
+    refund_order_id = db.execute(
+        sa.select(Refund.order_id).where(Refund.id == refund_id)
+    ).scalar_one_or_none()
+    if refund_order_id is None:
         raise NotFoundError("Refund record not found.")
-    if refund.status != RefundStatus.PENDING_MANUAL:
-        raise ConflictError("Only PENDING_MANUAL refunds can be marked manually processed.")
 
-    order = _load_order_for_refund(db, refund.order_id)
-    refund_in_order = next(r for r in order.refunds if r.id == refund.id)
+    order = _load_order_for_refund(db, refund_order_id, for_update=True)
+    db.execute(sa.select(Refund.id).where(Refund.id == refund_id).with_for_update()).scalar_one()
+    refund_in_order = next((r for r in order.refunds if r.id == refund_id), None)
+    if refund_in_order is None:
+        raise NotFoundError("Refund record not found.")
+    if refund_in_order.status != RefundStatus.PENDING_MANUAL:
+        raise ConflictError("Only PENDING_MANUAL refunds can be marked manually processed.")
     item: OrderItem | None = None
     if refund_in_order.order_item_id is not None:
         item = next((i for i in order.items if i.id == refund_in_order.order_item_id), None)
@@ -696,7 +741,7 @@ def mark_manual_refund_processed(
         to_email=order.customer.email,
         customer_name=order.customer.name,
         order_number=order.order_number,
-        amount_formatted=etb(refund.amount_minor),
+        amount_formatted=etb(refund_in_order.amount_minor),
         status=RefundStatus.PROCESSED,
     )
     refund_in_order.order_item = item
