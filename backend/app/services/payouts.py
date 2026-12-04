@@ -7,7 +7,8 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.dates import coerce_utc, now_utc
-from app.core.errors import ConflictError, NotFoundError, ValidationAppError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError
+from app.core.geo import normalize_city_key
 from app.core.money import ensure_positive_minor, multiply_minor
 from app.models.catalogue import Category, Product
 from app.models.commerce import Order, OrderItem, Refund
@@ -307,7 +308,7 @@ def create_admin_payout(
             body_text=(f"Hello {seller.shop_name},\n\nA settlement payout has been marked PAID.\n"),
             payload={"payoutId": payout.id, "amountMinor": payout.amount_minor},
         )
-    db.commit()
+    db.flush()
 
     reloaded = db.execute(
         sa.select(Payout)
@@ -372,7 +373,7 @@ def update_admin_payout(
             "reference": payout.reference,
         },
     )
-    db.commit()
+    db.flush()
     return to_payout_response(payout)
 
 
@@ -505,8 +506,12 @@ def get_anomaly_reports(db: Session) -> AdminAnomalyReportResponse:
     seller_buyer_totals: dict[tuple[str, str], int] = defaultdict(int)
     seller_names: dict[str, str] = {}
     buyer_order_times: dict[tuple[str, str], list[tuple[str, object]]] = defaultdict(list)
+    seller_item_events: dict[str, list[tuple[object, int]]] = defaultdict(list)
     anomalies: list[AdminAnomalyItem] = []
     seen_shared_phone: set[tuple[str, str]] = set()
+    seen_shared_address: set[tuple[str, str]] = set()
+    now = now_utc()
+    recent_cutoff = now - timedelta(days=7)
 
     for item in items:
         net = max(0, multiply_minor(item.unit_price_minor, item.quantity) - item.refunded_minor)
@@ -517,7 +522,10 @@ def get_anomaly_reports(db: Session) -> AdminAnomalyReportResponse:
         seller_names[sid] = item.seller.shop_name
         seller_totals[sid] += net
         seller_buyer_totals[(sid, cid)] += net
-        buyer_order_times[(sid, cid)].append((item.order_id, coerce_utc(item.order.placed_at)))
+        placed_utc = coerce_utc(item.order.placed_at)
+        buyer_order_times[(sid, cid)].append((item.order_id, placed_utc))
+        deb_ts = coerce_utc(item.delivered_at) if item.delivered_at else placed_utc
+        seller_item_events[sid].append((deb_ts, net))
 
         seller_phone = item.seller.user.phone
         buyer_phone = item.order.customer.phone or str(item.order.shipping_address.get("phone", ""))
@@ -533,7 +541,33 @@ def get_anomaly_reports(db: Session) -> AdminAnomalyReportResponse:
                     kind="SHARED_PHONE",
                     seller_id=sid,
                     shop_name=item.seller.shop_name,
-                    detail=f"Buyer {item.order.customer.email} shares phone number with seller.",
+                    detail=f"Buyer ({cid[:8]}) shares phone number with seller.",
+                )
+            )
+
+        ship_addr = item.order.shipping_address or {}
+        buyer_city = normalize_city_key(str(ship_addr.get("city", "")))
+        seller_city = normalize_city_key(item.seller.city)
+        buyer_line1 = str(ship_addr.get("line1", "")).strip().lower()
+        seller_shop_norm = item.seller.shop_name.strip().lower()
+        if (
+            buyer_city
+            and buyer_city == seller_city
+            and buyer_line1
+            and len(buyer_line1) >= 5
+            and (
+                buyer_line1 == (item.seller.contact_preference or "").strip().lower()
+                or seller_shop_norm in buyer_line1
+            )
+            and (sid, cid) not in seen_shared_address
+        ):
+            seen_shared_address.add((sid, cid))
+            anomalies.append(
+                AdminAnomalyItem(
+                    kind="SHARED_ADDRESS",
+                    seller_id=sid,
+                    shop_name=item.seller.shop_name,
+                    detail=f"Buyer ({cid[:8]}) delivery address matches seller studio details.",
                 )
             )
 
@@ -567,4 +601,23 @@ def get_anomaly_reports(db: Session) -> AdminAnomalyReportResponse:
                     )
                 )
 
-    return AdminAnomalyReportResponse(generated_at=now_utc(), items=anomalies)
+    for sid, evs in seller_item_events.items():
+        if len(evs) < 3:
+            continue
+        recent_sales = sum(amt for ts, amt in evs if ts >= recent_cutoff)  # type: ignore[operator]
+        older_evs = [(ts, amt) for ts, amt in evs if ts < recent_cutoff]  # type: ignore[operator]
+        if recent_sales > 0 and older_evs:
+            oldest_ts = min(ts for ts, _ in older_evs)  # type: ignore[type-var]
+            prior_weeks = max(1.0, (recent_cutoff - oldest_ts).total_seconds() / (7 * 86400))  # type: ignore[operator]
+            prior_weekly_avg = sum(amt for _, amt in older_evs) / prior_weeks
+            if prior_weekly_avg > 0 and recent_sales > 3 * prior_weekly_avg:
+                anomalies.append(
+                    AdminAnomalyItem(
+                        kind="SUDDEN_SPIKE",
+                        seller_id=sid,
+                        shop_name=seller_names[sid],
+                        detail="Last 7-day eligible sales exceed 3x historical weekly average.",
+                    )
+                )
+
+    return AdminAnomalyReportResponse(generated_at=now, items=anomalies)

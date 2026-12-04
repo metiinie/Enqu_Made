@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.cache import invalidate_public_cache
 from app.core.dates import EAT_TZ_NAME, now_utc
-from app.core.errors import NotFoundError, ValidationAppError
+from app.core.exceptions import NotFoundError, ValidationAppError
 from app.models.platform import Setting
 from app.services.audit import record_audit
 
@@ -519,7 +519,7 @@ def update_setting(
         entity_id=key,
         details={"previous": previous_value, "value": validated},
     )
-    db.commit()
+    db.flush()
     db.refresh(row)
     invalidate_settings_cache()
     return _to_setting_dict(spec, row)
@@ -561,7 +561,7 @@ def confirm_setting(
         entity_id=key,
         details={"value": row.value},
     )
-    db.commit()
+    db.flush()
     db.refresh(row)
     invalidate_settings_cache()
     return _to_setting_dict(spec, row)

@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.dates import now_utc
-from app.core.errors import ConflictError, NotFoundError, ValidationAppError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError
 from app.core.money import CURRENCY, apply_bps, etb, multiply_minor
 from app.models.commerce import Cart, CartItem, Order, OrderEvent, OrderItem, Payment, Shipment
 from app.models.enums import (
@@ -92,7 +92,7 @@ def confirm_payment(
     # Step 2: Call provider over HTTP outside row lock
     verified = provider.verify(cleaned_tx)
 
-    # Step 3: Acquire row lock and re-check state
+    # Step 3: Expire identity-map state, acquire row lock (`FOR UPDATE`), and re-check state
     db.expire_all()
     payment = _load_payment(db, cleaned_tx, for_update=True)
     if payment is None:
@@ -110,7 +110,7 @@ def confirm_payment(
         payment.raw_payload = verified.raw
         if order.status == OrderStatus.PENDING_PAYMENT:
             order.payment_status = PaymentStatus.PENDING
-        db.commit()
+        db.flush()
         return orders_service.to_order_detail_response(order)
 
     now = now_utc()
@@ -138,9 +138,21 @@ def confirm_payment(
                     note="Payment failed during provider verification.",
                 )
             )
+            enqueue_email(
+                db,
+                to_email=order.customer.email,
+                subject=f"Payment failed for order {order.order_number}",
+                template="payment.failed",
+                body_text=(
+                    f"Hello {order.customer.name},\n\n"
+                    f"Payment verification failed for order {order.order_number}. "
+                    "No charge was completed and reserved items were released.\n"
+                ),
+                payload={"orderId": order.id, "orderNumber": order.order_number},
+            )
         payment.status = PaymentStatus.FAILED
         payment.raw_payload = verified.raw
-        db.commit()
+        db.flush()
         return orders_service.to_order_detail_response(order)
 
     # Step 4: SUCCESS — validate exact amount, currency, and unique provider_ref
@@ -167,12 +179,25 @@ def confirm_payment(
                     note="Payment amount or currency mismatch; flagged and cancelled.",
                 )
             )
+            enqueue_email(
+                db,
+                to_email=order.customer.email,
+                subject=f"Payment verification issue on order {order.order_number}",
+                template="payment.failed",
+                body_text=(
+                    f"Hello {order.customer.name},\n\n"
+                    f"Payment verification for order {order.order_number} could not be confirmed "
+                    "due to an amount or currency mismatch. Please contact support if needed.\n"
+                ),
+                payload={"orderId": order.id, "orderNumber": order.order_number},
+            )
         payment.status = PaymentStatus.FAILED
         payment.raw_payload = verified.raw
-        db.commit()
+        db.flush()
         raise ValidationAppError(
             "Verified payment amount or currency did not match the order total.",
             code="PAYMENT_AMOUNT_MISMATCH",
+            persist_changes=True,
         )
 
     dup_ref = db.execute(
@@ -249,7 +274,7 @@ def confirm_payment(
             )
         )
 
-    db.commit()
+    db.flush()
 
     send_order_paid_emails(
         mailer,
@@ -260,6 +285,7 @@ def confirm_payment(
         seller_recipients=seller_recipients,
     )
 
+    db.expire(order, ["events"])
     reloaded = orders_service._load_order_with_relations(db, order.id)
     assert reloaded is not None
     return orders_service.to_order_detail_response(reloaded)

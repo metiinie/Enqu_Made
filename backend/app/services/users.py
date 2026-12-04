@@ -3,9 +3,8 @@
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth.sessions import revoke_all_user_sessions
 from app.core.dates import now_utc
-from app.core.errors import (
+from app.core.exceptions import (
     ConflictError,
     ForbiddenError,
     NotFoundError,
@@ -15,10 +14,19 @@ from app.core.errors import (
 from app.core.phone import normalize_phone
 from app.core.security import generate_token, hash_password, verify_password
 from app.models.catalogue import Product
-from app.models.commerce import Cart, WishlistItem
-from app.models.enums import ProductStatus, Role, SellerStatus, UserStatus
+from app.models.commerce import Cart, Order, Shipment, WishlistItem
+from app.models.enums import (
+    OrderStatus,
+    ProductStatus,
+    Role,
+    SellerStatus,
+    ShipmentStatus,
+    UserStatus,
+)
 from app.models.user import Address, EmailVerificationToken, PasswordResetToken, User
 from app.services.audit import record_audit
+from app.services.fulfilment import get_seller_dashboard
+from app.services.session_tokens import revoke_all_user_sessions
 
 
 def list_users(
@@ -90,7 +98,7 @@ def update_user_status(
             "reason": reason,
         },
     )
-    db.commit()
+    db.flush()
     db.refresh(user)
     return user
 
@@ -102,7 +110,11 @@ def anonymise_and_deactivate_account(
     current_password: str | None = None,
     require_password: bool = True,
 ) -> None:
-    """Anonymise personal data while preserving immutable order, payment, and audit records."""
+    """Anonymise personal data while preserving immutable order, payment, and audit records.
+
+    Blocked while the user has open orders or an active seller shop with unpaid balance
+    (`BUSINESS_RULES.md` §15).
+    """
     if user.role == Role.ADMIN:
         raise ForbiddenError("Admin accounts cannot be self-deleted via the customer portal.")
 
@@ -110,6 +122,53 @@ def anonymise_and_deactivate_account(
         not current_password or not verify_password(current_password, user.password_hash)
     ):
         raise UnauthorizedError("Incorrect password.", code="INVALID_PASSWORD")
+
+    open_customer_orders = int(
+        db.execute(
+            sa.select(sa.func.count(Order.id)).where(
+                Order.customer_id == user.id,
+                Order.status.in_([OrderStatus.PENDING_PAYMENT, OrderStatus.PAID]),
+            )
+        ).scalar_one()
+    )
+    if open_customer_orders > 0:
+        raise ConflictError(
+            "You cannot delete your account while you have open orders in progress.",
+            code="ACCOUNT_HAS_OPEN_ORDERS",
+        )
+
+    if user.seller_profile is not None:
+        seller = user.seller_profile
+        open_shipments = int(
+            db.execute(
+                sa.select(sa.func.count(Shipment.id))
+                .join(Order, Shipment.order_id == Order.id)
+                .where(
+                    Shipment.seller_id == seller.id,
+                    Order.status == OrderStatus.PAID,
+                    Shipment.status.in_(
+                        [
+                            ShipmentStatus.PENDING,
+                            ShipmentStatus.ACCEPTED,
+                            ShipmentStatus.PREPARING,
+                            ShipmentStatus.DISPATCHED,
+                        ]
+                    ),
+                )
+            ).scalar_one()
+        )
+        if open_shipments > 0:
+            raise ConflictError(
+                "You cannot delete your account while your shop has open shipments to fulfil.",
+                code="SELLER_HAS_OPEN_SHIPMENTS",
+            )
+        if seller.status == SellerStatus.APPROVED:
+            dash = get_seller_dashboard(db, seller)
+            if dash.available_balance_minor > 0 or dash.pending_payouts_minor > 0:
+                raise ConflictError(
+                    "You cannot delete an active seller account while you have an unpaid balance.",
+                    code="SELLER_HAS_UNPAID_BALANCE",
+                )
 
     revoke_all_user_sessions(db, user.id)
     db.execute(sa.delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id))
@@ -137,7 +196,15 @@ def anonymise_and_deactivate_account(
     user.password_hash = hash_password(generate_token(32))
     user.status = UserStatus.SUSPENDED
     user.deleted_at = now
-    db.commit()
+    record_audit(
+        db,
+        actor_id=user.id,
+        action="user.account_anonymised",
+        entity_type="User",
+        entity_id=user.id,
+        details={"anonymised": True},
+    )
+    db.flush()
 
 
 def update_own_profile(
@@ -163,6 +230,6 @@ def update_own_profile(
                 raise ConflictError("Phone number is already linked to another account.")
         user.phone = cleaned_phone
 
-    db.commit()
+    db.flush()
     db.refresh(user)
     return user

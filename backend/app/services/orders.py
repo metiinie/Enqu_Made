@@ -8,10 +8,15 @@ from datetime import timedelta
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.auth.guards import assert_owns
 from app.core.config import get_settings
 from app.core.dates import coerce_utc, now_utc, to_eat
-from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationAppError
+from app.core.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationAppError,
+    assert_owns,
+)
 from app.core.money import CURRENCY, add_minor, multiply_minor
 from app.models.catalogue import Product
 from app.models.commerce import (
@@ -58,6 +63,7 @@ from app.schemas.orders import (
 from app.services import addresses as addresses_service
 from app.services import inventory as inventory_service
 from app.services import settings as settings_service
+from app.services.emails import enqueue_email
 
 _CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
@@ -66,7 +72,8 @@ def _load_order_with_relations(db: Session, order_id: str) -> Order | None:
     stmt = (
         sa.select(Order)
         .options(
-            selectinload(Order.items).joinedload(OrderItem.seller),
+            joinedload(Order.customer),
+            selectinload(Order.items).joinedload(OrderItem.seller).joinedload(SellerProfile.user),
             selectinload(Order.items).selectinload(OrderItem.review),
             selectinload(Order.payments),
             selectinload(Order.shipments).selectinload(Shipment.events),
@@ -557,7 +564,7 @@ def create_checkout_order(
         )
     )
 
-    db.commit()
+    db.flush()
     loaded = _load_order_with_relations(db, order.id)
     assert loaded is not None
     return CheckoutCreatedResponse(
@@ -625,8 +632,8 @@ def cancel_unpaid_customer_order(
                 note="Cancelled by customer before payment.",
             )
         )
-        db.commit()
-        db.expire_all()
+        db.flush()
+        db.expire(order, ["items", "payments", "shipments", "events", "refunds"])
         reloaded = _load_order_with_relations(db, order.id)
         assert reloaded is not None
         return to_order_detail_response(reloaded)
@@ -718,8 +725,8 @@ def cancel_unpaid_customer_order(
                 note="Cancelled by customer while awaiting seller acceptance; full refund created.",
             )
         )
-        db.commit()
-        db.expire_all()
+        db.flush()
+        db.expire(order, ["items", "payments", "shipments", "events", "refunds"])
         reloaded = _load_order_with_relations(db, order.id)
         assert reloaded is not None
         return to_order_detail_response(reloaded)

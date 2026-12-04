@@ -40,12 +40,13 @@ def _reconcile_pending(db: Session) -> int:
     processed = 0
     for tx_ref, provider_name in tx_refs_and_providers:
         try:
-            provider = get_payment_provider_by_name(provider_name)
-            confirm_payment(db, tx_ref=tx_ref, provider=provider, mailer=mailer)
-            db.commit()
+            with db.begin_nested():
+                provider = get_payment_provider_by_name(provider_name)
+                confirm_payment(db, tx_ref=tx_ref, provider=provider, mailer=mailer)
             processed += 1
         except Exception:
-            db.rollback()
+            continue
+    db.commit()
     return processed
 
 

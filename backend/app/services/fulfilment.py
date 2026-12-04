@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.dates import coerce_utc, now_utc
-from app.core.errors import ConflictError, NotFoundError, ValidationAppError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError
 from app.core.money import multiply_minor
 from app.models.catalogue import Product
 from app.models.commerce import Order, OrderEvent, OrderItem, Refund, Shipment
@@ -401,7 +401,21 @@ def transition_order_item_status(
             payload={"orderId": order.id, "status": new_status.value},
         )
 
-    db.commit()
+    if new_status == ItemStatus.CANCELLED and is_admin:
+        enqueue_email(
+            db,
+            to_email=target_item.seller.user.email,
+            subject=f"Order {order.order_number}: item '{target_item.title_snapshot}' cancelled",
+            template="shipment.cancelled_seller",
+            body_text=(
+                f"Hello {target_item.seller.shop_name},\n\n"
+                f"Item '{target_item.title_snapshot}' in order {order.order_number} "
+                "was cancelled by marketplace support.\n"
+            ),
+            payload={"orderId": order.id, "orderItemId": target_item.id},
+        )
+
+    db.flush()
 
     if new_status in {ItemStatus.DISPATCHED, ItemStatus.DELIVERED, ItemStatus.CANCELLED}:
         send_item_status_email(
@@ -552,7 +566,37 @@ def transition_shipment_status(
     if to_status in {ShipmentStatus.DELIVERED, ShipmentStatus.CANCELLED}:
         notify_seller_sales_changed(db, shipment.seller_id)
 
-    db.commit()
+    if to_status in {
+        ShipmentStatus.ACCEPTED,
+        ShipmentStatus.DISPATCHED,
+        ShipmentStatus.DELIVERED,
+        ShipmentStatus.CANCELLED,
+    }:
+        enqueue_email(
+            db,
+            to_email=order.customer.email,
+            subject=f"Order {order.order_number} shipment update: {to_status.value}",
+            template="shipment.status_changed",
+            body_text=(
+                f"Hello {order.customer.name},\n\n"
+                f"A shipment in your order {order.order_number} is now {to_status.value}.\n"
+            ),
+            payload={"orderId": order.id, "shipmentId": shipment.id, "status": to_status.value},
+        )
+        if to_status == ShipmentStatus.CANCELLED and is_admin and seller_items:
+            enqueue_email(
+                db,
+                to_email=seller_items[0].seller.user.email,
+                subject=f"Order {order.order_number} shipment cancelled",
+                template="shipment.cancelled_seller",
+                body_text=(
+                    f"Hello {seller_items[0].seller.shop_name},\n\n"
+                    f"Your shipment in order {order.order_number} was cancelled.\n"
+                ),
+                payload={"orderId": order.id, "shipmentId": shipment.id},
+            )
+
+    db.flush()
     if seller_items and to_status in {
         ShipmentStatus.DISPATCHED,
         ShipmentStatus.DELIVERED,
@@ -715,7 +759,7 @@ def expire_unaccepted_shipments(
             )
         processed_count += 1
 
-    db.commit()
+    db.flush()
     return processed_count
 
 
@@ -743,12 +787,16 @@ def _build_seller_order_detail(order: Order, seller_id: str) -> SellerOrderDetai
         if (shipment is not None and ev.shipment_id == shipment.id) or ev.shipment_id is None
     ]
 
+    safe_shipping_address = {
+        k: v for k, v in (order.shipping_address or {}).items() if k.lower() != "email"
+    }
+
     return SellerOrderDetailResponse(
         order_id=order.id,
         order_number=order.order_number,
         order_status=order.status,
         payment_status=order.payment_status,
-        shipping_address=order.shipping_address,
+        shipping_address=safe_shipping_address,
         customer_note=order.customer_note,
         placed_at=order.placed_at,
         seller_gross_minor=gross,
