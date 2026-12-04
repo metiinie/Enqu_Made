@@ -568,6 +568,7 @@ const enMessages = {
   "seller.inventoryFilterLow": "Low / out of stock",
   "seller.inventoryFilterPublished": "Published",
   "seller.inventoryFilterDraft": "Draft / pending",
+  "seller.productsFilterEmpty": "No listings match this filter.",
   "admin.opsQueuesHeading": "Operational Queues Requiring Action",
   "admin.gmvWaterfallTitle": "Marketplace Financial Summary (ETB)",
   "admin.orderStatusChartTitle": "Orders by Lifecycle Status",

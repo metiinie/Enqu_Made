@@ -1,7 +1,23 @@
-import { defineConfig, devices } from "@playwright/test";
+import { existsSync } from "node:fs";
+import { defineConfig, devices, chromium } from "@playwright/test";
 
 const externalBaseUrl = process.env.PLAYWRIGHT_BASE_URL;
 const baseURL = externalBaseUrl ?? "http://127.0.0.1:3100";
+
+function resolveLaunchOptions() {
+  if (existsSync(chromium.executablePath())) {
+    return {};
+  }
+  if (
+    process.platform === "win32" &&
+    existsSync("C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe")
+  ) {
+    return { launchOptions: { channel: "chrome" as const } };
+  }
+  return {};
+}
+
+const browserOverrides = resolveLaunchOptions();
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -10,6 +26,7 @@ export default defineConfig({
   use: {
     baseURL,
     trace: "on-first-retry",
+    ...browserOverrides,
   },
   ...(externalBaseUrl
     ? {}
@@ -17,7 +34,7 @@ export default defineConfig({
         webServer: {
           command: "node tests/e2e/support/start-test-env.mjs",
           url: "http://127.0.0.1:3100/",
-          reuseExistingServer: !process.env.CI,
+          reuseExistingServer: false,
           timeout: 120000,
         },
       }),

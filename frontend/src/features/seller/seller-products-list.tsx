@@ -165,7 +165,7 @@ export function SellerProductsList() {
       ) : filteredProducts.length === 0 ? (
         <div className="rounded-xl border border-[var(--sand-dark)] bg-white p-8 text-center">
           <p className="text-sm text-[var(--charcoal)]/75">
-            {t("shop.noResultsTitle")}
+            {t("seller.productsFilterEmpty")}
           </p>
         </div>
       ) : (
