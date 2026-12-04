@@ -35,6 +35,30 @@ async function setRoleSession(
       path: "/",
     },
   ]);
+
+  const apiPort = Number(process.env.E2E_API_PORT || 18080);
+  await context.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const targetUrl = `http://127.0.0.1:${apiPort}${url.pathname}${url.search}`;
+    const res = await fetch(targetUrl, {
+      method: req.method(),
+      headers: {
+        "Content-Type": req.headers()["content-type"] || "application/json",
+        Cookie: `enku_session=${roleToken}; enku_csrf=e2e-csrf-token`,
+      },
+      body:
+        req.method() !== "GET" && req.method() !== "HEAD"
+          ? req.postData() ?? undefined
+          : undefined,
+    });
+    const text = await res.text();
+    await route.fulfill({
+      status: res.status,
+      contentType: res.headers.get("content-type") || "application/json",
+      body: text,
+    });
+  });
 }
 
 async function assertNoHorizontalOverflow(page: Page, label: string) {
@@ -201,7 +225,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
         });
         return;
       }
-      await route.continue();
+      await route.fallback();
     });
 
     await page.goto("/seller/products");
@@ -211,7 +235,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     );
 
     // Retry -> hits empty state
-    await page.getByRole("button", { name: "Retry" }).click();
+    await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByText("You have not created any product listings yet.")).toBeVisible();
 
     // Reload -> hits populated state & filter tabs
@@ -275,7 +299,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
         });
         return;
       }
-      await route.continue();
+      await route.fallback();
     });
 
     await page.goto("/admin/reports");
@@ -285,7 +309,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     );
 
     // Retry -> empty analytics view
-    await page.getByRole("button", { name: "Retry" }).click();
+    await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByText("No order records yet.")).toBeVisible();
     await expect(page.getByText("No delivered sales yet.")).toBeVisible();
 
@@ -322,7 +346,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
         });
         return;
       }
-      await route.continue();
+      await route.fallback();
     });
 
     await page.goto("/checkout");
@@ -355,7 +379,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
         });
         return;
       }
-      await route.continue();
+      await route.fallback();
     });
 
     await page.goto("/checkout/result?txRef=tx-e2e-paid-001");
@@ -366,7 +390,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
 
     await page.getByRole("button", { name: "Re-check payment status" }).click();
     await expect(page.getByText("Order Receipt Summary")).toBeVisible();
-    await expect(page.getByText("EM-2026-1099")).toBeVisible();
+    await expect(page.getByText("EM-2026-1099", { exact: true })).toBeVisible();
     await expect(page.getByText("Step 4 of 4")).toBeVisible();
     await assertNoHorizontalOverflow(page, "/checkout/result mobile 390px");
     await captureScreen(page, "checkout-result-390");

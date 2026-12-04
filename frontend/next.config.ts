@@ -8,6 +8,7 @@ const apiInternalOrigin = (process.env.API_INTERNAL_URL ?? "http://127.0.0.1:800
   .replace("://localhost:", "://127.0.0.1:");
 
 const nextConfig: NextConfig = {
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   reactStrictMode: true,
   outputFileTracingRoot: projectRoot,
   images: {

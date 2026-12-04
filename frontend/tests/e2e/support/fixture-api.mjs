@@ -312,6 +312,7 @@ export function createFixtureApiServer() {
             ratingAvg: 4.9,
             ratingCount: 29,
             badges: ["TOP_SELLER"],
+            categories: CATEGORIES.slice(0, 2),
           },
         ],
       });
@@ -431,6 +432,7 @@ export function createFixtureApiServer() {
             ratingAvg: 4.9,
             ratingCount: 29,
             badges: ["TOP_SELLER"],
+            categories: CATEGORIES.slice(0, 2),
           },
         ],
       });
@@ -715,7 +717,7 @@ export function createFixtureApiServer() {
       });
     }
 
-    if (path === "/api/v1/addresses") {
+    if (path === "/api/v1/addresses" || path === "/api/v1/account/addresses") {
       return sendJson(res, 200, [
         {
           id: "addr-1",
