@@ -306,6 +306,7 @@ export function createFixtureApiServer() {
             city: "Addis Ababa",
             profileImageUrl: ARTISANS[0].profileImageUrl,
             completedOrders: 48,
+            exactNetSalesMinor: 8420000,
             netSalesMinor: 8420000,
             salesBandLabel: "84k ETB+",
             ratingAvg: 4.9,
@@ -318,6 +319,48 @@ export function createFixtureApiServer() {
 
     if (path === "/api/v1/categories") {
       return sendJson(res, 200, CATEGORIES);
+    }
+
+    if (path === "/api/v1/catalogue/locations") {
+      return sendJson(res, 200, ["Addis Ababa", "Hawassa", "Adama"]);
+    }
+
+    if (path === "/api/v1/leaderboard/new-artisans") {
+      return sendJson(res, 200, ARTISANS);
+    }
+
+    if (path === "/api/v1/seller/reviews") {
+      return sendJson(res, 200, []);
+    }
+
+    if (path === "/api/v1/seller/payouts") {
+      return sendJson(res, 200, []);
+    }
+
+    if (path === "/api/v1/seller/payout-method") {
+      return sendJson(res, 200, {
+        configured: true,
+        method: "BANK_TRANSFER",
+        bankOrProvider: "Commercial Bank of Ethiopia",
+        accountName: "Tigist Bekele",
+        maskedAccountNumber: "****1234",
+      });
+    }
+
+    if (path === "/api/v1/account/wishlist") {
+      return sendJson(res, 200, []);
+    }
+
+    if (path.startsWith("/api/v1/content/")) {
+      const slug = path.replace("/api/v1/content/", "");
+      return sendJson(res, 200, {
+        slug,
+        title: slug === "about" ? "About Enku Made" : "Help & Support",
+        bodyMarkdown: "Verified Ethiopian handmade marketplace information.",
+        status: "PUBLISHED",
+        isDraft: false,
+        updatedAt: NOW_ISO,
+      });
     }
 
     if (path === "/api/v1/products") {
@@ -359,7 +402,7 @@ export function createFixtureApiServer() {
     }
 
     if (path === "/api/v1/artisans") {
-      return sendJson(res, 200, { items: ARTISANS, total: ARTISANS.length, limit: 24, offset: 0 });
+      return sendJson(res, 200, ARTISANS);
     }
 
     if (path.startsWith("/api/v1/artisans/")) {
@@ -382,6 +425,7 @@ export function createFixtureApiServer() {
             city: "Addis Ababa",
             profileImageUrl: ARTISANS[0].profileImageUrl,
             completedOrders: 48,
+            exactNetSalesMinor: 8420000,
             netSalesMinor: 8420000,
             salesBandLabel: "84k ETB+",
             ratingAvg: 4.9,

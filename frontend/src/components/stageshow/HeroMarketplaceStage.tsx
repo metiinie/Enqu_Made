@@ -59,7 +59,7 @@ export function HeroMarketplaceStage() {
       <Stage<HeroSceneState>
         width={540}
         height={390}
-        compact={{ below: 640, width: 336, height: 300 }}
+        compact={{ below: 420, width: 320, height: 290 }}
         initial={INITIAL_HERO_STATE}
         poster={POSTER_HERO_STATE}
         script={script}

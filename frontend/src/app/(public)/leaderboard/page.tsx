@@ -221,7 +221,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
                       {t("leaderboard.salesHeader")}
                     </dt>
                     <dd className="mt-0.5 font-bold text-[var(--charcoal)]">
-                      {entry.exactNetSalesMinor !== null
+                      {typeof entry.exactNetSalesMinor === "number"
                         ? etb(entry.exactNetSalesMinor)
                         : entry.salesBandLabel}
                     </dd>
@@ -313,7 +313,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
                     </td>
                     <td className="px-4 py-4">
                       <p className="font-bold text-[var(--charcoal)]">
-                        {entry.exactNetSalesMinor !== null
+                        {typeof entry.exactNetSalesMinor === "number"
                           ? etb(entry.exactNetSalesMinor)
                           : entry.salesBandLabel}
                       </p>

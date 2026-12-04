@@ -3,7 +3,7 @@
  * defined in app/globals.css without raw hex color literals.
  */
 
-.ss-stage.enku-stage {
+.enku-stage .ss-stage {
   --ss-font: var(--font-sans, "Noto Sans", "Noto Sans Ethiopic", system-ui, sans-serif);
   --ss-accent: var(--clay);
   --ss-accent-text: var(--clay-strong);
@@ -35,7 +35,7 @@
   --ss-radius-chip: 999px;
 }
 
-.ss-stage.enku-stage .ss-ground {
+.enku-stage .ss-stage .ss-ground {
   --ss-orb-1: var(--sand-dark);
   --ss-orb-2: color-mix(in srgb, var(--clay) 32%, var(--sand));
   --ss-orb-3: color-mix(in srgb, var(--gold) 24%, var(--offwhite));

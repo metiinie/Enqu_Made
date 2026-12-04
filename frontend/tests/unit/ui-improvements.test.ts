@@ -81,7 +81,7 @@ describe("UI improvements and StageShow integration", () => {
       expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
       expect(source).not.toMatch(/<h[1-6]\b/);
       expect(source).toContain("overflow-hidden");
-      expect(source).toContain("compact={{ below: 640");
+      expect(source).toContain("compact={{ below: 420");
     }
   });
 

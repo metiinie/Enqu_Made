@@ -49,8 +49,6 @@ async function assertNoHorizontalOverflow(page: Page, label: string) {
 }
 
 test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
-  test.describe.configure({ mode: "serial" });
-
   test("responsive viewports 360px, 390px, 768px tablet & 1280px desktop render cleanly", async ({
     page,
     baseURL,
@@ -67,7 +65,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
 
       await page.goto("/");
       await expect(page.locator("h1").first()).toBeVisible();
-      const stage = page.locator(".ss-stage.enku-stage").first();
+      const stage = page.locator(".enku-stage .ss-stage").first();
       await expect(stage).toBeVisible();
       await expect(stage).toHaveAttribute("data-layout", vp.expectedStageLayout);
       await assertNoHorizontalOverflow(page, `/ (${vp.name})`);
@@ -97,9 +95,9 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
 
-    const stage = page.locator(".ss-stage.enku-stage").first();
+    const stage = page.locator(".enku-stage .ss-stage").first();
     await expect(stage).toBeVisible();
-    await expect(stage).toHaveAttribute("data-still", "");
+    await expect(stage).toHaveAttribute("data-still", "true");
     await expect(stage).toContainText("In bag");
     await expect(stage).toContainText("Paid · Escrow protected");
     await captureScreen(page, "home-reduced-motion");
@@ -112,7 +110,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/");
 
-    const stage = page.locator(".ss-stage.enku-stage").first();
+    const stage = page.locator(".enku-stage .ss-stage").first();
     await expect(stage).toHaveAttribute("data-layout", "wide");
     await expect(stage).toContainText("Paid · Escrow protected", { timeout: 6000 });
 
@@ -207,8 +205,10 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     });
 
     await page.goto("/seller/products");
-    await expect(page.locator('[aria-busy="true"]')).toBeVisible();
-    await expect(page.getByRole("alert")).toContainText("Inventory timeout");
+    await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
+    await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)').first()).toContainText(
+      "Inventory timeout"
+    );
 
     // Retry -> hits empty state
     await page.getByRole("button", { name: "Retry" }).click();
@@ -279,8 +279,10 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     });
 
     await page.goto("/admin/reports");
-    await expect(page.locator('[aria-busy="true"]')).toBeVisible();
-    await expect(page.getByRole("alert")).toContainText("Reports unavailable");
+    await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
+    await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)').first()).toContainText(
+      "Reports unavailable"
+    );
 
     // Retry -> empty analytics view
     await page.getByRole("button", { name: "Retry" }).click();
@@ -325,7 +327,9 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
 
     await page.goto("/checkout");
     await expect(page.getByText("Step 2 of 4")).toBeVisible();
-    await expect(page.getByRole("alert")).toContainText("Selected city requires a supported zone.");
+    await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)').first()).toContainText(
+      "Selected city requires a supported zone."
+    );
 
     await page.unroute("**/api/v1/checkout/quote");
     await page.reload();
@@ -355,8 +359,10 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     });
 
     await page.goto("/checkout/result?txRef=tx-e2e-paid-001");
-    await expect(page.locator('[aria-busy="true"]')).toBeVisible();
-    await expect(page.getByRole("alert")).toContainText("Payment check timed out");
+    await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
+    await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)').first()).toContainText(
+      "Payment check timed out"
+    );
 
     await page.getByRole("button", { name: "Re-check payment status" }).click();
     await expect(page.getByText("Order Receipt Summary")).toBeVisible();

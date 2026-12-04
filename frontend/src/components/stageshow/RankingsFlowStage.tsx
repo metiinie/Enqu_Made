@@ -49,7 +49,7 @@ export function RankingsFlowStage() {
       <Stage<RankingsSceneState>
         width={680}
         height={290}
-        compact={{ below: 640, width: 336, height: 330 }}
+        compact={{ below: 420, width: 320, height: 320 }}
         initial={INITIAL_RANKINGS_STATE}
         poster={POSTER_RANKINGS_STATE}
         script={script}

@@ -52,7 +52,7 @@ export function SellerOnboardingStage() {
       <Stage<SellerSceneState>
         width={620}
         height={320}
-        compact={{ below: 640, width: 336, height: 290 }}
+        compact={{ below: 420, width: 320, height: 285 }}
         initial={INITIAL_SELLER_STATE}
         poster={POSTER_SELLER_STATE}
         script={script}
