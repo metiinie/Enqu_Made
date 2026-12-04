@@ -696,9 +696,7 @@ def list_public_products(
             .group_by(Review.product_id)
             .subquery()
         )
-        sort_stmt = sort_stmt.outerjoin(
-            rating_subq, Product.id == rating_subq.c.r_product_id
-        )
+        sort_stmt = sort_stmt.outerjoin(rating_subq, Product.id == rating_subq.c.r_product_id)
         order_clauses = (
             sa.func.coalesce(rating_subq.c.qual_avg, -1.0).desc(),
             sa.func.coalesce(rating_subq.c.r_cnt, 0).desc(),
@@ -711,8 +709,7 @@ def list_public_products(
                 OrderItem.product_id.label("s_product_id"),
                 sa.func.coalesce(
                     sa.func.sum(
-                        OrderItem.unit_price_minor * OrderItem.quantity
-                        - OrderItem.refunded_minor
+                        OrderItem.unit_price_minor * OrderItem.quantity - OrderItem.refunded_minor
                     ),
                     0,
                 ).label("net_sales_minor"),
@@ -727,9 +724,7 @@ def list_public_products(
             .group_by(OrderItem.product_id)
             .subquery()
         )
-        sort_stmt = sort_stmt.outerjoin(
-            sales_subq, Product.id == sales_subq.c.s_product_id
-        )
+        sort_stmt = sort_stmt.outerjoin(sales_subq, Product.id == sales_subq.c.s_product_id)
         order_clauses = (
             sa.func.coalesce(sales_subq.c.net_sales_minor, 0).desc(),
             Product.published_at.desc(),

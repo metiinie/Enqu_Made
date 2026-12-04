@@ -1,7 +1,7 @@
 """Manual seller Payouts with `PayoutItem` single-settlement ledger & Admin Reports/Anomalies."""
 
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -505,8 +505,8 @@ def get_anomaly_reports(db: Session) -> AdminAnomalyReportResponse:
     seller_totals: dict[str, int] = defaultdict(int)
     seller_buyer_totals: dict[tuple[str, str], int] = defaultdict(int)
     seller_names: dict[str, str] = {}
-    buyer_order_times: dict[tuple[str, str], list[tuple[str, object]]] = defaultdict(list)
-    seller_item_events: dict[str, list[tuple[object, int]]] = defaultdict(list)
+    buyer_order_times: dict[tuple[str, str], list[tuple[str, datetime]]] = defaultdict(list)
+    seller_item_events: dict[str, list[tuple[datetime, int]]] = defaultdict(list)
     anomalies: list[AdminAnomalyItem] = []
     seen_shared_phone: set[tuple[str, str]] = set()
     seen_shared_address: set[tuple[str, str]] = set()
@@ -587,8 +587,8 @@ def get_anomaly_reports(db: Session) -> AdminAnomalyReportResponse:
     for (sid, cid), order_entries in buyer_order_times.items():
         unique_orders = dict(order_entries)
         if len(unique_orders) >= 2:
-            sorted_ts = sorted(unique_orders.values())  # type: ignore[type-var]
-            if (sorted_ts[-1] - sorted_ts[0]) <= timedelta(days=7):  # type: ignore[operator]
+            sorted_ts = sorted(unique_orders.values())
+            if (sorted_ts[-1] - sorted_ts[0]) <= timedelta(days=7):
                 anomalies.append(
                     AdminAnomalyItem(
                         kind="REPEAT_BUYER_7D",
@@ -604,11 +604,11 @@ def get_anomaly_reports(db: Session) -> AdminAnomalyReportResponse:
     for sid, evs in seller_item_events.items():
         if len(evs) < 3:
             continue
-        recent_sales = sum(amt for ts, amt in evs if ts >= recent_cutoff)  # type: ignore[operator]
-        older_evs = [(ts, amt) for ts, amt in evs if ts < recent_cutoff]  # type: ignore[operator]
+        recent_sales = sum(amt for ts, amt in evs if ts >= recent_cutoff)
+        older_evs = [(ts, amt) for ts, amt in evs if ts < recent_cutoff]
         if recent_sales > 0 and older_evs:
-            oldest_ts = min(ts for ts, _ in older_evs)  # type: ignore[type-var]
-            prior_weeks = max(1.0, (recent_cutoff - oldest_ts).total_seconds() / (7 * 86400))  # type: ignore[operator]
+            oldest_ts = min(ts for ts, _ in older_evs)
+            prior_weeks = max(1.0, (recent_cutoff - oldest_ts).total_seconds() / (7 * 86400))
             prior_weekly_avg = sum(amt for _, amt in older_evs) / prior_weeks
             if prior_weekly_avg > 0 and recent_sales > 3 * prior_weekly_avg:
                 anomalies.append(

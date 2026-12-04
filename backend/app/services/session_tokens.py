@@ -54,7 +54,7 @@ def resolve_session_user(db: Session, raw_token: str | None) -> tuple[User, User
     if user.status != UserStatus.ACTIVE:
         return None
 
-    # Refresh session expiry when more than half of SESSION_TTL_DAYS has elapsed (`ARCHITECTURE.md` §4)
+    # Refresh session expiry past the SESSION_TTL_DAYS half-life (`ARCHITECTURE.md` §4)
     ttl_seconds = get_settings().session_ttl_days * 86400
     remaining_seconds = (expires_utc - now).total_seconds()
     if remaining_seconds < (ttl_seconds / 2):

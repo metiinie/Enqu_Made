@@ -87,10 +87,9 @@ def verify_csrf(request: Request) -> None:
 
     csrf_cookie = request.cookies.get(settings.csrf_cookie_name)
     csrf_header = request.headers.get("x-csrf-token")
-    if is_production or csrf_cookie is not None or csrf_header is not None:
-        if (
-            not csrf_cookie
-            or not csrf_header
-            or not constant_time_equals(csrf_cookie.strip(), csrf_header.strip())
-        ):
-            raise ForbiddenError("Invalid or missing CSRF token.", code="CSRF_FAILED")
+    if (is_production or csrf_cookie is not None or csrf_header is not None) and (
+        not csrf_cookie
+        or not csrf_header
+        or not constant_time_equals(csrf_cookie.strip(), csrf_header.strip())
+    ):
+        raise ForbiddenError("Invalid or missing CSRF token.", code="CSRF_FAILED")

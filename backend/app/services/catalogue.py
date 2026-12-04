@@ -171,9 +171,7 @@ def delete_category(
             sa.select(sa.func.count(Product.id)).where(Product.category_id == category.id)
         ).scalar_one()
     )
-    db.execute(
-        sa.update(Category).where(Category.parent_id == category.id).values(parent_id=None)
-    )
+    db.execute(sa.update(Category).where(Category.parent_id == category.id).values(parent_id=None))
     if referenced_products > 0:
         category.is_active = False
         mode = "soft_deactivated"

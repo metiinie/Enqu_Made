@@ -120,7 +120,10 @@ class AdminSellerDecisionRequest(CamelModel):
     @classmethod
     def normalize_decision(cls, v: object) -> object:
         if isinstance(v, str):
-            return v.strip().upper().replace("-", "_")
+            norm = v.strip().upper().replace("-", "_")
+            if norm == "NEEDSINFO":
+                return "NEEDS_INFO"
+            return norm
         return v
 
 

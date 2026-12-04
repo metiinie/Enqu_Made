@@ -18,7 +18,6 @@ from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError
 from app.core.money import ensure_positive_minor, etb, multiply_minor, round_half_up_ratio
 from app.models.catalogue import Product
 from app.models.commerce import Order, OrderEvent, OrderItem, Refund, Shipment
-from app.models.seller import SellerProfile
 from app.models.enums import (
     ItemStatus,
     OrderEventType,
@@ -27,6 +26,7 @@ from app.models.enums import (
     RefundKind,
     RefundStatus,
 )
+from app.models.seller import SellerProfile
 from app.providers.mail.types import Mailer
 from app.providers.payments.types import PaymentProvider
 from app.schemas.fulfilment import (

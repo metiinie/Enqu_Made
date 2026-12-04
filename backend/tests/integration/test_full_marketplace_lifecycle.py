@@ -28,7 +28,7 @@ import app.api.v1.uploads as uploads_router_module
 import app.providers.storage.local as local_storage_module
 from app.core.rate_limit import reset_rate_limits
 from app.db.seed import seed_phase1
-from app.db.session import get_db
+from app.db.session import get_db, unit_of_work
 from app.main import create_app
 from app.models import Base, DeliveryZone
 from app.providers.mail import console_mailer
@@ -83,11 +83,7 @@ def lifecycle_client(
     app = create_app()
 
     def _override_db() -> Generator[Session, None, None]:
-        db = session_factory()
-        try:
-            yield db
-        finally:
-            db.close()
+        yield from unit_of_work(session_factory)
 
     app.dependency_overrides[get_db] = _override_db
     app.dependency_overrides[get_storage] = lambda: isolated_storage

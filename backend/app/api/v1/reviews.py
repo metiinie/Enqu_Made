@@ -54,9 +54,7 @@ def get_product_reviews(
     db: Session = Depends(get_db),
 ) -> PublicReviewListResponse:
     response.headers["Cache-Control"] = "public, max-age=10, stale-while-revalidate=30"
-    return reviews_service.list_public_reviews_for_product(
-        db, slug, page=page, page_size=page_size
-    )
+    return reviews_service.list_public_reviews_for_product(db, slug, page=page, page_size=page_size)
 
 
 @router.get("/artisans/{slug}/reviews", response_model=PublicReviewListResponse)
@@ -68,6 +66,4 @@ def get_artisan_reviews(
     db: Session = Depends(get_db),
 ) -> PublicReviewListResponse:
     response.headers["Cache-Control"] = "public, max-age=10, stale-while-revalidate=30"
-    return reviews_service.list_public_reviews_for_artisan(
-        db, slug, page=page, page_size=page_size
-    )
+    return reviews_service.list_public_reviews_for_artisan(db, slug, page=page, page_size=page_size)

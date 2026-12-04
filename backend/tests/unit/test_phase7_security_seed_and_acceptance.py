@@ -11,10 +11,10 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.rate_limit import reset_rate_limits
 from app.db.seed import seed_discovery_sample, seed_full_marketplace, seed_phase1
-from app.db.session import get_db
+from app.db.session import get_db, unit_of_work
 from app.main import create_app
-from app.models import Base, Order, Product, SellerProfile, User
-from app.models.enums import ProductStatus
+from app.models import Base, Order, Product, SellerProfile, Shipment, User
+from app.models.enums import OrderStatus, ProductStatus
 from app.providers.mail import console_mailer
 from app.providers.payments import mock_payment_provider
 from app.services.settings import invalidate_settings_cache
@@ -53,11 +53,7 @@ def phase7_env() -> Generator[tuple[TestClient, sessionmaker[Session]], None, No
     app = create_app()
 
     def _override_db() -> Generator[Session, None, None]:
-        db = session_factory()
-        try:
-            yield db
-        finally:
-            db.close()
+        yield from unit_of_work(session_factory)
 
     app.dependency_overrides[get_db] = _override_db
 
@@ -128,6 +124,35 @@ def test_security_headers_encrypted_payout_info_and_account_anonymisation(
         == 401
     )
 
+    # Open order blocks account deletion per BUSINESS_RULES.md §15
+    blocked_del = client.post("/api/v1/account/delete", json={"password": "CustomerPass!2026"})
+    assert blocked_del.status_code == 409
+    assert blocked_del.json()["error"]["code"] == "ACCOUNT_HAS_OPEN_ORDERS"
+
+    # Complete open order EM-261105-SEED05 as admin, then verify customer account deletion succeeds
+    client.post("/api/v1/auth/logout")
+    _login(client, "admin@enkumade.et", "AdminPass!2026")
+    with session_factory() as db:
+        open_order = db.execute(
+            sa.select(Order).where(
+                Order.customer_id == customer_id,
+                Order.status == OrderStatus.PAID,
+            )
+        ).scalar_one()
+        open_ship = db.execute(
+            sa.select(Shipment).where(Shipment.order_id == open_order.id)
+        ).scalar_one()
+        open_order_id = open_order.id
+        open_ship_id = open_ship.id
+    for next_state in ("PREPARING", "DISPATCHED", "DELIVERED"):
+        tr_res = client.post(
+            f"/api/v1/admin/orders/{open_order_id}/shipments/{open_ship_id}/transition",
+            json={"to": next_state, "note": f"Completed {next_state} for test"},
+        )
+        assert tr_res.status_code == 200, tr_res.text
+    client.post("/api/v1/auth/logout")
+
+    _login(client, "customer@enkumade.et", "CustomerPass!2026")
     del_res = client.post("/api/v1/account/delete", json={"password": "CustomerPass!2026"})
     assert del_res.status_code == 204
     assert client.get("/api/v1/auth/me").status_code == 401
