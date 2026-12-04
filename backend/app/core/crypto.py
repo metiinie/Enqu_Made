@@ -13,7 +13,7 @@ import secrets
 from typing import Any
 
 from app.core.config import get_settings
-from app.core.errors import ValidationAppError
+from app.core.exceptions import ValidationAppError
 
 _VERSION_PREFIX = "v1"
 

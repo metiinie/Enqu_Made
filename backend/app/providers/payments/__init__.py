@@ -1,5 +1,5 @@
 from app.core.config import get_settings
-from app.core.errors import NotFoundError
+from app.core.exceptions import NotFoundError
 from app.providers.payments.mock import MockPaymentProvider, mock_payment_provider
 from app.providers.payments.types import (
     CheckoutInput,

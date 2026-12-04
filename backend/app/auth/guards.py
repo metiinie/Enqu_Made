@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.auth.csrf import verify_csrf
 from app.auth.sessions import extract_session_cookie, resolve_session_user
-from app.core.errors import ForbiddenError, NotFoundError, UnauthorizedError
+from app.core.context import set_user_id
+from app.core.exceptions import ForbiddenError, UnauthorizedError, assert_owns
 from app.db.session import get_db
 from app.models.enums import Role, SellerStatus
 from app.models.seller import SellerProfile
@@ -24,7 +25,9 @@ def get_optional_user(
     resolved = resolve_session_user(db, raw_token)
     if resolved is None:
         return None
-    return resolved[0]
+    user = resolved[0]
+    set_user_id(user.id)
+    return user
 
 
 def require_user(
@@ -36,7 +39,9 @@ def require_user(
     resolved = resolve_session_user(db, raw_token)
     if resolved is None:
         raise UnauthorizedError("Authentication required.", code="UNAUTHENTICATED")
-    return resolved[0]
+    user = resolved[0]
+    set_user_id(user.id)
+    return user
 
 
 def require_role(*allowed_roles: Role) -> Callable[[User], User]:
@@ -63,9 +68,11 @@ def require_approved_seller(
     return user.seller_profile
 
 
-def assert_owns(
-    resource_owner_id: str, actor_owner_id: str, resource_name: str = "resource"
-) -> None:
-    """Verify ownership; cross-tenant access returns 404 so existence is not leaked (v2)."""
-    if resource_owner_id != actor_owner_id:
-        raise NotFoundError(f"{resource_name.capitalize()} not found.")
+__all__ = [
+    "assert_owns",
+    "get_optional_user",
+    "require_approved_seller",
+    "require_role",
+    "require_user",
+    "verify_csrf_origin",
+]

@@ -144,7 +144,7 @@ export interface AdminUserList {
 export interface AdminSellerDocumentDto {
   id: string;
   kind: string;
-  fileKey: string;
+  fileKey?: string;
   signedUrl: string;
   createdAt: string;
 }

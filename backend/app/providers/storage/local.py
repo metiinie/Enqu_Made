@@ -13,7 +13,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from app.core.config import get_settings
-from app.core.errors import ForbiddenError, NotFoundError, ValidationAppError
+from app.core.exceptions import ForbiddenError, NotFoundError, ValidationAppError
 from app.providers.storage.types import SignedUpload
 
 IMAGE_CONTENT_TYPES: frozenset[str] = frozenset({"image/jpeg", "image/png", "image/webp"})

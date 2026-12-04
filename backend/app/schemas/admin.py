@@ -37,6 +37,8 @@ class AdminUserListResponse(CamelModel):
     total: int
     limit: int
     offset: int
+    page: int = 1
+    page_size: int = 50
 
 
 class UserStatusUpdateRequest(CamelModel):
@@ -85,6 +87,8 @@ class AuditLogListResponse(CamelModel):
     total: int
     limit: int
     offset: int
+    page: int = 1
+    page_size: int = 50
 
 
 class HomepageFeatureResponse(CamelModel):

@@ -136,6 +136,10 @@ ProductSortOption = Literal[
     "title_asc",
     "priceAsc",
     "priceDesc",
+    "topRated",
+    "top_rated",
+    "bestSelling",
+    "best_selling",
 ]
 
 
@@ -176,6 +180,8 @@ class PublicProductListResponse(CamelModel):
     total: int
     limit: int
     offset: int
+    page: int = 1
+    page_size: int = 24
 
 
 ProductModerationDecision = Literal["APPROVE", "REJECT", "PAUSE"]
@@ -192,8 +198,17 @@ class AdminProductListResponse(CamelModel):
     total: int
     limit: int
     offset: int
+    page: int = 1
+    page_size: int = 50
 
 
 class AdminProductModerationRequest(CamelModel):
     decision: ProductModerationDecision
     reason: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("decision", mode="before")
+    @classmethod
+    def normalize_product_decision(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip().upper()
+        return v

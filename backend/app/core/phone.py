@@ -7,7 +7,7 @@ to `+2519XXXXXXXX` or `+2517XXXXXXXX`.
 
 import re
 
-from app.core.errors import ValidationAppError
+from app.core.exceptions import ValidationAppError
 
 _ETHIOPIAN_E164_RE = re.compile(r"^\+251[79]\d{8}$")
 _GENERIC_E164_RE = re.compile(r"^\+[1-9]\d{6,14}$")

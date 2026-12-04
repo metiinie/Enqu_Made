@@ -72,7 +72,6 @@ class MySellerApplicationResponse(CamelModel):
 class AdminSellerDocumentItem(CamelModel):
     id: str
     kind: str
-    file_key: str
     signed_url: str
     created_at: datetime
 
@@ -102,6 +101,8 @@ class AdminSellerListResponse(CamelModel):
     total: int
     limit: int
     offset: int
+    page: int = 1
+    page_size: int = 50
 
 
 class AdminSellerDocumentUrlResponse(CamelModel):
@@ -156,6 +157,11 @@ class EnquiryCreateRequest(CamelModel):
         if not cleaned:
             raise ValueError("Field cannot be empty")
         return cleaned
+
+
+class PublicEnquiryCreateRequest(EnquiryCreateRequest):
+    seller_id: str | None = Field(default=None, max_length=64)
+    seller_slug: str | None = Field(default=None, max_length=180)
 
 
 class EnquiryCreatedResponse(CamelModel):

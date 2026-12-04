@@ -1,3 +1,4 @@
+import time
 from collections.abc import Awaitable, Callable
 from uuid import uuid4
 
@@ -12,8 +13,10 @@ from app.core.config import get_settings
 from app.core.context import (
     reset_client_ip,
     reset_request_id,
+    reset_user_id,
     set_client_ip,
     set_request_id,
+    set_user_id,
 )
 from app.core.errors import (
     AppError,
@@ -21,7 +24,18 @@ from app.core.errors import (
     http_exception_handler,
     request_validation_error_handler,
 )
-from app.core.logging import log_unhandled_error
+from app.core.logging import log_http_request, log_unhandled_error
+
+_PRIVATE_ROUTE_PREFIXES: tuple[str, ...] = (
+    "/api/v1/auth/me",
+    "/api/v1/account",
+    "/api/v1/cart",
+    "/api/v1/wishlist",
+    "/api/v1/checkout",
+    "/api/v1/seller",
+    "/api/v1/sellers",
+    "/api/v1/admin",
+)
 
 
 def _resolve_client_ip(request: Request) -> str | None:
@@ -63,18 +77,22 @@ def create_app() -> FastAPI:
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
+        started = time.perf_counter()
         incoming_req_id = request.headers.get("x-request-id") or str(uuid4())
         req_token = set_request_id(incoming_req_id)
         ip_token = set_client_ip(_resolve_client_ip(request))
+        user_token = set_user_id(None)
         active_req_id = incoming_req_id.strip()[:128] or str(uuid4())
         try:
             try:
                 response = await call_next(request)
             except Exception as exc:
+                elapsed_ms = (time.perf_counter() - started) * 1000.0
                 log_unhandled_error(
                     method=request.method,
                     path=request.url.path,
                     error_type=type(exc).__name__,
+                    duration_ms=elapsed_ms,
                 )
                 response = JSONResponse(
                     status_code=500,
@@ -88,7 +106,14 @@ def create_app() -> FastAPI:
                     },
                 )
 
+            elapsed_ms = (time.perf_counter() - started) * 1000.0
             response.headers["X-Request-ID"] = active_req_id
+            if (
+                request.cookies.get(settings.session_cookie_name)
+                or request.method.upper() != "GET"
+                or request.url.path.startswith(_PRIVATE_ROUTE_PREFIXES)
+            ):
+                response.headers.setdefault("Cache-Control", "private, no-store")
             response.headers.setdefault("X-Content-Type-Options", "nosniff")
             response.headers.setdefault("X-Frame-Options", "DENY")
             response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -105,8 +130,16 @@ def create_app() -> FastAPI:
                     "Strict-Transport-Security",
                     "max-age=31536000; includeSubDomains",
                 )
+            log_http_request(
+                method=request.method,
+                route=request.url.path,
+                status=response.status_code,
+                duration_ms=elapsed_ms,
+                request_id=active_req_id,
+            )
             return response
         finally:
+            reset_user_id(user_token)
             reset_client_ip(ip_token)
             reset_request_id(req_token)
 

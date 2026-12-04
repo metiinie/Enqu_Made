@@ -5,6 +5,7 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings, normalize_database_url
+from app.core.exceptions import AppError
 
 
 def build_engine(raw_url: str) -> Engine:
@@ -38,9 +39,29 @@ SessionLocal = sessionmaker(
 )
 
 
-def get_db() -> Generator[Session, None, None]:
-    db = SessionLocal()
+def unit_of_work(factory: sessionmaker[Session]) -> Generator[Session, None, None]:
+    """One DB transaction per request (`ARCHITECTURE.md` §3 & §14 A2).
+
+    Commits on clean completion (or when a domain `AppError` explicitly sets
+    `persist_changes=True`, such as flagging a payment mismatch as `FAILED`),
+    and rolls back on all other exceptions.
+    """
+    db = factory()
     try:
         yield db
+        db.commit()
+    except AppError as exc:
+        if exc.persist_changes:
+            db.commit()
+        else:
+            db.rollback()
+        raise
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()
+
+
+def get_db() -> Generator[Session, None, None]:
+    yield from unit_of_work(SessionLocal)

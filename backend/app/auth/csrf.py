@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 from fastapi import Request, Response
 
 from app.core.config import get_settings
-from app.core.errors import ForbiddenError
+from app.core.exceptions import ForbiddenError
 from app.core.security import constant_time_equals, generate_token
 
 UNSAFE_METHODS: frozenset[str] = frozenset({"POST", "PUT", "PATCH", "DELETE"})
@@ -53,40 +53,44 @@ def verify_csrf(request: Request) -> None:
         raise ForbiddenError("Cross-site request blocked.", code="CSRF_FAILED")
 
     settings = get_settings()
+    app_env = settings.app_env.strip().lower()
+    is_production = app_env == "production"
+    is_dev_or_test = app_env in {"development", "test"}
+
     allowed = {
         _extract_origin(origin)
         for origin in [
             *settings.cors_origin_list,
             settings.frontend_url,
             settings.backend_url,
-            "http://testserver",
+            *([] if is_production else ["http://testserver"]),
         ]
         if origin
     }
 
-    is_dev_or_test = settings.app_env.strip().lower() in {"development", "test"}
-
     origin_header = request.headers.get("origin")
+    referer_header = request.headers.get("referer")
     if origin_header:
         extracted_origin = _extract_origin(origin_header)
         if extracted_origin not in allowed and not (
             is_dev_or_test and _is_dev_loopback_origin(extracted_origin)
         ):
             raise ForbiddenError("Cross-site request blocked.", code="CSRF_FAILED")
-    else:
-        referer_header = request.headers.get("referer")
-        if referer_header:
-            extracted_ref = _extract_origin(referer_header)
-            if extracted_ref not in allowed and not (
-                is_dev_or_test and _is_dev_loopback_origin(extracted_ref)
-            ):
-                raise ForbiddenError("Cross-site request blocked.", code="CSRF_FAILED")
+    elif referer_header:
+        extracted_ref = _extract_origin(referer_header)
+        if extracted_ref not in allowed and not (
+            is_dev_or_test and _is_dev_loopback_origin(extracted_ref)
+        ):
+            raise ForbiddenError("Cross-site request blocked.", code="CSRF_FAILED")
+    elif is_production:
+        raise ForbiddenError("Missing Origin header.", code="CSRF_FAILED")
 
     csrf_cookie = request.cookies.get(settings.csrf_cookie_name)
     csrf_header = request.headers.get("x-csrf-token")
-    if (csrf_cookie is not None or csrf_header is not None) and (
-        not csrf_cookie
-        or not csrf_header
-        or not constant_time_equals(csrf_cookie.strip(), csrf_header.strip())
-    ):
-        raise ForbiddenError("Invalid or missing CSRF token.", code="CSRF_FAILED")
+    if is_production or csrf_cookie is not None or csrf_header is not None:
+        if (
+            not csrf_cookie
+            or not csrf_header
+            or not constant_time_equals(csrf_cookie.strip(), csrf_header.strip())
+        ):
+            raise ForbiddenError("Invalid or missing CSRF token.", code="CSRF_FAILED")

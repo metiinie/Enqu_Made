@@ -33,6 +33,10 @@ class AdminReviewModerationRequest(CamelModel):
     reason: str | None = Field(default=None, max_length=1000)
 
 
+class AdminReviewHideRequest(CamelModel):
+    reason: str = Field(min_length=1, max_length=1000)
+
+
 class PublicReviewItemResponse(CamelModel):
     id: str
     order_item_id: str
@@ -56,6 +60,9 @@ class PublicReviewListResponse(CamelModel):
     rating_count: int
     min_count_to_show_rating: int
     items: list[PublicReviewItemResponse]
+    page: int = 1
+    page_size: int = 24
+    total: int = 0
 
 
 class AdminReviewItemResponse(PublicReviewItemResponse):
@@ -69,6 +76,8 @@ class AdminReviewListResponse(CamelModel):
     total: int
     limit: int
     offset: int
+    page: int = 1
+    page_size: int = 50
 
 
 # ---------- Badges, Leaderboard & Seller Performance ----------
@@ -110,6 +119,9 @@ class LeaderboardResponse(CamelModel):
     score_enabled: bool
     min_count_to_show_rating: int
     entries: list[LeaderboardEntryResponse]
+    page: int = 1
+    page_size: int = 50
+    total: int = 0
 
 
 class SellerPeriodPerformanceItem(CamelModel):

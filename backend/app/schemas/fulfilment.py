@@ -111,6 +111,8 @@ class AdminOrderListResponse(CamelModel):
     total: int
     limit: int
     offset: int
+    page: int = 1
+    page_size: int = 50
 
 
 class AdminOrderDetailResponse(CamelModel):
@@ -160,6 +162,13 @@ class AdminRefundDecisionRequest(CamelModel):
     reason: str | None = Field(default=None, max_length=1000)
     force_manual: bool = False
     restock: bool = False
+
+    @field_validator("decision", mode="before")
+    @classmethod
+    def normalize_refund_decision(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip().upper()
+        return v
 
 
 class AdminRefundMarkProcessedRequest(CamelModel):
@@ -247,6 +256,20 @@ class SellerEnquiryItemResponse(CamelModel):
     reply: str | None
     status: EnquiryStatus
     created_at: datetime
+
+
+class AdminEnquiryItemResponse(SellerEnquiryItemResponse):
+    seller_shop_name: str
+    seller_slug: str
+
+
+class AdminEnquiryListResponse(CamelModel):
+    items: list[AdminEnquiryItemResponse]
+    total: int
+    limit: int
+    offset: int
+    page: int = 1
+    page_size: int = 50
 
 
 class SellerEnquiryReplyRequest(CamelModel):

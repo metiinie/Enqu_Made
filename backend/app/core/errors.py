@@ -1,4 +1,4 @@
-"""Domain exception hierarchy and unified `/api/v1` error envelope (`docs/API.md` §1)."""
+"""Domain exception re-exports and unified `/api/v1` FastAPI error handlers (`docs/API.md` §1)."""
 
 from typing import Any
 
@@ -8,56 +8,16 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.context import get_request_id
-
-
-class AppError(Exception):
-    status_code: int = 400
-    code: str = "BAD_REQUEST"
-
-    def __init__(
-        self,
-        message: str,
-        *,
-        code: str | None = None,
-        status_code: int | None = None,
-        details: Any = None,
-        fields: dict[str, list[str]] | None = None,
-        headers: dict[str, str] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.message = message
-        if code is not None:
-            self.code = code
-        if status_code is not None:
-            self.status_code = status_code
-        self.details = details
-        self.fields = fields
-        self.headers = headers
-
-
-class NotFoundError(AppError):
-    status_code = 404
-    code = "NOT_FOUND"
-
-
-class ConflictError(AppError):
-    status_code = 409
-    code = "ALREADY_EXISTS"
-
-
-class UnauthorizedError(AppError):
-    status_code = 401
-    code = "UNAUTHENTICATED"
-
-
-class ForbiddenError(AppError):
-    status_code = 403
-    code = "FORBIDDEN"
-
-
-class ValidationAppError(AppError):
-    status_code = 422
-    code = "VALIDATION_ERROR"
+from app.core.exceptions import (
+    AppError,
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ProviderAppError,
+    UnauthorizedError,
+    ValidationAppError,
+    assert_owns,
+)
 
 
 async def app_error_handler(_request: Request, exc: Exception) -> JSONResponse:
@@ -138,3 +98,18 @@ async def http_exception_handler(_request: Request, exc: Exception) -> JSONRespo
         },
         headers=exc.headers,
     )
+
+
+__all__ = [
+    "AppError",
+    "ConflictError",
+    "ForbiddenError",
+    "NotFoundError",
+    "ProviderAppError",
+    "UnauthorizedError",
+    "ValidationAppError",
+    "app_error_handler",
+    "assert_owns",
+    "http_exception_handler",
+    "request_validation_error_handler",
+]
