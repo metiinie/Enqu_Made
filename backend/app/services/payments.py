@@ -1,0 +1,265 @@
+"""Authoritative server-to-server payment confirmation (`confirm_payment`, `ARCHITECTURE.md` §5).
+
+v2 flow:
+1. Load `Payment` unlocked; if already terminal (`SUCCESS` on paid order), return idempotently.
+2. Call `provider.verify(tx_ref)` BEFORE acquiring any DB row lock.
+3. Lock `Payment` with `SELECT ... FOR UPDATE`, re-check non-terminal state, verify exact
+   ETB amount/currency, update `Payment` + `Order` + `OrderEvent` + `email_outbox` atomically.
+"""
+
+import sqlalchemy as sa
+from sqlalchemy.orm import Session, joinedload
+
+from app.core.dates import now_utc
+from app.core.errors import ConflictError, NotFoundError, ValidationAppError
+from app.core.money import CURRENCY, apply_bps, etb, multiply_minor
+from app.models.commerce import Cart, CartItem, Order, OrderEvent, OrderItem, Payment, Shipment
+from app.models.enums import (
+    ItemStatus,
+    OrderEventType,
+    OrderStatus,
+    PaymentStatus,
+    ShipmentStatus,
+)
+from app.models.seller import SellerProfile
+from app.providers.mail.types import Mailer
+from app.providers.payments.types import PaymentProvider
+from app.schemas.orders import OrderDetailResponse
+from app.services import inventory as inventory_service
+from app.services import orders as orders_service
+from app.services import settings as settings_service
+from app.services.emails import enqueue_email
+from app.services.notifications import send_order_paid_emails
+
+
+def _compute_item_platform_fee_minor(db: Session, line_gross_minor: int) -> int:
+    bps = settings_service.get_setting_value(db, "fees.commissionBps")
+    fixed = settings_service.get_setting_value(db, "fees.commissionFixedMinor")
+    pct_fee = apply_bps(line_gross_minor, int(bps)) if bps is not None else 0
+    fixed_fee = int(fixed) if fixed is not None else 0
+    return min(pct_fee + fixed_fee, line_gross_minor)
+
+
+def _load_payment(db: Session, cleaned_tx: str, *, for_update: bool) -> Payment | None:
+    stmt = (
+        sa.select(Payment)
+        .options(
+            joinedload(Payment.order).joinedload(Order.customer),
+            joinedload(Payment.order)
+            .selectinload(Order.items)
+            .joinedload(OrderItem.seller)
+            .joinedload(SellerProfile.user),
+            joinedload(Payment.order).selectinload(Order.items).selectinload(OrderItem.review),
+            joinedload(Payment.order).selectinload(Order.payments),
+            joinedload(Payment.order).selectinload(Order.shipments).selectinload(Shipment.events),
+            joinedload(Payment.order).selectinload(Order.events),
+            joinedload(Payment.order).selectinload(Order.refunds),
+        )
+        .where(Payment.tx_ref == cleaned_tx)
+    )
+    if for_update:
+        stmt = stmt.with_for_update()
+    return db.scalars(stmt).one_or_none()
+
+
+def confirm_payment(
+    db: Session,
+    *,
+    tx_ref: str,
+    provider: PaymentProvider,
+    mailer: Mailer,
+) -> OrderDetailResponse:
+    cleaned_tx = tx_ref.strip()
+
+    # Step 1: Load unlocked first so HTTP verification never holds a DB row lock
+    initial_payment = _load_payment(db, cleaned_tx, for_update=False)
+    if initial_payment is None:
+        raise NotFoundError("Payment reference not found.")
+
+    initial_order = initial_payment.order
+    if initial_payment.status == PaymentStatus.SUCCESS and initial_order.status in {
+        OrderStatus.PAID,
+        OrderStatus.COMPLETED,
+    }:
+        return orders_service.to_order_detail_response(initial_order)
+
+    if initial_order.status in {OrderStatus.EXPIRED, OrderStatus.CANCELLED}:
+        raise ConflictError(
+            "This order is no longer active and cannot be marked paid.",
+            code="ORDER_NOT_PAYABLE",
+        )
+
+    # Step 2: Call provider over HTTP outside row lock
+    verified = provider.verify(cleaned_tx)
+
+    # Step 3: Acquire row lock and re-check state
+    db.expire_all()
+    payment = _load_payment(db, cleaned_tx, for_update=True)
+    if payment is None:
+        raise NotFoundError("Payment reference not found.")
+    order = payment.order
+
+    if payment.status == PaymentStatus.SUCCESS and order.status in {
+        OrderStatus.PAID,
+        OrderStatus.COMPLETED,
+    }:
+        return orders_service.to_order_detail_response(order)
+
+    if verified.status == "PENDING":
+        payment.status = PaymentStatus.PENDING
+        payment.raw_payload = verified.raw
+        if order.status == OrderStatus.PENDING_PAYMENT:
+            order.payment_status = PaymentStatus.PENDING
+        db.commit()
+        return orders_service.to_order_detail_response(order)
+
+    now = now_utc()
+
+    if verified.status == "FAILED":
+        if order.status == OrderStatus.PENDING_PAYMENT:
+            inventory_service.release_reserved_stock(db, order.items)
+            order.status = OrderStatus.FAILED
+            order.payment_status = PaymentStatus.FAILED
+            for item in order.items:
+                if item.status == ItemStatus.PENDING:
+                    item.status = ItemStatus.CANCELLED
+            for shipment in order.shipments:
+                if shipment.status == ShipmentStatus.PENDING:
+                    shipment.status = ShipmentStatus.CANCELLED
+                    shipment.cancelled_at = now
+            db.add(
+                OrderEvent(
+                    order_id=order.id,
+                    type=OrderEventType.PAYMENT_FAILED,
+                    from_status=OrderStatus.PENDING_PAYMENT.value,
+                    to_status=OrderStatus.FAILED.value,
+                    actor_id=None,
+                    actor_role="SYSTEM",
+                    note="Payment failed during provider verification.",
+                )
+            )
+        payment.status = PaymentStatus.FAILED
+        payment.raw_payload = verified.raw
+        db.commit()
+        return orders_service.to_order_detail_response(order)
+
+    # Step 4: SUCCESS — validate exact amount, currency, and unique provider_ref
+    if verified.currency != CURRENCY or verified.amount_minor != order.total_minor:
+        if order.status == OrderStatus.PENDING_PAYMENT:
+            inventory_service.release_reserved_stock(db, order.items)
+            order.status = OrderStatus.FAILED
+            order.payment_status = PaymentStatus.FAILED
+            for item in order.items:
+                if item.status == ItemStatus.PENDING:
+                    item.status = ItemStatus.CANCELLED
+            for shipment in order.shipments:
+                if shipment.status == ShipmentStatus.PENDING:
+                    shipment.status = ShipmentStatus.CANCELLED
+                    shipment.cancelled_at = now
+            db.add(
+                OrderEvent(
+                    order_id=order.id,
+                    type=OrderEventType.PAYMENT_FAILED,
+                    from_status=OrderStatus.PENDING_PAYMENT.value,
+                    to_status=OrderStatus.FAILED.value,
+                    actor_id=None,
+                    actor_role="SYSTEM",
+                    note="Payment amount or currency mismatch; flagged and cancelled.",
+                )
+            )
+        payment.status = PaymentStatus.FAILED
+        payment.raw_payload = verified.raw
+        db.commit()
+        raise ValidationAppError(
+            "Verified payment amount or currency did not match the order total.",
+            code="PAYMENT_AMOUNT_MISMATCH",
+        )
+
+    dup_ref = db.execute(
+        sa.select(Payment.id).where(
+            Payment.provider == payment.provider,
+            Payment.provider_ref == verified.provider_ref,
+            Payment.id != payment.id,
+        )
+    ).scalar_one_or_none()
+    if dup_ref is not None:
+        raise ConflictError("Duplicate payment provider reference.", code="DUPLICATE_PROVIDER_REF")
+
+    payment.status = PaymentStatus.SUCCESS
+    payment.provider_ref = verified.provider_ref
+    payment.raw_payload = verified.raw
+    payment.verified_at = now
+
+    order.status = OrderStatus.PAID
+    order.payment_status = PaymentStatus.SUCCESS
+    order.reserved_until = None
+
+    seller_recipients: list[tuple[str, str]] = []
+    ordered_product_ids: list[str] = []
+    for item in order.items:
+        line_gross = multiply_minor(item.unit_price_minor, item.quantity)
+        item.platform_fee_minor = _compute_item_platform_fee_minor(db, line_gross)
+        item.status = ItemStatus.PENDING
+        seller_recipients.append((item.seller.user.email, item.seller.shop_name))
+        ordered_product_ids.append(item.product_id)
+
+    db.add(
+        OrderEvent(
+            order_id=order.id,
+            type=OrderEventType.PAYMENT_SUCCEEDED,
+            from_status=OrderStatus.PENDING_PAYMENT.value,
+            to_status=OrderStatus.PAID.value,
+            actor_id=None,
+            actor_role="SYSTEM",
+            note="Payment verified; order ready for seller acceptance.",
+        )
+    )
+
+    total_formatted = etb(order.total_minor)
+    enqueue_email(
+        db,
+        to_email=order.customer.email,
+        subject=f"Order confirmed: {order.order_number}",
+        template="order.paid_customer",
+        body_text=(
+            f"Hello {order.customer.name},\n\n"
+            f"We verified your payment of {total_formatted} for order {order.order_number}.\n"
+        ),
+        payload={"orderId": order.id, "orderNumber": order.order_number},
+    )
+    for s_email, s_shop in dict.fromkeys(seller_recipients):
+        enqueue_email(
+            db,
+            to_email=s_email,
+            subject=f"New paid order {order.order_number} for {s_shop}",
+            template="order.paid_seller",
+            body_text=f"Hello {s_shop},\n\nYou have a new paid order ({order.order_number}).\n",
+            payload={"orderId": order.id, "orderNumber": order.order_number},
+        )
+
+    # Remove purchased items from the customer's active cart
+    customer_cart = db.execute(
+        sa.select(Cart).where(Cart.user_id == order.customer_id)
+    ).scalar_one_or_none()
+    if customer_cart is not None and ordered_product_ids:
+        db.execute(
+            sa.delete(CartItem).where(
+                CartItem.cart_id == customer_cart.id,
+                CartItem.product_id.in_(ordered_product_ids),
+            )
+        )
+
+    db.commit()
+
+    send_order_paid_emails(
+        mailer,
+        order_number=order.order_number,
+        customer_email=order.customer.email,
+        customer_name=order.customer.name,
+        total_etb_formatted=total_formatted,
+        seller_recipients=seller_recipients,
+    )
+
+    reloaded = orders_service._load_order_with_relations(db, order.id)
+    assert reloaded is not None
+    return orders_service.to_order_detail_response(reloaded)

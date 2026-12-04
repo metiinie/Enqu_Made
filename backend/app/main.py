@@ -1,20 +1,46 @@
 from collections.abc import Awaitable, Callable
+from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.router import api_router
 from app.core.config import get_settings
-from app.core.errors import AppError, app_error_handler
+from app.core.context import (
+    reset_client_ip,
+    reset_request_id,
+    set_client_ip,
+    set_request_id,
+)
+from app.core.errors import (
+    AppError,
+    app_error_handler,
+    http_exception_handler,
+    request_validation_error_handler,
+)
+from app.core.logging import log_unhandled_error
+
+
+def _resolve_client_ip(request: Request) -> str | None:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()[:64]
+    if request.client is not None:
+        return request.client.host[:64]
+    return None
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="Enku Made API",
-        version="0.1.0",
+        version="0.2.0",
         docs_url="/docs" if settings.app_env != "production" else None,
         redoc_url="/redoc" if settings.app_env != "production" else None,
+        openapi_url="/api/v1/openapi.json" if settings.app_env != "production" else None,
     )
 
     app.add_middleware(
@@ -22,21 +48,71 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "X-CSRF-Token", "X-Cron-Secret", "Idempotency-Key"],
+        allow_headers=[
+            "Content-Type",
+            "X-CSRF-Token",
+            "X-Cron-Secret",
+            "Idempotency-Key",
+            "X-Request-ID",
+        ],
+        expose_headers=["X-Request-ID", "Retry-After"],
     )
 
     @app.middleware("http")
-    async def add_security_headers(
+    async def request_context_and_security_headers(
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
-        response = await call_next(request)
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        return response
+        incoming_req_id = request.headers.get("x-request-id") or str(uuid4())
+        req_token = set_request_id(incoming_req_id)
+        ip_token = set_client_ip(_resolve_client_ip(request))
+        active_req_id = incoming_req_id.strip()[:128] or str(uuid4())
+        try:
+            try:
+                response = await call_next(request)
+            except Exception as exc:
+                log_unhandled_error(
+                    method=request.method,
+                    path=request.url.path,
+                    error_type=type(exc).__name__,
+                )
+                response = JSONResponse(
+                    status_code=500,
+                    content={
+                        "error": {
+                            "code": "INTERNAL_ERROR",
+                            "message": "An unexpected server error occurred.",
+                            "details": None,
+                            "requestId": active_req_id,
+                        }
+                    },
+                )
+
+            response.headers["X-Request-ID"] = active_req_id
+            response.headers.setdefault("X-Content-Type-Options", "nosniff")
+            response.headers.setdefault("X-Frame-Options", "DENY")
+            response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+            response.headers.setdefault(
+                "Permissions-Policy",
+                "camera=(), microphone=(), geolocation=(), payment=()",
+            )
+            response.headers.setdefault(
+                "Content-Security-Policy",
+                "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+            )
+            if settings.app_env == "production":
+                response.headers.setdefault(
+                    "Strict-Transport-Security",
+                    "max-age=31536000; includeSubDomains",
+                )
+            return response
+        finally:
+            reset_client_ip(ip_token)
+            reset_request_id(req_token)
 
     app.add_exception_handler(AppError, app_error_handler)
+    app.add_exception_handler(RequestValidationError, request_validation_error_handler)
+    app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.include_router(api_router)
     return app
 

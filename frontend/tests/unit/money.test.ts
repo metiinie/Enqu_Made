@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CURRENCY, ensureMinorInt, etb } from "@/lib/money";
+import { CURRENCY, ensureMinorInt, etb, formatMinorForInput, parseEtbToMinor } from "@/lib/money";
 
 describe("money helpers", () => {
   it("uses ETB currency", () => {
@@ -24,8 +24,21 @@ describe("money helpers", () => {
     expect(etb(-50)).toBe("-ETB 0.50");
   });
 
-  it("rejects non-integer floats and NaN", () => {
+  it("parses ETB form input strings into exact integer santim without float drift", () => {
+    expect(parseEtbToMinor("0")).toBe(0);
+    expect(parseEtbToMinor("1250")).toBe(125000);
+    expect(parseEtbToMinor("1250.5")).toBe(125050);
+    expect(parseEtbToMinor("1250.05")).toBe(125005);
+    expect(parseEtbToMinor("19.99")).toBe(1999);
+    expect(formatMinorForInput(125000)).toBe("1250");
+    expect(formatMinorForInput(125050)).toBe("1250.50");
+  });
+
+  it("rejects non-integer floats, NaN, and malformed ETB strings", () => {
     expect(() => ensureMinorInt(12.5)).toThrow(TypeError);
     expect(() => etb(Number.NaN)).toThrow(TypeError);
+    expect(() => parseEtbToMinor("12.999")).toThrow();
+    expect(() => parseEtbToMinor("-10")).toThrow();
+    expect(() => parseEtbToMinor("abc")).toThrow();
   });
 });

@@ -7,8 +7,27 @@ on:
 
 jobs:
   backend:
-    name: Backend (lint, typecheck, test)
+    name: Backend (lint, typecheck, migrations, unit & integration tests)
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: enku_made
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/enku_made
+      SESSION_SECRET: ci-session-secret-at-least-32-chars-long
+      CRON_SECRET: ci-cron-secret-at-least-16-chars
+      PAYMENT_WEBHOOK_SECRET: ci-payment-webhook-secret-32-chars
     defaults:
       run:
         working-directory: backend
@@ -22,17 +41,22 @@ jobs:
           python -m venv .venv
           .venv/bin/pip install --upgrade pip
           .venv/bin/pip install -e ".[dev]"
+          .venv/bin/pip check
       - name: Lint (ruff check)
         run: .venv/bin/ruff check .
       - name: Format check (ruff format)
         run: .venv/bin/ruff format --check .
       - name: Typecheck (mypy)
         run: .venv/bin/mypy app tests
-      - name: Unit tests (pytest)
-        run: .venv/bin/pytest tests/unit
+      - name: Run Alembic migrations & seed against PostgreSQL 16
+        run: |
+          .venv/bin/alembic upgrade head
+          .venv/bin/python -m app.db.seed --full
+      - name: Unit, acceptance & PostgreSQL integration tests (pytest)
+        run: .venv/bin/pytest
 
   frontend:
-    name: Frontend (lint, typecheck, test)
+    name: Frontend (lint, typecheck, test, build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -40,8 +64,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with:
-          version: 9
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -55,3 +77,5 @@ jobs:
         run: pnpm typecheck
       - name: Unit tests
         run: pnpm test
+      - name: Production build
+        run: pnpm build

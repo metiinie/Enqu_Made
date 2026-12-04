@@ -1,49 +1,133 @@
 /**
- * Typed HTTP client for the Enku Made Python backend (/api/v1/*).
+ * Typed HTTP client for the Enku Made backend (/api/v1/*).
+ *
+ * Browser calls hit `/api/v1/*` on the same origin (Next.js rewrite to `API_INTERNAL_URL`),
+ * and unsafe methods attach the `X-CSRF-Token` double-submit header matching `enku_csrf`.
  */
 
 export interface ApiErrorPayload {
   error: {
     code: string;
     message: string;
+    fields?: Record<string, string>;
     details?: unknown;
+    requestId?: string;
   };
 }
 
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly fields: Record<string, string> | undefined;
   readonly details: unknown;
+  readonly requestId: string | undefined;
 
-  constructor(status: number, code: string, message: string, details?: unknown) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    details?: unknown,
+    fields?: Record<string, string>,
+    requestId?: string
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.details = details;
+    this.fields = fields;
+    this.requestId = requestId;
   }
 }
+
+const CSRF_COOKIE_NAME = "enku_csrf";
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+let csrfInflight: Promise<string | null> | null = null;
 
 export function getApiBaseUrl(): string {
   if (typeof window === "undefined") {
     return (
-      process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
-    );
+      process.env.API_INTERNAL_URL ??
+      process.env.NEXT_PUBLIC_API_URL ??
+      "http://127.0.0.1:8000"
+    ).replace("://localhost:", "://127.0.0.1:");
   }
-  return process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+  // Browser always calls `/api/v1/*` on the frontend origin via Next.js rewrite (`AGENTS.md` §3).
+  return "";
+}
+
+export function readCookie(name: string): string | null {
+  if (typeof document === "undefined") {
+    return null;
+  }
+  const cookies = document.cookie ? document.cookie.split("; ") : [];
+  const prefix = `${name}=`;
+  for (const part of cookies) {
+    if (part.startsWith(prefix)) {
+      return decodeURIComponent(part.slice(prefix.length));
+    }
+  }
+  return null;
+}
+
+export async function ensureCsrfToken(forceRefresh = false): Promise<string | null> {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  if (!forceRefresh) {
+    const existing = readCookie(CSRF_COOKIE_NAME);
+    if (existing) {
+      return existing;
+    }
+  }
+  if (!csrfInflight) {
+    const baseUrl = getApiBaseUrl().replace(/\/$/, "");
+    csrfInflight = fetch(`${baseUrl}/api/v1/auth/csrf`, {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        const fromCookie = readCookie(CSRF_COOKIE_NAME);
+        if (fromCookie && !forceRefresh) return fromCookie;
+        if (!res.ok) return fromCookie;
+        const json = (await res.json()) as { csrfToken?: string };
+        return json.csrfToken ?? readCookie(CSRF_COOKIE_NAME);
+      })
+      .catch(() => null)
+      .finally(() => {
+        csrfInflight = null;
+      });
+  }
+  return csrfInflight;
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const baseUrl = getApiBaseUrl().replace(/\/$/, "");
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const response = await fetch(`${baseUrl}${normalizedPath}`, {
-    ...init,
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...init.headers,
-    },
-  });
+  const method = (init.method ?? "GET").toUpperCase();
+  const isUnsafe = typeof window !== "undefined" && UNSAFE_METHODS.has(method);
+
+  async function executeAttempt(forceCsrfRefresh: boolean): Promise<Response> {
+    const csrfHeaders: Record<string, string> = {};
+    if (isUnsafe) {
+      const token = await ensureCsrfToken(forceCsrfRefresh);
+      if (token) {
+        csrfHeaders["X-CSRF-Token"] = token;
+      }
+    }
+    return fetch(`${baseUrl}${normalizedPath}`, {
+      ...init,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...csrfHeaders,
+        ...init.headers,
+      },
+    });
+  }
+
+  let response = await executeAttempt(false);
 
   if (!response.ok) {
     let payload: ApiErrorPayload | null = null;
@@ -52,12 +136,35 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     } catch {
       payload = null;
     }
-    throw new ApiError(
-      response.status,
-      payload?.error?.code ?? "HTTP_ERROR",
-      payload?.error?.message ?? `Request failed with status ${response.status}`,
-      payload?.error?.details
-    );
+
+    if (isUnsafe && response.status === 403 && payload?.error?.code === "CSRF_FAILED") {
+      response = await executeAttempt(true);
+      if (!response.ok) {
+        let retryPayload: ApiErrorPayload | null = null;
+        try {
+          retryPayload = (await response.json()) as ApiErrorPayload;
+        } catch {
+          retryPayload = null;
+        }
+        throw new ApiError(
+          response.status,
+          retryPayload?.error?.code ?? "HTTP_ERROR",
+          retryPayload?.error?.message ?? `Request failed with status ${response.status}`,
+          retryPayload?.error?.details,
+          retryPayload?.error?.fields,
+          retryPayload?.error?.requestId
+        );
+      }
+    } else {
+      throw new ApiError(
+        response.status,
+        payload?.error?.code ?? "HTTP_ERROR",
+        payload?.error?.message ?? `Request failed with status ${response.status}`,
+        payload?.error?.details,
+        payload?.error?.fields,
+        payload?.error?.requestId
+      );
+    }
   }
 
   if (response.status === 204) {

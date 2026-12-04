@@ -1,95 +1,63 @@
 # Enku Made
 
-A mobile-first online marketplace for Ethiopian handmade art, crafts, and creative products.
+A mobile-first marketplace for Ethiopian handmade art and crafts. Verified artisans list products; customers browse, pay and track orders; admins verify, moderate, refund and pay out. A transparent **Best-selling Artisans** leaderboard (Africa/Addis_Ababa time) highlights top makers.
 
-## Repository Structure
+**Stack:** Next.js (App Router, TypeScript) · Tailwind + shadcn/ui · FastAPI (Python 3.12) · PostgreSQL + SQLAlchemy 2.0 + Alembic · Argon2id cookie sessions · provider-agnostic payments · Cloudinary/S3 media.
 
-```text
-EnquMade/
-├── frontend/          # Next.js (App Router, TypeScript strict), Tailwind CSS, shadcn/ui
-├── backend/           # Python 3.12+, FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL
-├── docs/              # Product, architecture, business rules, data model, design, build plan
-├── AGENTS.md          # Engineering & AI-agent rules
-└── README.md          # Project overview and local setup
-```
-
-## Architecture Overview
-
-- **Frontend (`frontend/`)** handles SSR public pages (for SEO and fast loading on slow connections), responsive mobile-first UI, forms, and API calls to the backend. It contains no business logic and never connects directly to the database.
-- **Backend (`backend/`)** is the single source of truth for authentication, authorization, pricing, stock reservation, checkout, payment verification, fulfilment workflows, verified reviews, rankings, settings, and audit logging.
-- **Database** is PostgreSQL, managed via SQLAlchemy 2.0 models and Alembic migrations in `backend/`.
-- **Money** is stored strictly as integer santim (`1 ETB = 100 santim`, currency `ETB`).
-- **Time zone** for display and ranking period boundaries is `Africa/Addis_Ababa` (UTC+3, no DST); timestamps are stored in UTC.
-
-## Prerequisites
-
-- **Python** 3.12+
-- **Node.js** 20+ and **pnpm** 9+
-- **PostgreSQL** 15+
-
-## Local Setup
-
-### 1. Backend (`backend/`)
-
-```bash
-cd backend
-python -m venv .venv
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
-# macOS/Linux:        source .venv/bin/activate
-pip install -e ".[dev]"
-cp .env.example .env
-# Edit .env with your DATABASE_URL and secrets
-
-alembic upgrade head
-python -m app.db.seed
-uvicorn app.main:app --reload --port 8000
-```
-
-API docs (development): `http://localhost:8000/docs`
-
-### 2. Frontend (`frontend/`)
-
-```bash
-cd frontend
-pnpm install
-cp .env.example .env.local
-# Ensure NEXT_PUBLIC_API_URL and API_INTERNAL_URL point to http://localhost:8000
-
-pnpm dev
-```
-
-Web app: `http://localhost:3000`
-
-## Common Commands
-
-### Backend (`backend/`)
-| Command | Purpose |
-|---|---|
-| `uvicorn app.main:app --reload --port 8000` | Run FastAPI dev server |
-| `ruff check .` | Lint Python code |
-| `ruff format --check .` | Check Python formatting |
-| `mypy app tests` | Run strict static typechecking |
-| `pytest` | Run unit & API integration tests |
-| `alembic upgrade head` | Apply database migrations |
-| `alembic revision --autogenerate -m "msg"` | Create a new migration |
-| `python -m app.db.seed` | Seed development data |
-
-### Frontend (`frontend/`)
-| Command | Purpose |
-|---|---|
-| `pnpm dev` | Run Next.js dev server |
-| `pnpm lint` | Run ESLint |
-| `pnpm typecheck` | Run `tsc --noEmit` |
-| `pnpm test` | Run Vitest unit tests |
-| `pnpm test:e2e` | Run Playwright end-to-end tests |
+> Status: Documentation set v2 applied and implemented across Phases 0–7 of [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
 
 ## Documentation
+| Doc | Purpose |
+|---|---|
+| [`AGENTS.md`](AGENTS.md) | Rules and kickoff prompt for AI coding agents |
+| [`docs/PRD.md`](docs/PRD.md) | Vision, personas, MVP requirements, later releases |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Stack, folders, layering, auth, payments, security, jobs, deployment |
+| [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md) | Statuses, stock, checkout, commission, delivery, reviews, rankings, settings |
+| [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) | Tables, enums, constraints, indexes, seed data |
+| [`docs/API.md`](docs/API.md) | Endpoint catalogue, error codes, conventions |
+| [`docs/DESIGN.md`](docs/DESIGN.md) | Tokens (contrast-checked), components, accessibility, mobile behaviour |
+| [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md) | Phases, acceptance tests, open decisions, risks |
+| [`docs/ANALYSIS.md`](docs/ANALYSIS.md) | Review of the v1 docs: findings, changes, decisions to confirm |
 
-Read in this order before contributing:
-1. [AGENTS.md](./AGENTS.md)
-2. [docs/PRD.md](./docs/PRD.md)
-3. [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
-4. [docs/BUSINESS_RULES.md](./docs/BUSINESS_RULES.md)
-5. [docs/DATA_MODEL.md](./docs/DATA_MODEL.md)
-6. [docs/DESIGN.md](./docs/DESIGN.md)
-7. [docs/BUILD_PLAN.md](./docs/BUILD_PLAN.md)
+## Prerequisites
+Python 3.12+, [`uv`](https://docs.astral.sh/uv/), Node.js 20+ (LTS), `pnpm`, Docker.
+
+## Quick start (after Phase 0 is built)
+```bash
+# 1. Database (and Mailpit)
+docker compose up -d
+
+# 2. Backend
+cd backend
+cp .env.example .env            # set SECRET_KEY, ENCRYPTION_KEY, ADMIN_SEED_PASSWORD
+uv sync
+uv run alembic upgrade head
+uv run python -m app.db.seed --demo
+uv run uvicorn app.main:app --reload      # http://localhost:8000/api/v1/health
+
+# 3. Frontend (new terminal)
+cd frontend
+cp .env.example .env.local
+pnpm install
+pnpm dev                                   # http://localhost:3000
+```
+
+## Quality checks
+```bash
+# backend/
+uv run ruff check . && uv run ruff format --check . && uv run mypy app && uv run pytest
+# frontend/
+pnpm lint && pnpm typecheck && pnpm test && pnpm e2e
+```
+`make check` runs both. CI runs the same on every pull request.
+
+## Working with an AI IDE
+1. Open the repository root in your AI IDE.
+2. Paste the **kickoff prompt** from [`AGENTS.md`](AGENTS.md#7-kickoff-prompt-paste-into-the-ai-ide-to-start).
+3. Review each phase summary, then reply **"continue"**.
+
+## Business settings awaiting owner confirmation
+Commission, payout schedule, delivery model, return window, ranking policy and similar rules are **settings marked `[CONFIRM]`**. The app runs with safe defaults and shows a warning in `/admin/settings` until each is confirmed. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md#open-decisions-to-ask-the-owner-do-not-guess).
+
+## Security
+Report vulnerabilities privately to the owner. Never commit `.env` files or secrets. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#8-security-privacy-reliability-checklist).

@@ -4,10 +4,10 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, new_id, utcnow
+from app.db.types import JsonVariant, UuidStr
 from app.models.enums import BadgeType, RankPeriod, ReviewStatus
 
 if TYPE_CHECKING:
@@ -29,24 +29,20 @@ class Review(Base):
         sa.Index("ix_reviews_seller_id_status", "seller_id", "status"),
     )
 
-    id: Mapped[str] = mapped_column(sa.String(36), primary_key=True, default=new_id)
+    id: Mapped[str] = mapped_column(UuidStr(), primary_key=True, default=new_id)
     order_item_id: Mapped[str] = mapped_column(
-        sa.String(36), sa.ForeignKey("order_items.id"), nullable=False, unique=True
+        UuidStr(), sa.ForeignKey("order_items.id"), nullable=False, unique=True
     )
-    customer_id: Mapped[str] = mapped_column(
-        sa.String(36), sa.ForeignKey("users.id"), nullable=False
-    )
-    product_id: Mapped[str] = mapped_column(
-        sa.String(36), sa.ForeignKey("products.id"), nullable=False
-    )
+    customer_id: Mapped[str] = mapped_column(UuidStr(), sa.ForeignKey("users.id"), nullable=False)
+    product_id: Mapped[str] = mapped_column(UuidStr(), sa.ForeignKey("products.id"), nullable=False)
     seller_id: Mapped[str] = mapped_column(
-        sa.String(36), sa.ForeignKey("seller_profiles.id"), nullable=False
+        UuidStr(), sa.ForeignKey("seller_profiles.id"), nullable=False
     )
     product_stars: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     seller_stars: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     body: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     status: Mapped[ReviewStatus] = mapped_column(
-        sa.Enum(ReviewStatus, name="review_status_enum"),
+        sa.Enum(ReviewStatus, native_enum=False, length=32),
         nullable=False,
         default=ReviewStatus.VISIBLE,
         server_default=ReviewStatus.VISIBLE.value,
@@ -79,23 +75,25 @@ class SalesSummary(Base):
         sa.UniqueConstraint(
             "seller_id", "period", "period_start", "scope", name="uq_sales_summaries_key"
         ),
-        sa.Index("ix_sales_summaries_rank_lookup", "period", "scope", "period_start", "rank"),
+        sa.Index("ix_sales_summaries_leaderboard", "period", "scope", "period_start", "rank"),
     )
 
-    id: Mapped[str] = mapped_column(sa.String(36), primary_key=True, default=new_id)
+    id: Mapped[str] = mapped_column(UuidStr(), primary_key=True, default=new_id)
     seller_id: Mapped[str] = mapped_column(
-        sa.String(36), sa.ForeignKey("seller_profiles.id"), nullable=False
+        UuidStr(), sa.ForeignKey("seller_profiles.id"), nullable=False
     )
     period: Mapped[RankPeriod] = mapped_column(
-        sa.Enum(RankPeriod, name="rank_period_enum"), nullable=False
+        sa.Enum(RankPeriod, native_enum=False, length=32), nullable=False
     )
     period_start: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), nullable=False)
     period_end: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True), nullable=True)
-    scope: Mapped[str] = mapped_column(
-        sa.String(64), nullable=False, default="all", server_default="all"
+    scope: Mapped[str] = mapped_column(sa.String(64), nullable=False, default="all")
+    net_sales_minor: Mapped[int] = mapped_column(
+        sa.BigInteger, nullable=False, default=0, server_default="0"
     )
-    net_sales_minor: Mapped[int] = mapped_column(sa.BigInteger, nullable=False)
-    completed_orders: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    completed_orders: Mapped[int] = mapped_column(
+        sa.Integer, nullable=False, default=0, server_default="0"
+    )
     accepted_orders: Mapped[int] = mapped_column(
         sa.Integer, nullable=False, default=0, server_default="0"
     )
@@ -107,7 +105,7 @@ class SalesSummary(Base):
         sa.Integer, nullable=False, default=0, server_default="0"
     )
     score: Mapped[float | None] = mapped_column(sa.Float, nullable=True)
-    score_breakdown: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    score_breakdown: Mapped[dict[str, Any] | None] = mapped_column(JsonVariant, nullable=True)
     rank: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     computed_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), nullable=False, default=utcnow, server_default=sa.func.now()
@@ -119,21 +117,17 @@ class SalesSummary(Base):
 class SellerBadge(Base):
     __tablename__ = "seller_badges"
     __table_args__ = (
-        sa.UniqueConstraint(
-            "seller_id", "type", "scope", name="uq_seller_badges_seller_type_scope"
-        ),
+        sa.UniqueConstraint("seller_id", "type", "scope", name="uq_seller_badges_key"),
     )
 
-    id: Mapped[str] = mapped_column(sa.String(36), primary_key=True, default=new_id)
+    id: Mapped[str] = mapped_column(UuidStr(), primary_key=True, default=new_id)
     seller_id: Mapped[str] = mapped_column(
-        sa.String(36), sa.ForeignKey("seller_profiles.id"), nullable=False
+        UuidStr(), sa.ForeignKey("seller_profiles.id"), nullable=False
     )
     type: Mapped[BadgeType] = mapped_column(
-        sa.Enum(BadgeType, name="badge_type_enum"), nullable=False
+        sa.Enum(BadgeType, native_enum=False, length=32), nullable=False
     )
-    scope: Mapped[str] = mapped_column(
-        sa.String(64), nullable=False, default="all", server_default="all"
-    )
+    scope: Mapped[str] = mapped_column(sa.String(64), nullable=False, default="all")
     awarded_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), nullable=False, default=utcnow, server_default=sa.func.now()
     )

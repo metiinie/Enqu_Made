@@ -1,0 +1,76 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import type { ContentPageDto } from "@/lib/auth-types";
+import { t } from "@/lib/i18n";
+import { serverApiFetch } from "@/lib/server-api";
+
+export const metadata: Metadata = {
+  title: `Help & FAQ — ${t("brand.name")}`,
+};
+
+const faqs = [
+  {
+    q: "Do I need an account to browse?",
+    a: "No. Guests can browse products, search categories, and read maker stories freely. An account is only needed for wishlists, checkout, order tracking, and verified reviews.",
+  },
+  {
+    q: "What currency does Enku Made use?",
+    a: "All prices, delivery fees, and order totals are shown and settled in Ethiopian Birr (ETB).",
+  },
+  {
+    q: "Who can leave a product review?",
+    a: "Only verified buyers whose order item has been marked DELIVERED can submit a review.",
+  },
+  {
+    q: "How do I apply to sell handmade crafts?",
+    a: "Create an account, visit Become a Seller, share your maker story and craft categories, and upload your private verification document for admin review.",
+  },
+];
+
+export default async function HelpPage() {
+  let remote: ContentPageDto | null = null;
+  try {
+    remote = await serverApiFetch<ContentPageDto>("/api/v1/content/help");
+  } catch {
+    remote = null;
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-10 sm:py-14 space-y-8">
+      <div>
+        <h1 className="text-3xl font-bold text-[var(--charcoal)]">
+          {remote?.title ?? t("footer.help")}
+        </h1>
+        <p className="mt-2 text-sm text-[var(--muted)]">
+          Plain-language answers for buyers and Ethiopian artisans. See also{" "}
+          <Link
+            href="/how-rankings-work"
+            className="font-semibold text-[var(--clay-strong)] hover:underline"
+          >
+            {t("footer.howRankingsWork")}
+          </Link>
+          .
+        </p>
+      </div>
+
+      {remote && !remote.isDraft && (
+        <div className="whitespace-pre-line rounded-2xl border border-[var(--sand-dark)] bg-white p-6 text-sm text-[var(--charcoal)]">
+          {remote.bodyMarkdown}
+        </div>
+      )}
+
+      <dl className="space-y-4">
+        {faqs.map((item) => (
+          <div
+            key={item.q}
+            className="rounded-2xl border border-[var(--sand-dark)] bg-white p-5 space-y-2"
+          >
+            <dt className="text-base font-bold text-[var(--charcoal)]">{item.q}</dt>
+            <dd className="text-sm text-[var(--charcoal)]/85">{item.a}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}

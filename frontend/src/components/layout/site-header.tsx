@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Menu, Search, ShoppingBag, User, X } from "lucide-react";
 
+import { useCartSnapshot } from "@/features/cart/use-cart-snapshot";
 import { t } from "@/lib/i18n";
 
 const primaryLinks = [
@@ -14,7 +16,14 @@ const primaryLinks = [
 ];
 
 export function SiteHeader() {
+  const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pendingNavHref, setPendingNavHref] = useState<string | null>(null);
+  const { ready, isAuthenticated, user, totalUnits } = useCartSnapshot();
+
+  useEffect(() => {
+    setPendingNavHref(null);
+  }, [pathname]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -26,6 +35,9 @@ export function SiteHeader() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [menuOpen]);
+
+  const accountHref = !ready || isAuthenticated ? "/account" : "/login";
+  const accountLabel = !ready || isAuthenticated ? t("nav.account") : t("nav.signIn");
 
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--sand-dark)] bg-[var(--offwhite)]/95 backdrop-blur">
@@ -83,33 +95,69 @@ export function SiteHeader() {
         </form>
 
         <nav aria-label="Primary" className="hidden items-center gap-5 lg:flex">
-          {primaryLinks.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="text-sm font-medium text-[var(--charcoal)] hover:text-[var(--clay)]"
-            >
-              {t(item.labelKey)}
-            </Link>
-          ))}
+          {primaryLinks.map((item) => {
+            const activePath = pendingNavHref ?? pathname;
+            const isActive = activePath === item.href || activePath.startsWith(`${item.href}/`);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setPendingNavHref(item.href)}
+                aria-current={isActive ? "page" : undefined}
+                className={
+                  isActive
+                    ? "text-sm font-bold text-[var(--clay-strong)] underline underline-offset-8"
+                    : "text-sm font-medium text-[var(--charcoal)] hover:text-[var(--clay-strong)]"
+                }
+              >
+                {t(item.labelKey)}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="flex items-center gap-1">
+          {user?.role === "SELLER" && (
+            <Link
+              href="/seller"
+              className="hidden h-11 items-center rounded-md px-2.5 text-xs font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand)] xl:inline-flex"
+            >
+              {t("nav.sellerDashboard")}
+            </Link>
+          )}
+          {user?.role === "ADMIN" && (
+            <Link
+              href="/admin"
+              className="hidden h-11 items-center rounded-md px-2.5 text-xs font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand)] xl:inline-flex"
+            >
+              {t("nav.adminDashboard")}
+            </Link>
+          )}
           <Link
-            href="/account"
+            href={accountHref}
             className="inline-flex h-11 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
-            aria-label={t("nav.account")}
+            aria-label={accountLabel}
           >
             <User className="h-5 w-5" aria-hidden="true" />
-            <span className="hidden sm:inline">{t("nav.account")}</span>
+            <span className="hidden sm:inline">{accountLabel}</span>
           </Link>
           <Link
             href="/cart"
-            className="inline-flex h-11 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
-            aria-label={t("nav.cart")}
+            className="relative inline-flex h-11 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
+            aria-label={
+              totalUnits > 0 ? t("nav.cartCountAria", { count: totalUnits }) : t("nav.cart")
+            }
           >
             <ShoppingBag className="h-5 w-5" aria-hidden="true" />
             <span className="hidden sm:inline">{t("nav.cart")}</span>
+            {totalUnits > 0 && (
+              <span
+                aria-live="polite"
+                className="inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--clay)] px-1.5 py-0.5 text-xs font-bold leading-none text-white"
+              >
+                {totalUnits > 99 ? "99+" : totalUnits}
+              </span>
+            )}
           </Link>
         </div>
       </div>
@@ -155,6 +203,28 @@ export function SiteHeader() {
                 </Link>
               </li>
             ))}
+            {user?.role === "SELLER" && (
+              <li>
+                <Link
+                  href="/seller"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex min-h-11 items-center rounded-md px-3 text-base font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand)]"
+                >
+                  {t("nav.sellerDashboard")}
+                </Link>
+              </li>
+            )}
+            {user?.role === "ADMIN" && (
+              <li>
+                <Link
+                  href="/admin"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex min-h-11 items-center rounded-md px-3 text-base font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand)]"
+                >
+                  {t("nav.adminDashboard")}
+                </Link>
+              </li>
+            )}
           </ul>
         </nav>
       )}

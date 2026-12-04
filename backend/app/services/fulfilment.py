@@ -1,0 +1,1061 @@
+"""Shipment & OrderItem fulfilment workflow, seller order inbox, SLA expiry, and dashboard stats.
+
+v2 rules (`docs/BUSINESS_RULES.md` §§2, 5, 13):
+- `Shipment` is the per-seller fulfilment unit (`PENDING -> ACCEPTED -> PREPARING -> DISPATCHED`
+  `-> DELIVERED`, or `CANCELLED` before dispatch); items mirror it in the same transaction.
+- Single immutable `OrderEvent` timeline shared across Customer, Seller (scoped), and Admin.
+- Order derivation after `PAID`: when every item is terminal (`DELIVERED`, `CANCELLED`, `REFUNDED`),
+  order is `COMPLETED` if any item has `delivered_at IS NOT NULL`, else `CANCELLED`.
+- Cross-seller access returns `404 NOT_FOUND`.
+- Seller SLA job (`expire_unaccepted_shipments`) cancels & refunds stale `PENDING` shipments.
+"""
+
+from collections.abc import Callable
+from datetime import timedelta
+
+import sqlalchemy as sa
+from sqlalchemy.orm import Session, joinedload, selectinload
+
+from app.core.dates import coerce_utc, now_utc
+from app.core.errors import ConflictError, NotFoundError, ValidationAppError
+from app.core.money import multiply_minor
+from app.models.catalogue import Product
+from app.models.commerce import Order, OrderEvent, OrderItem, Refund, Shipment
+from app.models.enums import (
+    EnquiryStatus,
+    ItemStatus,
+    OrderEventType,
+    OrderStatus,
+    PaymentStatus,
+    PayoutStatus,
+    ProductStatus,
+    RefundKind,
+    RefundReason,
+    RefundStatus,
+    ShipmentStatus,
+)
+from app.models.seller import Enquiry, Payout, SellerProfile
+from app.providers.mail.types import Mailer
+from app.providers.payments.types import PaymentProvider
+from app.schemas.fulfilment import (
+    AdminOrderDetailResponse,
+    AdminOrderSummaryResponse,
+    LowStockProductItem,
+    OrderItemTransitionRequest,
+    RefundResponse,
+    SellerDashboardResponse,
+    SellerOrderDetailResponse,
+    SellerOrderSummaryResponse,
+)
+from app.schemas.orders import OrderItemResponse, ShipmentResponse
+from app.services import inventory as inventory_service
+from app.services import settings as settings_service
+from app.services.audit import record_audit
+from app.services.emails import enqueue_email
+from app.services.notifications import send_item_status_email
+from app.services.orders import to_order_event_response, to_shipment_event_response
+
+ALLOWED_SHIPMENT_TRANSITIONS: dict[ShipmentStatus, set[ShipmentStatus]] = {
+    ShipmentStatus.PENDING: {ShipmentStatus.ACCEPTED, ShipmentStatus.CANCELLED},
+    ShipmentStatus.ACCEPTED: {ShipmentStatus.PREPARING, ShipmentStatus.CANCELLED},
+    ShipmentStatus.PREPARING: {ShipmentStatus.DISPATCHED, ShipmentStatus.CANCELLED},
+    ShipmentStatus.DISPATCHED: {ShipmentStatus.DELIVERED},
+    ShipmentStatus.DELIVERED: set(),
+    ShipmentStatus.CANCELLED: set(),
+}
+
+ALLOWED_ITEM_TRANSITIONS: dict[ItemStatus, set[ItemStatus]] = {
+    ItemStatus.PENDING: {ItemStatus.ACCEPTED, ItemStatus.CANCELLED},
+    ItemStatus.ACCEPTED: {ItemStatus.PREPARING, ItemStatus.CANCELLED},
+    ItemStatus.PREPARING: {ItemStatus.DISPATCHED, ItemStatus.CANCELLED},
+    ItemStatus.DISPATCHED: {ItemStatus.DELIVERED},
+    ItemStatus.DELIVERED: set(),
+    ItemStatus.CANCELLED: set(),
+    ItemStatus.REFUNDED: set(),
+}
+
+_sales_recompute_hook: Callable[[Session, str], None] | None = None
+
+
+def register_sales_recompute_hook(hook: Callable[[Session, str], None]) -> None:
+    global _sales_recompute_hook
+    _sales_recompute_hook = hook
+
+
+def notify_seller_sales_changed(db: Session, seller_id: str) -> None:
+    if _sales_recompute_hook is not None:
+        _sales_recompute_hook(db, seller_id)
+
+
+def _load_full_order(db: Session, order_id: str) -> Order | None:
+    stmt = (
+        sa.select(Order)
+        .options(
+            joinedload(Order.customer),
+            selectinload(Order.items).joinedload(OrderItem.seller).joinedload(SellerProfile.user),
+            selectinload(Order.items).selectinload(OrderItem.review),
+            selectinload(Order.shipments).selectinload(Shipment.events),
+            selectinload(Order.events),
+            selectinload(Order.refunds).joinedload(Refund.order_item),
+            selectinload(Order.payments),
+        )
+        .where(Order.id == order_id)
+    )
+    return db.execute(stmt).scalar_one_or_none()
+
+
+def to_refund_response(refund: Refund, order_number: str) -> RefundResponse:
+    return RefundResponse(
+        id=refund.id,
+        order_id=refund.order_id,
+        order_number=order_number,
+        order_item_id=refund.order_item_id,
+        item_title=refund.order_item.title_snapshot if refund.order_item is not None else None,
+        payment_id=refund.payment_id,
+        kind=refund.kind,
+        reason_code=refund.reason_code,
+        amount_minor=refund.amount_minor,
+        reason=refund.reason,
+        customer_note=refund.customer_note,
+        admin_note=refund.admin_note,
+        status=refund.status,
+        decided_by_id=refund.decided_by_id,
+        created_at=refund.created_at,
+        processed_at=refund.processed_at,
+    )
+
+
+def _to_item_response(item: OrderItem) -> OrderItemResponse:
+    return OrderItemResponse(
+        id=item.id,
+        shipment_id=item.shipment_id,
+        product_id=item.product_id,
+        seller_id=item.seller_id,
+        seller_shop_name=item.seller.shop_name,
+        seller_slug=item.seller.slug,
+        title_snapshot=item.title_snapshot,
+        unit_price_minor=item.unit_price_minor,
+        quantity=item.quantity,
+        line_total_minor=multiply_minor(item.unit_price_minor, item.quantity),
+        status=item.status,
+        platform_fee_minor=item.platform_fee_minor,
+        refunded_quantity=item.refunded_quantity,
+        refunded_minor=item.refunded_minor,
+        delivered_at=item.delivered_at,
+        rank_excluded_at=item.rank_excluded_at,
+        rank_excluded_reason=item.rank_excluded_reason,
+        has_review=item.review is not None,
+    )
+
+
+def _to_shipment_response(shipment: Shipment, order_events: list[OrderEvent]) -> ShipmentResponse:
+    ordered_ev = sorted(order_events, key=lambda e: (coerce_utc(e.created_at), e.id))
+    scoped = [ev for ev in ordered_ev if ev.shipment_id == shipment.id or ev.shipment_id is None]
+    return ShipmentResponse(
+        id=shipment.id,
+        seller_id=shipment.seller_id,
+        method=shipment.method,
+        fee_minor=shipment.fee_minor,
+        tracking_ref=shipment.tracking_ref,
+        status=shipment.status,
+        accepted_at=shipment.accepted_at,
+        dispatched_at=shipment.dispatched_at,
+        delivered_at=shipment.delivered_at,
+        cancelled_at=shipment.cancelled_at,
+        events=[to_shipment_event_response(ev, shipment.status.value) for ev in scoped],
+    )
+
+
+def derive_shipment_status(seller_items: list[OrderItem]) -> ShipmentStatus:
+    statuses = [i.status for i in seller_items]
+    if not statuses:
+        return ShipmentStatus.PENDING
+
+    terminal = {ItemStatus.DELIVERED, ItemStatus.CANCELLED, ItemStatus.REFUNDED}
+    if all(s in terminal for s in statuses):
+        if any(i.delivered_at is not None for i in seller_items):
+            return ShipmentStatus.DELIVERED
+        return ShipmentStatus.CANCELLED
+
+    if any(s == ItemStatus.DISPATCHED for s in statuses):
+        return ShipmentStatus.DISPATCHED
+    if any(s == ItemStatus.PREPARING for s in statuses):
+        return ShipmentStatus.PREPARING
+    if any(s == ItemStatus.ACCEPTED for s in statuses):
+        return ShipmentStatus.ACCEPTED
+    return ShipmentStatus.PENDING
+
+
+def recompute_order_completion_status(order: Order) -> None:
+    """v2 rule (`BUSINESS_RULES.md` §2): any `delivered_at` -> `COMPLETED`, else `CANCELLED`."""
+    if order.status not in {OrderStatus.PAID, OrderStatus.COMPLETED}:
+        return
+    terminal = {ItemStatus.DELIVERED, ItemStatus.CANCELLED, ItemStatus.REFUNDED}
+    if order.items and all(i.status in terminal for i in order.items):
+        if any(i.delivered_at is not None for i in order.items):
+            order.status = OrderStatus.COMPLETED
+        else:
+            order.status = OrderStatus.CANCELLED
+            if order.cancelled_at is None:
+                order.cancelled_at = now_utc()
+
+
+def _apply_shipment_timestamps(shipment: Shipment, new_status: ShipmentStatus) -> None:
+    now = now_utc()
+    if new_status == ShipmentStatus.ACCEPTED and shipment.accepted_at is None:
+        shipment.accepted_at = now
+    elif new_status == ShipmentStatus.DISPATCHED and shipment.dispatched_at is None:
+        shipment.dispatched_at = now
+    elif new_status == ShipmentStatus.DELIVERED and shipment.delivered_at is None:
+        shipment.delivered_at = now
+    elif new_status == ShipmentStatus.CANCELLED and shipment.cancelled_at is None:
+        shipment.cancelled_at = now
+
+
+def _seller_delivery_fee_earned(shipment: Shipment | None) -> int:
+    if (
+        shipment is not None
+        and shipment.method == "SELLER"
+        and shipment.status == ShipmentStatus.DELIVERED
+    ):
+        return shipment.fee_minor
+    return 0
+
+
+def transition_order_item_status(
+    db: Session,
+    *,
+    order_id: str,
+    item_id: str,
+    data: OrderItemTransitionRequest,
+    actor_id: str,
+    seller_id_scope: str | None,
+    is_admin: bool,
+    mailer: Mailer,
+) -> Order:
+    order = _load_full_order(db, order_id)
+    if order is None:
+        raise NotFoundError("Order not found.")
+
+    if seller_id_scope is not None and not any(i.seller_id == seller_id_scope for i in order.items):
+        raise NotFoundError("Order not found.")
+
+    target_item = next((i for i in order.items if i.id == item_id), None)
+    if target_item is None:
+        raise NotFoundError("Order item not found.")
+
+    if seller_id_scope is not None and target_item.seller_id != seller_id_scope:
+        raise NotFoundError("Order item not found.")
+
+    if order.status not in {OrderStatus.PAID, OrderStatus.COMPLETED} or (
+        order.payment_status != PaymentStatus.SUCCESS
+    ):
+        raise ConflictError(
+            "Fulfilment status can only be updated after payment is verified.",
+            code="ORDER_NOT_PAID",
+        )
+
+    old_status = target_item.status
+    new_status = data.status
+    if new_status == old_status:
+        raise ValidationAppError(f"Order item is already in '{old_status}' status.")
+
+    allowed = ALLOWED_ITEM_TRANSITIONS.get(old_status, set())
+    if new_status not in allowed:
+        raise ValidationAppError(
+            f"Cannot transition order item from '{old_status}' to '{new_status}'.",
+            code="INVALID_ITEM_TRANSITION",
+        )
+
+    now = now_utc()
+    if new_status == ItemStatus.CANCELLED:
+        inventory_service.release_reserved_stock(db, [target_item])
+        line_gross = multiply_minor(target_item.unit_price_minor, target_item.quantity)
+        target_item.platform_fee_minor = 0
+        has_existing_refund = any(
+            r.order_item_id == target_item.id and r.status != RefundStatus.REJECTED
+            for r in order.refunds
+        )
+        if not has_existing_refund:
+            payment = next(
+                (p for p in order.payments if p.status == PaymentStatus.SUCCESS),
+                None,
+            )
+            reason_text = (
+                f"Item cancelled before dispatch"
+                f"{': ' + data.note.strip() if data.note and data.note.strip() else ''}"
+            )
+            db.add(
+                Refund(
+                    order_id=order.id,
+                    order_item_id=target_item.id,
+                    payment_id=payment.id if payment is not None else None,
+                    kind=RefundKind.ITEM,
+                    reason_code=RefundReason.SELLER_CANCELLED,
+                    amount_minor=line_gross - target_item.refunded_minor,
+                    reason=reason_text,
+                    admin_note=data.note.strip() if is_admin and data.note else None,
+                    status=RefundStatus.REQUESTED,
+                    requested_by_id=actor_id,
+                )
+            )
+
+    target_item.status = new_status
+    if new_status == ItemStatus.DELIVERED:
+        target_item.delivered_at = now
+
+    seller_items = [i for i in order.items if i.seller_id == target_item.seller_id]
+    shipment = next(
+        (s for s in order.shipments if s.seller_id == target_item.seller_id),
+        None,
+    )
+    prev_ship_status = shipment.status.value if shipment is not None else old_status.value
+    if shipment is not None:
+        if data.tracking_ref is not None and data.tracking_ref.strip():
+            shipment.tracking_ref = data.tracking_ref.strip()
+        shipment.status = derive_shipment_status(seller_items)
+        _apply_shipment_timestamps(shipment, shipment.status)
+        if shipment.status == ShipmentStatus.CANCELLED and shipment.fee_minor > 0:
+            has_fee_refund = any(
+                r.kind == RefundKind.DELIVERY_FEE and r.status != RefundStatus.REJECTED
+                for r in order.refunds
+            )
+            if not has_fee_refund:
+                payment = next(
+                    (p for p in order.payments if p.status == PaymentStatus.SUCCESS),
+                    None,
+                )
+                db.add(
+                    Refund(
+                        order_id=order.id,
+                        order_item_id=None,
+                        payment_id=payment.id if payment is not None else None,
+                        kind=RefundKind.DELIVERY_FEE,
+                        reason_code=RefundReason.SELLER_CANCELLED,
+                        amount_minor=shipment.fee_minor,
+                        reason="Delivery fee refund for cancelled shipment.",
+                        status=RefundStatus.REQUESTED,
+                        requested_by_id=actor_id,
+                    )
+                )
+
+    note_suffix = f" — {data.note.strip()}" if data.note and data.note.strip() else ""
+    event_type = (
+        OrderEventType.ITEM_CANCELLED
+        if new_status == ItemStatus.CANCELLED
+        else OrderEventType.SHIPMENT_STATUS_CHANGED
+    )
+    db.add(
+        OrderEvent(
+            order_id=order.id,
+            shipment_id=shipment.id if shipment is not None else None,
+            order_item_id=target_item.id,
+            type=event_type,
+            from_status=prev_ship_status,
+            to_status=new_status.value,
+            actor_id=actor_id,
+            actor_role="ADMIN" if is_admin else "SELLER",
+            note=f"{target_item.title_snapshot}: {old_status} → {new_status}{note_suffix}",
+        )
+    )
+
+    recompute_order_completion_status(order)
+
+    if is_admin:
+        record_audit(
+            db,
+            actor_id=actor_id,
+            action="order_item.status_change",
+            entity_type="OrderItem",
+            entity_id=target_item.id,
+            details={
+                "orderId": order.id,
+                "orderNumber": order.order_number,
+                "from": str(old_status),
+                "to": str(new_status),
+                "note": data.note,
+            },
+        )
+
+    if new_status in {ItemStatus.DELIVERED, ItemStatus.CANCELLED}:
+        notify_seller_sales_changed(db, target_item.seller_id)
+
+    if new_status in {
+        ItemStatus.ACCEPTED,
+        ItemStatus.DISPATCHED,
+        ItemStatus.DELIVERED,
+        ItemStatus.CANCELLED,
+    }:
+        enqueue_email(
+            db,
+            to_email=order.customer.email,
+            subject=(
+                f"Order {order.order_number} update: {target_item.title_snapshot} is {new_status}"
+            ),
+            template="shipment.status_changed",
+            body_text=(
+                f"Hello {order.customer.name},\n\n"
+                f"Your item '{target_item.title_snapshot}' in order {order.order_number} "
+                f"is now {new_status}.\n"
+            ),
+            payload={"orderId": order.id, "status": new_status.value},
+        )
+
+    db.commit()
+
+    if new_status in {ItemStatus.DISPATCHED, ItemStatus.DELIVERED, ItemStatus.CANCELLED}:
+        send_item_status_email(
+            mailer,
+            to_email=order.customer.email,
+            customer_name=order.customer.name,
+            order_number=order.order_number,
+            item_title=target_item.title_snapshot,
+            new_status=new_status,
+            tracking_ref=shipment.tracking_ref if shipment is not None else None,
+        )
+
+    reloaded = _load_full_order(db, order.id)
+    assert reloaded is not None
+    return reloaded
+
+
+def transition_shipment_status(
+    db: Session,
+    *,
+    shipment_id: str,
+    to_status: ShipmentStatus,
+    tracking_ref: str | None,
+    note: str | None,
+    actor_id: str,
+    seller_id_scope: str | None,
+    is_admin: bool,
+    mailer: Mailer,
+) -> Order:
+    """Transition an entire seller `Shipment` and mirror its non-terminal `OrderItem`s (§2)."""
+    shipment_row = db.get(Shipment, shipment_id)
+    if shipment_row is None:
+        raise NotFoundError("Shipment not found.")
+    if seller_id_scope is not None and shipment_row.seller_id != seller_id_scope:
+        raise NotFoundError("Shipment not found.")
+
+    order = _load_full_order(db, shipment_row.order_id)
+    assert order is not None
+    shipment = next(s for s in order.shipments if s.id == shipment_id)
+
+    if order.status not in {OrderStatus.PAID, OrderStatus.COMPLETED} or (
+        order.payment_status != PaymentStatus.SUCCESS
+    ):
+        raise ConflictError("Order payment has not been verified.", code="ORDER_NOT_PAID")
+
+    if is_admin and not (note and note.strip()):
+        raise ValidationAppError("An admin note is required when overriding shipment status.")
+
+    if to_status == ShipmentStatus.CANCELLED and not is_admin and not (note and note.strip()):
+        raise ValidationAppError("A cancellation reason is required.")
+
+    allowed = ALLOWED_SHIPMENT_TRANSITIONS.get(shipment.status, set())
+    if to_status not in allowed:
+        raise ConflictError(
+            f"Cannot transition shipment from '{shipment.status}' to '{to_status}'.",
+            code="INVALID_STATE_TRANSITION",
+        )
+
+    old_ship_status = shipment.status
+    now = now_utc()
+    seller_items = [
+        i
+        for i in order.items
+        if i.seller_id == shipment.seller_id
+        and i.status not in {ItemStatus.CANCELLED, ItemStatus.REFUNDED, ItemStatus.DELIVERED}
+    ]
+
+    if to_status == ShipmentStatus.CANCELLED:
+        inventory_service.release_reserved_stock(db, seller_items)
+        payment = next((p for p in order.payments if p.status == PaymentStatus.SUCCESS), None)
+        for item in seller_items:
+            line_gross = multiply_minor(item.unit_price_minor, item.quantity)
+            rem = line_gross - item.refunded_minor
+            item.status = ItemStatus.CANCELLED
+            item.platform_fee_minor = 0
+            if rem > 0:
+                db.add(
+                    Refund(
+                        order_id=order.id,
+                        order_item_id=item.id,
+                        payment_id=payment.id if payment is not None else None,
+                        kind=RefundKind.ITEM,
+                        reason_code=RefundReason.SELLER_CANCELLED,
+                        amount_minor=rem,
+                        reason=note.strip() if note else "Shipment cancelled before dispatch.",
+                        status=RefundStatus.REQUESTED,
+                        requested_by_id=actor_id,
+                    )
+                )
+        if shipment.fee_minor > 0:
+            db.add(
+                Refund(
+                    order_id=order.id,
+                    order_item_id=None,
+                    payment_id=payment.id if payment is not None else None,
+                    kind=RefundKind.DELIVERY_FEE,
+                    reason_code=RefundReason.SELLER_CANCELLED,
+                    amount_minor=shipment.fee_minor,
+                    reason="Delivery fee refund for cancelled shipment.",
+                    status=RefundStatus.REQUESTED,
+                    requested_by_id=actor_id,
+                )
+            )
+    else:
+        mapped_item_status = ItemStatus(to_status.value)
+        for item in seller_items:
+            item.status = mapped_item_status
+            if mapped_item_status == ItemStatus.DELIVERED:
+                item.delivered_at = now
+
+    if tracking_ref is not None and tracking_ref.strip():
+        shipment.tracking_ref = tracking_ref.strip()
+    shipment.status = to_status
+    _apply_shipment_timestamps(shipment, to_status)
+
+    db.add(
+        OrderEvent(
+            order_id=order.id,
+            shipment_id=shipment.id,
+            type=OrderEventType.SHIPMENT_STATUS_CHANGED,
+            from_status=old_ship_status.value,
+            to_status=to_status.value,
+            actor_id=actor_id,
+            actor_role="ADMIN" if is_admin else "SELLER",
+            note=note.strip()
+            if note and note.strip()
+            else f"Shipment {old_ship_status} → {to_status}",
+        )
+    )
+
+    recompute_order_completion_status(order)
+
+    if is_admin:
+        record_audit(
+            db,
+            actor_id=actor_id,
+            action="shipment.status_override",
+            entity_type="Shipment",
+            entity_id=shipment.id,
+            details={
+                "orderId": order.id,
+                "from": old_ship_status.value,
+                "to": to_status.value,
+                "note": note,
+            },
+        )
+
+    if to_status in {ShipmentStatus.DELIVERED, ShipmentStatus.CANCELLED}:
+        notify_seller_sales_changed(db, shipment.seller_id)
+
+    db.commit()
+    if seller_items and to_status in {
+        ShipmentStatus.DISPATCHED,
+        ShipmentStatus.DELIVERED,
+        ShipmentStatus.CANCELLED,
+    }:
+        send_item_status_email(
+            mailer,
+            to_email=order.customer.email,
+            customer_name=order.customer.name,
+            order_number=order.order_number,
+            item_title=seller_items[0].title_snapshot,
+            new_status=ItemStatus(to_status.value),
+            tracking_ref=shipment.tracking_ref,
+        )
+
+    reloaded = _load_full_order(db, order.id)
+    assert reloaded is not None
+    return reloaded
+
+
+def expire_unaccepted_shipments(
+    db: Session,
+    *,
+    payment_provider: PaymentProvider,
+) -> int:
+    """Cancel & refund shipments still `PENDING` past `fulfilment.acceptWithinHours` (AT-20)."""
+    sla_hours = settings_service.get_setting_value(db, "fulfilment.acceptWithinHours")
+    if sla_hours is None:
+        return 0
+    cutoff = now_utc() - timedelta(hours=int(sla_hours))
+
+    stmt = (
+        sa.select(Shipment)
+        .join(Order, Shipment.order_id == Order.id)
+        .where(
+            Shipment.status == ShipmentStatus.PENDING,
+            Order.status == OrderStatus.PAID,
+            Order.payment_status == PaymentStatus.SUCCESS,
+            Shipment.created_at <= cutoff,
+        )
+    )
+    stale_shipments = list(db.execute(stmt).scalars().all())
+    if not stale_shipments:
+        return 0
+
+    now = now_utc()
+    processed_count = 0
+    for stale in stale_shipments:
+        order = _load_full_order(db, stale.order_id)
+        if order is None:
+            continue
+        shipment = next((s for s in order.shipments if s.id == stale.id), None)
+        if shipment is None or shipment.status != ShipmentStatus.PENDING:
+            continue
+
+        seller_items = [
+            i
+            for i in order.items
+            if i.seller_id == shipment.seller_id and i.status == ItemStatus.PENDING
+        ]
+        inventory_service.release_reserved_stock(db, seller_items)
+        payment = next((p for p in order.payments if p.status == PaymentStatus.SUCCESS), None)
+
+        for item in seller_items:
+            line_gross = multiply_minor(item.unit_price_minor, item.quantity)
+            rem = line_gross - item.refunded_minor
+            item.status = ItemStatus.CANCELLED
+            item.platform_fee_minor = 0
+            if rem > 0:
+                provider_ok = False
+                if payment is not None and payment.provider_ref:
+                    try:
+                        ok, _ = payment_provider.refund(payment.provider_ref, rem)
+                        provider_ok = ok
+                    except Exception:
+                        provider_ok = False
+                item.refunded_minor = line_gross
+                item.refunded_quantity = item.quantity
+                db.add(
+                    Refund(
+                        order_id=order.id,
+                        order_item_id=item.id,
+                        payment_id=payment.id if payment is not None else None,
+                        kind=RefundKind.ITEM,
+                        reason_code=RefundReason.SLA_EXPIRED,
+                        amount_minor=rem,
+                        reason=f"Seller acceptance SLA ({sla_hours}h) expired; automatic refund.",
+                        status=(
+                            RefundStatus.PROCESSED if provider_ok else RefundStatus.PENDING_MANUAL
+                        ),
+                        decided_at=now,
+                        processed_at=now if provider_ok else None,
+                    )
+                )
+
+        shipment.status = ShipmentStatus.CANCELLED
+        shipment.cancelled_at = now
+        if shipment.fee_minor > 0:
+            provider_ok = False
+            if payment is not None and payment.provider_ref:
+                try:
+                    ok, _ = payment_provider.refund(payment.provider_ref, shipment.fee_minor)
+                    provider_ok = ok
+                except Exception:
+                    provider_ok = False
+            db.add(
+                Refund(
+                    order_id=order.id,
+                    order_item_id=None,
+                    payment_id=payment.id if payment is not None else None,
+                    kind=RefundKind.DELIVERY_FEE,
+                    reason_code=RefundReason.SLA_EXPIRED,
+                    amount_minor=shipment.fee_minor,
+                    reason=f"Delivery fee refund after {sla_hours}h seller acceptance SLA expiry.",
+                    status=RefundStatus.PROCESSED if provider_ok else RefundStatus.PENDING_MANUAL,
+                    decided_at=now,
+                    processed_at=now if provider_ok else None,
+                )
+            )
+
+        db.add(
+            OrderEvent(
+                order_id=order.id,
+                shipment_id=shipment.id,
+                type=OrderEventType.SHIPMENT_STATUS_CHANGED,
+                from_status=ShipmentStatus.PENDING.value,
+                to_status=ShipmentStatus.CANCELLED.value,
+                actor_id=None,
+                actor_role="SYSTEM",
+                note=f"Cancelled automatically after {sla_hours}h seller acceptance SLA.",
+            )
+        )
+        recompute_order_completion_status(order)
+
+        enqueue_email(
+            db,
+            to_email=order.customer.email,
+            subject=f"Order {order.order_number} shipment cancelled (SLA) & refunded",
+            template="shipment.sla_expired_customer",
+            body_text=(
+                f"Hello {order.customer.name},\n\n"
+                f"A shipment in order {order.order_number} was not accepted within {sla_hours}h "
+                "and has been cancelled and refunded.\n"
+            ),
+            payload={"orderId": order.id, "shipmentId": shipment.id},
+        )
+        if seller_items:
+            seller_user = seller_items[0].seller.user
+            enqueue_email(
+                db,
+                to_email=seller_user.email,
+                subject=f"Order {order.order_number} cancelled due to {sla_hours}h acceptance SLA",
+                template="shipment.sla_expired_seller",
+                body_text=(
+                    f"Hello {seller_items[0].seller.shop_name},\n\n"
+                    f"Your shipment in order {order.order_number} exceeded the {sla_hours}h "
+                    "acceptance window and was cancelled.\n"
+                ),
+                payload={"orderId": order.id, "shipmentId": shipment.id},
+            )
+        processed_count += 1
+
+    db.commit()
+    return processed_count
+
+
+# ---------- Seller Order Inbox & Detail ----------
+def _build_seller_order_detail(order: Order, seller_id: str) -> SellerOrderDetailResponse:
+    seller_items = [i for i in order.items if i.seller_id == seller_id]
+    seller_item_ids = {i.id for i in seller_items}
+    gross = sum(multiply_minor(i.unit_price_minor, i.quantity) for i in seller_items)
+    refunded = sum(i.refunded_minor for i in seller_items)
+    fees = sum(i.platform_fee_minor for i in seller_items)
+
+    shipment = next((s for s in order.shipments if s.seller_id == seller_id), None)
+    deliv_earned = _seller_delivery_fee_earned(shipment)
+    net = max(0, (gross - refunded) - fees) + deliv_earned
+
+    seller_refunds = [
+        to_refund_response(r, order.order_number)
+        for r in sorted(order.refunds, key=lambda x: (coerce_utc(x.created_at), x.id))
+        if r.order_item_id in seller_item_ids
+    ]
+    ordered_events = sorted(order.events, key=lambda e: (coerce_utc(e.created_at), e.id))
+    scoped_events = [
+        to_order_event_response(ev)
+        for ev in ordered_events
+        if (shipment is not None and ev.shipment_id == shipment.id) or ev.shipment_id is None
+    ]
+
+    return SellerOrderDetailResponse(
+        order_id=order.id,
+        order_number=order.order_number,
+        order_status=order.status,
+        payment_status=order.payment_status,
+        shipping_address=order.shipping_address,
+        customer_note=order.customer_note,
+        placed_at=order.placed_at,
+        seller_gross_minor=gross,
+        seller_refunded_minor=refunded,
+        seller_fee_minor=fees,
+        seller_delivery_fee_minor=deliv_earned,
+        seller_net_minor=net,
+        items=[_to_item_response(i) for i in seller_items],
+        shipment=_to_shipment_response(shipment, order.events) if shipment is not None else None,
+        events=scoped_events,
+        refunds=seller_refunds,
+    )
+
+
+def list_seller_orders(
+    db: Session,
+    *,
+    seller_id: str,
+    item_status: ItemStatus | None = None,
+) -> list[SellerOrderSummaryResponse]:
+    subq = sa.select(OrderItem.order_id).where(OrderItem.seller_id == seller_id)
+    if item_status is not None:
+        subq = subq.where(OrderItem.status == item_status)
+
+    stmt = (
+        sa.select(Order)
+        .options(
+            selectinload(Order.items).joinedload(OrderItem.seller),
+            selectinload(Order.shipments),
+        )
+        .where(
+            Order.id.in_(subq),
+            Order.status.in_([OrderStatus.PAID, OrderStatus.COMPLETED, OrderStatus.CANCELLED]),
+            Order.payment_status == PaymentStatus.SUCCESS,
+        )
+        .order_by(Order.placed_at.desc(), Order.id.asc())
+    )
+    orders = list(db.execute(stmt).scalars().unique().all())
+
+    results: list[SellerOrderSummaryResponse] = []
+    for order in orders:
+        seller_items = [i for i in order.items if i.seller_id == seller_id]
+        gross = sum(multiply_minor(i.unit_price_minor, i.quantity) for i in seller_items)
+        refunded = sum(i.refunded_minor for i in seller_items)
+        fees = sum(i.platform_fee_minor for i in seller_items)
+        shipment = next((s for s in order.shipments if s.seller_id == seller_id), None)
+        deliv_earned = _seller_delivery_fee_earned(shipment)
+        results.append(
+            SellerOrderSummaryResponse(
+                order_id=order.id,
+                shipment_id=shipment.id if shipment is not None else None,
+                order_number=order.order_number,
+                order_status=order.status,
+                payment_status=order.payment_status,
+                seller_item_count=sum(i.quantity for i in seller_items),
+                seller_gross_minor=gross,
+                seller_refunded_minor=refunded,
+                seller_fee_minor=fees,
+                seller_delivery_fee_minor=deliv_earned,
+                seller_net_minor=max(0, (gross - refunded) - fees) + deliv_earned,
+                shipment_status=str(shipment.status) if shipment is not None else None,
+                placed_at=order.placed_at,
+            )
+        )
+    return results
+
+
+def get_seller_order_detail(
+    db: Session,
+    *,
+    order_id: str,
+    seller_id: str,
+) -> SellerOrderDetailResponse:
+    # Accept either `order_id` OR `shipment_id` transparently (`API.md` §2)
+    order = _load_full_order(db, order_id)
+    if order is None:
+        ship = db.get(Shipment, order_id)
+        if ship is not None:
+            order = _load_full_order(db, ship.order_id)
+    if order is None:
+        raise NotFoundError("Order not found.")
+    if not any(i.seller_id == seller_id for i in order.items):
+        raise NotFoundError("Order not found.")
+    return _build_seller_order_detail(order, seller_id)
+
+
+# ---------- Admin Order List & Detail ----------
+def to_admin_order_detail(order: Order) -> AdminOrderDetailResponse:
+    ordered_shipments = sorted(order.shipments, key=lambda s: (coerce_utc(s.created_at), s.id))
+    ordered_refunds = sorted(order.refunds, key=lambda r: (coerce_utc(r.created_at), r.id))
+    ordered_events = sorted(order.events, key=lambda e: (coerce_utc(e.created_at), e.id))
+    return AdminOrderDetailResponse(
+        id=order.id,
+        order_number=order.order_number,
+        customer_id=order.customer_id,
+        customer_name=order.customer.name,
+        customer_email=order.customer.email,
+        status=order.status,
+        payment_status=order.payment_status,
+        subtotal_minor=order.subtotal_minor,
+        delivery_fee_minor=order.delivery_fee_minor,
+        discount_minor=order.discount_minor,
+        total_minor=order.total_minor,
+        currency=order.currency,
+        shipping_address=order.shipping_address,
+        customer_note=order.customer_note,
+        placed_at=order.placed_at,
+        items=[_to_item_response(i) for i in order.items],
+        shipments=[_to_shipment_response(s, order.events) for s in ordered_shipments],
+        events=[to_order_event_response(ev) for ev in ordered_events],
+        refunds=[to_refund_response(r, order.order_number) for r in ordered_refunds],
+    )
+
+
+def list_admin_orders(
+    db: Session,
+    *,
+    status: OrderStatus | None = None,
+    q: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[AdminOrderSummaryResponse], int]:
+    filters: list[sa.ColumnElement[bool]] = []
+    if status is not None:
+        filters.append(Order.status == status)
+    if q and q.strip():
+        like_pat = f"%{q.strip()}%"
+        filters.append(Order.order_number.ilike(like_pat))
+
+    total = int(db.execute(sa.select(sa.func.count(Order.id)).where(*filters)).scalar_one())
+    stmt = (
+        sa.select(Order)
+        .options(joinedload(Order.customer), selectinload(Order.items), selectinload(Order.refunds))
+        .where(*filters)
+        .order_by(Order.placed_at.desc(), Order.id.asc())
+        .limit(limit)
+        .offset(offset)
+    )
+    rows = list(db.execute(stmt).scalars().unique().all())
+
+    summaries = [
+        AdminOrderSummaryResponse(
+            id=o.id,
+            order_number=o.order_number,
+            customer_id=o.customer_id,
+            customer_name=o.customer.name,
+            customer_email=o.customer.email,
+            status=o.status,
+            payment_status=o.payment_status,
+            subtotal_minor=o.subtotal_minor,
+            delivery_fee_minor=o.delivery_fee_minor,
+            total_minor=o.total_minor,
+            refunded_minor=sum(
+                r.amount_minor for r in o.refunds if r.status == RefundStatus.PROCESSED
+            )
+            or sum(i.refunded_minor for i in o.items),
+            item_count=sum(i.quantity for i in o.items),
+            placed_at=o.placed_at,
+        )
+        for o in rows
+    ]
+    return summaries, total
+
+
+def get_admin_order_detail(db: Session, order_id: str) -> AdminOrderDetailResponse:
+    order = _load_full_order(db, order_id)
+    if order is None:
+        raise NotFoundError("Order not found.")
+    return to_admin_order_detail(order)
+
+
+# ---------- Seller Dashboard ----------
+def get_seller_dashboard(db: Session, seller: SellerProfile) -> SellerDashboardResponse:
+    delivered_stmt = (
+        sa.select(OrderItem)
+        .join(Order, OrderItem.order_id == Order.id)
+        .where(
+            OrderItem.seller_id == seller.id,
+            Order.payment_status == PaymentStatus.SUCCESS,
+            OrderItem.delivered_at.is_not(None),
+        )
+    )
+    delivered_items = list(db.execute(delivered_stmt).scalars().all())
+
+    gross_delivered = sum(multiply_minor(i.unit_price_minor, i.quantity) for i in delivered_items)
+    refunded_delivered = sum(i.refunded_minor for i in delivered_items)
+    net_delivered = max(0, gross_delivered - refunded_delivered)
+    platform_fees = sum(i.platform_fee_minor for i in delivered_items)
+
+    delivery_fees_earned = int(
+        db.execute(
+            sa.select(sa.func.coalesce(sa.func.sum(Shipment.fee_minor), 0))
+            .join(Order, Shipment.order_id == Order.id)
+            .where(
+                Shipment.seller_id == seller.id,
+                Shipment.method == "SELLER",
+                Shipment.status == ShipmentStatus.DELIVERED,
+                Order.payment_status == PaymentStatus.SUCCESS,
+            )
+        ).scalar_one()
+    )
+
+    estimated_net_earnings = max(0, net_delivered - platform_fees) + delivery_fees_earned
+
+    completed_order_ids = {
+        i.order_id
+        for i in delivered_items
+        if multiply_minor(i.unit_price_minor, i.quantity) - i.refunded_minor > 0
+    }
+
+    pending_items_count = int(
+        db.execute(
+            sa.select(sa.func.count(OrderItem.id))
+            .join(Order, OrderItem.order_id == Order.id)
+            .where(
+                OrderItem.seller_id == seller.id,
+                Order.status == OrderStatus.PAID,
+                Order.payment_status == PaymentStatus.SUCCESS,
+                OrderItem.status.in_(
+                    [
+                        ItemStatus.PENDING,
+                        ItemStatus.ACCEPTED,
+                        ItemStatus.PREPARING,
+                        ItemStatus.DISPATCHED,
+                    ]
+                ),
+            )
+        ).scalar_one()
+    )
+
+    awaiting_acceptance_count = int(
+        db.execute(
+            sa.select(sa.func.count(Shipment.id))
+            .join(Order, Shipment.order_id == Order.id)
+            .where(
+                Shipment.seller_id == seller.id,
+                Order.status == OrderStatus.PAID,
+                Order.payment_status == PaymentStatus.SUCCESS,
+                Shipment.status == ShipmentStatus.PENDING,
+            )
+        ).scalar_one()
+    )
+
+    paid_payouts = int(
+        db.execute(
+            sa.select(sa.func.coalesce(sa.func.sum(Payout.amount_minor), 0)).where(
+                Payout.seller_id == seller.id,
+                Payout.status == PayoutStatus.PAID,
+            )
+        ).scalar_one()
+    )
+    pending_payouts = int(
+        db.execute(
+            sa.select(sa.func.coalesce(sa.func.sum(Payout.amount_minor), 0)).where(
+                Payout.seller_id == seller.id,
+                Payout.status == PayoutStatus.PENDING,
+            )
+        ).scalar_one()
+    )
+    available_balance = max(0, estimated_net_earnings - paid_payouts - pending_payouts)
+
+    open_enquiries = int(
+        db.execute(
+            sa.select(sa.func.count(Enquiry.id)).where(
+                Enquiry.seller_id == seller.id,
+                Enquiry.status == EnquiryStatus.OPEN,
+            )
+        ).scalar_one()
+    )
+
+    low_stock_rows = list(
+        db.execute(
+            sa.select(Product)
+            .where(
+                Product.seller_id == seller.id,
+                Product.deleted_at.is_(None),
+                Product.status.in_([ProductStatus.PUBLISHED, ProductStatus.PAUSED]),
+                Product.stock <= 2,
+            )
+            .order_by(Product.stock.asc(), Product.title.asc())
+        )
+        .scalars()
+        .all()
+    )
+
+    return SellerDashboardResponse(
+        gross_delivered_sales_minor=gross_delivered,
+        refunded_delivered_minor=refunded_delivered,
+        net_delivered_sales_minor=net_delivered,
+        platform_fees_minor=platform_fees,
+        delivery_fees_earned_minor=delivery_fees_earned,
+        estimated_net_earnings_minor=estimated_net_earnings,
+        paid_payouts_minor=paid_payouts,
+        pending_payouts_minor=pending_payouts,
+        available_balance_minor=available_balance,
+        completed_orders_count=len(completed_order_ids),
+        pending_items_count=pending_items_count,
+        awaiting_acceptance_count=awaiting_acceptance_count,
+        open_enquiries_count=open_enquiries,
+        low_stock_products=[
+            LowStockProductItem(
+                id=p.id,
+                title=p.title,
+                slug=p.slug,
+                stock=p.stock,
+                status=p.status,
+            )
+            for p in low_stock_rows
+        ],
+    )

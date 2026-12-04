@@ -1,4 +1,4 @@
-"""Money helpers for Enku Made.
+"""Money helpers for Enku Made (`docs/BUSINESS_RULES.md` §1 & §5).
 
 All monetary values are stored and computed strictly as integer santim
 (1 ETB = 100 santim). Floats are never accepted.
@@ -27,6 +27,14 @@ def ensure_non_negative_minor(value: int, field_name: str = "amount_minor") -> i
     return checked
 
 
+def ensure_positive_minor(value: int, field_name: str = "amount_minor") -> int:
+    """Validate that a monetary value is a strictly positive integer number of santim."""
+    checked = ensure_minor_int(value, field_name)
+    if checked <= 0:
+        raise ValueError(f"{field_name} must be greater than zero")
+    return checked
+
+
 def add_minor(*amounts: int) -> int:
     total = 0
     for amount in amounts:
@@ -47,6 +55,13 @@ def apply_bps(amount_minor: int, bps: int) -> int:
     if isinstance(bps, bool) or not isinstance(bps, int) or bps < 0:
         raise ValueError("bps must be a non-negative integer")
     return (amount * bps + 5_000) // 10_000
+
+
+def round_half_up_ratio(numerator: int, denominator: int) -> int:
+    """Compute `round_half_up(numerator / denominator)` for non-negative integers."""
+    ensure_non_negative_minor(numerator, "numerator")
+    ensure_positive_minor(denominator, "denominator")
+    return (numerator * 2 + denominator) // (2 * denominator)
 
 
 def etb(amount_minor: int) -> str:

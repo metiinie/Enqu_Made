@@ -1,0 +1,382 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { ApiError, apiFetch } from "@/lib/api";
+import type { AuthUser, CartDto, PublicProductSummaryDto } from "@/lib/auth-types";
+import {
+  clearGuestCart,
+  pushCartMergeWarnings,
+  readGuestCart,
+  setGuestCartItemQuantity,
+} from "@/lib/guest-cart";
+
+export interface CartSnapshotState {
+  ready: boolean;
+  user: AuthUser | null;
+  isAuthenticated: boolean;
+  quantitiesByProduct: Record<string, number>;
+  totalUnits: number;
+  wishlistedIds: ReadonlySet<string>;
+}
+
+let currentState: CartSnapshotState = {
+  ready: false,
+  user: null,
+  isAuthenticated: false,
+  quantitiesByProduct: {},
+  totalUnits: 0,
+  wishlistedIds: new Set<string>(),
+};
+
+const listeners = new Set<() => void>();
+let inflightRefresh: Promise<CartSnapshotState> | null = null;
+let globalEventsBound = false;
+
+interface PendingProductSync {
+  desiredQty: number;
+  confirmedQty: number;
+  timer: ReturnType<typeof setTimeout> | null;
+  inFlight: boolean;
+  onError?: (message: string) => void;
+}
+
+const pendingSyncByProduct = new Map<string, PendingProductSync>();
+
+function emitChange(): void {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function recomputeTotalUnits(quantitiesByProduct: Record<string, number>): number {
+  let sum = 0;
+  for (const qty of Object.values(quantitiesByProduct)) {
+    if (qty > 0) sum += qty;
+  }
+  return sum;
+}
+
+function setOptimisticQuantityInMemory(productId: string, nextQty: number): void {
+  const nextMap = { ...currentState.quantitiesByProduct };
+  if (nextQty <= 0) {
+    delete nextMap[productId];
+  } else {
+    nextMap[productId] = nextQty;
+  }
+  currentState = {
+    ...currentState,
+    quantitiesByProduct: nextMap,
+    totalUnits: recomputeTotalUnits(nextMap),
+  };
+  emitChange();
+}
+
+function buildStateFromCartDto(
+  user: AuthUser,
+  cart: CartDto,
+  wishlistedIds: ReadonlySet<string> = currentState.wishlistedIds
+): CartSnapshotState {
+  const quantitiesByProduct: Record<string, number> = {};
+  for (const line of cart.items) {
+    quantitiesByProduct[line.productId] = line.quantity;
+  }
+  // Preserve any newer optimistic quantities still awaiting background sync
+  for (const [pid, entry] of pendingSyncByProduct.entries()) {
+    if (entry.timer !== null || entry.inFlight) {
+      if (entry.desiredQty <= 0) {
+        delete quantitiesByProduct[pid];
+      } else {
+        quantitiesByProduct[pid] = entry.desiredQty;
+      }
+    }
+  }
+  return {
+    ready: true,
+    user,
+    isAuthenticated: true,
+    quantitiesByProduct,
+    totalUnits: recomputeTotalUnits(quantitiesByProduct),
+    wishlistedIds,
+  };
+}
+
+function buildStateFromGuestStorage(): CartSnapshotState {
+  const guestItems = readGuestCart();
+  const quantitiesByProduct: Record<string, number> = {};
+  for (const line of guestItems) {
+    quantitiesByProduct[line.productId] = line.quantity;
+  }
+  return {
+    ready: true,
+    user: null,
+    isAuthenticated: false,
+    quantitiesByProduct,
+    totalUnits: recomputeTotalUnits(quantitiesByProduct),
+    wishlistedIds: new Set<string>(),
+  };
+}
+
+export function applyServerCartToSnapshot(cart: CartDto): void {
+  if (!currentState.user) {
+    void refreshCartSnapshot();
+    return;
+  }
+  currentState = buildStateFromCartDto(currentState.user, cart);
+  emitChange();
+}
+
+export async function refreshCartSnapshot(): Promise<CartSnapshotState> {
+  if (typeof window === "undefined") {
+    return currentState;
+  }
+  // Immediately hydrate guest quantities from localStorage before network check so
+  // initial guest UI has 0 ms latency
+  if (!currentState.ready) {
+    const guestInitial = buildStateFromGuestStorage();
+    if (guestInitial.totalUnits > 0) {
+      currentState = { ...guestInitial, ready: false };
+      emitChange();
+    }
+  }
+
+  if (inflightRefresh) {
+    return inflightRefresh;
+  }
+
+  inflightRefresh = (async () => {
+    try {
+      const user = await apiFetch<AuthUser>("/api/v1/auth/me");
+      const leftoverGuest = readGuestCart();
+      const cartPromise =
+        leftoverGuest.length > 0
+          ? apiFetch<CartDto>("/api/v1/cart/merge", {
+              method: "POST",
+              body: JSON.stringify({ items: leftoverGuest }),
+            }).then((merged) => {
+              if (merged.warnings && merged.warnings.length > 0) {
+                pushCartMergeWarnings(merged.warnings);
+              }
+              clearGuestCart();
+              return merged;
+            })
+          : apiFetch<CartDto>("/api/v1/cart");
+
+      const wishlistPromise = apiFetch<PublicProductSummaryDto[]>("/api/v1/account/wishlist")
+        .then((items) => new Set(items.map((i) => i.id)))
+        .catch(() => new Set<string>());
+
+      const [accountCart, wishlistSet] = await Promise.all([cartPromise, wishlistPromise]);
+      currentState = buildStateFromCartDto(user, accountCart, wishlistSet);
+      emitChange();
+      return currentState;
+    } catch {
+      currentState = buildStateFromGuestStorage();
+      emitChange();
+      return currentState;
+    } finally {
+      inflightRefresh = null;
+    }
+  })();
+
+  return inflightRefresh;
+}
+
+async function flushProductSync(productId: string): Promise<void> {
+  const entry = pendingSyncByProduct.get(productId);
+  if (!entry || entry.inFlight) return;
+  entry.timer = null;
+
+  if (!currentState.ready) {
+    await refreshCartSnapshot();
+  }
+
+  if (!currentState.isAuthenticated || !currentState.user) {
+    setGuestCartItemQuantity(productId, entry.desiredQty);
+    pendingSyncByProduct.delete(productId);
+    currentState = buildStateFromGuestStorage();
+    emitChange();
+    return;
+  }
+
+  const targetQty = entry.desiredQty;
+  entry.inFlight = true;
+
+  try {
+    const updatedCart =
+      targetQty <= 0
+        ? await apiFetch<CartDto>(`/api/v1/cart/items/${productId}`, {
+            method: "DELETE",
+          })
+        : await apiFetch<CartDto>(`/api/v1/cart/items/${productId}`, {
+            method: "PUT",
+            body: JSON.stringify({ quantity: targetQty }),
+          });
+
+    entry.inFlight = false;
+    entry.confirmedQty = targetQty;
+
+    // If the user clicked +/- again while the request was in flight, send the latest value once
+    if (entry.desiredQty !== targetQty) {
+      void flushProductSync(productId);
+      return;
+    }
+
+    pendingSyncByProduct.delete(productId);
+    if (currentState.user) {
+      currentState = buildStateFromCartDto(currentState.user, updatedCart);
+      emitChange();
+    }
+  } catch (err) {
+    entry.inFlight = false;
+    const rollbackQty = entry.confirmedQty;
+    const errorCallback = entry.onError;
+    pendingSyncByProduct.delete(productId);
+    setOptimisticQuantityInMemory(productId, rollbackQty);
+    const msg = err instanceof ApiError ? err.message : "Unable to update cart.";
+    errorCallback?.(msg);
+  }
+}
+
+/**
+ * Updates cart quantity in 0 ms optimistically and coalesces rapid +/- clicks
+ * into a single background network request with rollback on server error.
+ */
+export function setSnapshotProductQuantityOptimistic(
+  productId: string,
+  nextQty: number,
+  availableStock: number,
+  onError?: (message: string) => void
+): void {
+  const clamped =
+    availableStock > 0 ? Math.max(0, Math.min(nextQty, availableStock)) : Math.max(0, nextQty);
+
+  const existing = pendingSyncByProduct.get(productId);
+  const confirmedQty =
+    existing !== undefined
+      ? existing.confirmedQty
+      : (currentState.quantitiesByProduct[productId] ?? 0);
+
+  // Instant 0 ms UI update across button & SiteHeader badge
+  setOptimisticQuantityInMemory(productId, clamped);
+
+  // If already known to be a guest, persist directly in localStorage in 0 ms with zero HTTP calls
+  if (currentState.ready && !currentState.isAuthenticated) {
+    setGuestCartItemQuantity(productId, clamped, availableStock > 0 ? availableStock : undefined);
+    return;
+  }
+
+  if (existing?.timer) {
+    clearTimeout(existing.timer);
+  }
+
+  const syncEntry: PendingProductSync = {
+    desiredQty: clamped,
+    confirmedQty,
+    timer: null,
+    inFlight: existing?.inFlight ?? false,
+    onError,
+  };
+  pendingSyncByProduct.set(productId, syncEntry);
+
+  if (!syncEntry.inFlight) {
+    syncEntry.timer = setTimeout(() => {
+      void flushProductSync(productId);
+    }, 120);
+  }
+}
+
+export async function toggleSnapshotWishlist(
+  productId: string
+): Promise<{ saved: boolean; unauthenticated: boolean }> {
+  if (!currentState.ready) {
+    await refreshCartSnapshot();
+  }
+  if (!currentState.isAuthenticated) {
+    return { saved: false, unauthenticated: true };
+  }
+
+  const wasSaved = currentState.wishlistedIds.has(productId);
+  const nextSaved = !wasSaved;
+
+  // 0 ms optimistic update
+  const optimisticSet = new Set(currentState.wishlistedIds);
+  if (nextSaved) {
+    optimisticSet.add(productId);
+  } else {
+    optimisticSet.delete(productId);
+  }
+  currentState = { ...currentState, wishlistedIds: optimisticSet };
+  emitChange();
+
+  try {
+    if (nextSaved) {
+      await apiFetch<void>(`/api/v1/account/wishlist/${productId}`, { method: "POST" });
+    } else {
+      await apiFetch<void>(`/api/v1/account/wishlist/${productId}`, { method: "DELETE" });
+    }
+    return { saved: nextSaved, unauthenticated: false };
+  } catch (err) {
+    // Roll back on failure
+    const rollbackSet = new Set(currentState.wishlistedIds);
+    if (wasSaved) {
+      rollbackSet.add(productId);
+    } else {
+      rollbackSet.delete(productId);
+    }
+    currentState = { ...currentState, wishlistedIds: rollbackSet };
+    emitChange();
+    if (err instanceof ApiError && err.status === 401) {
+      return { saved: false, unauthenticated: true };
+    }
+    return { saved: wasSaved, unauthenticated: false };
+  }
+}
+
+function bindWindowListenersOnce(): void {
+  if (globalEventsBound || typeof window === "undefined") return;
+  globalEventsBound = true;
+
+  window.addEventListener("enku:cart-updated", () => {
+    if (currentState.ready && !currentState.isAuthenticated) {
+      currentState = buildStateFromGuestStorage();
+      emitChange();
+    } else {
+      void refreshCartSnapshot();
+    }
+  });
+
+  window.addEventListener("enku:auth-updated", () => {
+    pendingSyncByProduct.clear();
+    void refreshCartSnapshot();
+  });
+
+  window.addEventListener("storage", (ev) => {
+    if (ev.key === "enku_guest_cart_v1" && !currentState.isAuthenticated) {
+      currentState = buildStateFromGuestStorage();
+      emitChange();
+    }
+  });
+}
+
+export function useCartSnapshot(): CartSnapshotState {
+  const [snapshot, setSnapshot] = useState<CartSnapshotState>(currentState);
+
+  useEffect(() => {
+    bindWindowListenersOnce();
+    const onUpdate = () => setSnapshot(currentState);
+    listeners.add(onUpdate);
+
+    if (!currentState.ready) {
+      void refreshCartSnapshot();
+    } else {
+      setSnapshot(currentState);
+    }
+
+    return () => {
+      listeners.delete(onUpdate);
+    };
+  }, []);
+
+  return snapshot;
+}

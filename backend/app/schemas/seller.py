@@ -1,0 +1,179 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import EmailStr, Field, field_validator
+
+from app.models.enums import BadgeType, SellerStatus
+from app.schemas.base import CamelModel
+from app.schemas.catalogue import CategoryResponse
+
+DocumentKind = Literal["ID", "BUSINESS_LICENSE", "OTHER"]
+SellerDecisionKind = Literal["APPROVE", "REJECT", "NEEDS_INFO", "SUSPEND", "REVERIFY", "REINSTATE"]
+
+
+class SellerDocumentInput(CamelModel):
+    kind: DocumentKind = "ID"
+    file_key: str = Field(min_length=5, max_length=512)
+
+
+class SellerApplicationRequest(CamelModel):
+    shop_name: str = Field(min_length=2, max_length=160)
+    city: str = Field(min_length=2, max_length=100)
+    region: str | None = Field(default=None, max_length=100)
+    bio: str = Field(min_length=10, max_length=2000)
+    category_ids: list[str] = Field(min_length=1, max_length=10)
+    contact_preference: str | None = Field(default=None, max_length=120)
+    documents: list[SellerDocumentInput] = Field(min_length=1, max_length=5)
+
+    @field_validator("shop_name", "city", "bio")
+    @classmethod
+    def strip_required_text(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Field cannot be blank")
+        return cleaned
+
+
+class SellerShopUpdateRequest(CamelModel):
+    shop_name: str | None = Field(default=None, min_length=2, max_length=160)
+    city: str | None = Field(default=None, min_length=2, max_length=100)
+    region: str | None = Field(default=None, max_length=100)
+    bio: str | None = Field(default=None, max_length=2000)
+    category_ids: list[str] | None = Field(default=None, min_length=1, max_length=10)
+    profile_image_url: str | None = Field(default=None, max_length=512)
+    cover_image_url: str | None = Field(default=None, max_length=512)
+    contact_preference: str | None = Field(default=None, max_length=120)
+
+
+class SellerProfileResponse(CamelModel):
+    id: str
+    user_id: str
+    shop_name: str
+    slug: str
+    bio: str | None
+    city: str
+    region: str | None
+    profile_image_url: str | None
+    cover_image_url: str | None
+    contact_preference: str | None
+    status: SellerStatus
+    status_reason: str | None
+    applied_at: datetime
+    approved_at: datetime | None
+    verified_at: datetime | None
+    categories: list[CategoryResponse]
+    document_count: int
+
+
+class MySellerApplicationResponse(CamelModel):
+    application: SellerProfileResponse | None
+
+
+class AdminSellerDocumentItem(CamelModel):
+    id: str
+    kind: str
+    file_key: str
+    signed_url: str
+    created_at: datetime
+
+
+class AdminSellerItem(CamelModel):
+    id: str
+    user_id: str
+    applicant_name: str
+    applicant_email: str
+    shop_name: str
+    slug: str
+    bio: str | None
+    city: str
+    region: str | None
+    contact_preference: str | None
+    status: SellerStatus
+    status_reason: str | None
+    applied_at: datetime
+    approved_at: datetime | None
+    verified_at: datetime | None
+    categories: list[CategoryResponse]
+    documents: list[AdminSellerDocumentItem]
+
+
+class AdminSellerListResponse(CamelModel):
+    items: list[AdminSellerItem]
+    total: int
+    limit: int
+    offset: int
+
+
+class AdminSellerDocumentUrlResponse(CamelModel):
+    id: str
+    kind: str
+    signed_url: str
+    expires_seconds: int
+
+
+class AdminSellerDecisionRequest(CamelModel):
+    decision: SellerDecisionKind
+    reason: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("decision", mode="before")
+    @classmethod
+    def normalize_decision(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip().upper().replace("-", "_")
+        return v
+
+
+class PublicArtisanSummary(CamelModel):
+    id: str
+    shop_name: str
+    slug: str
+    bio: str | None
+    city: str
+    region: str | None
+    profile_image_url: str | None
+    cover_image_url: str | None
+    approved_at: datetime | None
+    verified_at: datetime | None
+    is_new_artisan: bool = False
+    rank: int | None = None
+    completed_sales_count: int = 0
+    rating_avg: float | None = None
+    rating_count: int = 0
+    badges: list[BadgeType] = Field(default_factory=list)
+    categories: list[CategoryResponse]
+
+
+class EnquiryCreateRequest(CamelModel):
+    name: str = Field(min_length=2, max_length=160)
+    email: EmailStr
+    message: str = Field(min_length=10, max_length=2000)
+    product_id: str | None = Field(default=None, max_length=64)
+
+    @field_validator("name", "message")
+    @classmethod
+    def clean_enquiry_text(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Field cannot be empty")
+        return cleaned
+
+
+class EnquiryCreatedResponse(CamelModel):
+    id: str
+    status: str
+    created_at: datetime
+
+
+class SellerPayoutMethodRequest(CamelModel):
+    method: str = Field(min_length=2, max_length=80)
+    bank_or_provider: str = Field(min_length=2, max_length=120)
+    account_name: str = Field(min_length=2, max_length=160)
+    account_number: str = Field(min_length=4, max_length=80)
+
+
+class SellerPayoutMethodResponse(CamelModel):
+    configured: bool
+    method: str | None = None
+    bank_or_provider: str | None = None
+    account_name: str | None = None
+    masked_account_number: str | None = None

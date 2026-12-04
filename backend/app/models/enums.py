@@ -20,6 +20,12 @@ class SellerStatus(StrEnum):
     SUSPENDED = "SUSPENDED"
 
 
+class DocumentKind(StrEnum):
+    ID = "ID"
+    BUSINESS_LICENSE = "BUSINESS_LICENSE"
+    OTHER = "OTHER"
+
+
 class ProductStatus(StrEnum):
     DRAFT = "DRAFT"
     PENDING_REVIEW = "PENDING_REVIEW"
@@ -54,6 +60,15 @@ class ItemStatus(StrEnum):
     REFUNDED = "REFUNDED"
 
 
+class ShipmentStatus(StrEnum):
+    PENDING = "PENDING"
+    ACCEPTED = "ACCEPTED"
+    PREPARING = "PREPARING"
+    DISPATCHED = "DISPATCHED"
+    DELIVERED = "DELIVERED"
+    CANCELLED = "CANCELLED"
+
+
 class RefundStatus(StrEnum):
     REQUESTED = "REQUESTED"
     APPROVED = "APPROVED"
@@ -62,12 +77,34 @@ class RefundStatus(StrEnum):
     REJECTED = "REJECTED"
 
 
-class ShipmentStatus(StrEnum):
-    PENDING = "PENDING"
-    READY = "READY"
-    DISPATCHED = "DISPATCHED"
-    DELIVERED = "DELIVERED"
-    FAILED = "FAILED"
+class RefundKind(StrEnum):
+    ITEM = "ITEM"
+    DELIVERY_FEE = "DELIVERY_FEE"
+
+
+class RefundReason(StrEnum):
+    CANCELLED_BEFORE_DISPATCH = "CANCELLED_BEFORE_DISPATCH"
+    SELLER_CANCELLED = "SELLER_CANCELLED"
+    SLA_EXPIRED = "SLA_EXPIRED"
+    DAMAGED = "DAMAGED"
+    NOT_AS_DESCRIBED = "NOT_AS_DESCRIBED"
+    NOT_DELIVERED = "NOT_DELIVERED"
+    OTHER = "OTHER"
+
+
+class OrderEventType(StrEnum):
+    ORDER_PLACED = "ORDER_PLACED"
+    PAYMENT_SUCCEEDED = "PAYMENT_SUCCEEDED"
+    PAYMENT_FAILED = "PAYMENT_FAILED"
+    ORDER_EXPIRED = "ORDER_EXPIRED"
+    ORDER_CANCELLED = "ORDER_CANCELLED"
+    SHIPMENT_STATUS_CHANGED = "SHIPMENT_STATUS_CHANGED"
+    ITEM_CANCELLED = "ITEM_CANCELLED"
+    REFUND_REQUESTED = "REFUND_REQUESTED"
+    REFUND_DECIDED = "REFUND_DECIDED"
+    REFUND_PROCESSED = "REFUND_PROCESSED"
+    RANK_EXCLUSION_CHANGED = "RANK_EXCLUSION_CHANGED"
+    NOTE_ADDED = "NOTE_ADDED"
 
 
 class ReviewStatus(StrEnum):
@@ -94,6 +131,11 @@ class PayoutStatus(StrEnum):
     CANCELLED = "CANCELLED"
 
 
+class PayoutItemKind(StrEnum):
+    SALE = "SALE"
+    ADJUSTMENT = "ADJUSTMENT"
+
+
 class EnquiryStatus(StrEnum):
     OPEN = "OPEN"
     ANSWERED = "ANSWERED"
@@ -105,3 +147,14 @@ class FeatureType(StrEnum):
     ARTISAN = "ARTISAN"
     BANNER = "BANNER"
     CATEGORY = "CATEGORY"
+
+
+class ContentStatus(StrEnum):
+    DRAFT = "DRAFT"
+    PUBLISHED = "PUBLISHED"
+
+
+class OutboxStatus(StrEnum):
+    PENDING = "PENDING"
+    SENT = "SENT"
+    FAILED = "FAILED"

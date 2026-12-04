@@ -34,6 +34,13 @@ def ensure_aware_utc(dt: datetime) -> datetime:
     return dt.astimezone(UTC_TZ)
 
 
+def coerce_utc(dt: datetime) -> datetime:
+    """Normalise DB-loaded timestamps (aware on Postgres, naive UTC on SQLite) to UTC."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC_TZ)
+    return dt.astimezone(UTC_TZ)
+
+
 def now_utc() -> datetime:
     return datetime.now(UTC_TZ)
 

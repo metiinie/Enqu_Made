@@ -19,6 +19,8 @@ frontend/test-results/
 .env.local
 backend/.env
 frontend/.env.local
+.local_storage/
+backend/.local_storage/
 
 # OS / IDE
 .DS_Store

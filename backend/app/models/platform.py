@@ -4,11 +4,11 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, new_id, utcnow
-from app.models.enums import FeatureType
+from app.db.types import JsonVariant, UuidStr
+from app.models.enums import ContentStatus, FeatureType, OutboxStatus
 
 if TYPE_CHECKING:
     from app.models.user import User
@@ -17,12 +17,12 @@ if TYPE_CHECKING:
 class HomepageFeature(Base):
     __tablename__ = "homepage_features"
 
-    id: Mapped[str] = mapped_column(sa.String(36), primary_key=True, default=new_id)
+    id: Mapped[str] = mapped_column(UuidStr(), primary_key=True, default=new_id)
     type: Mapped[FeatureType] = mapped_column(
-        sa.Enum(FeatureType, name="feature_type_enum"), nullable=False
+        sa.Enum(FeatureType, native_enum=False, length=32), nullable=False
     )
     ref_id: Mapped[str | None] = mapped_column(sa.String(64), nullable=True)
-    payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JsonVariant, nullable=True)
     position: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0, server_default="0")
     is_active: Mapped[bool] = mapped_column(
         sa.Boolean, nullable=False, default=True, server_default=sa.true()
@@ -36,8 +36,10 @@ class Setting(Base):
     __tablename__ = "settings"
 
     key: Mapped[str] = mapped_column(sa.String(120), primary_key=True)
-    value: Mapped[Any] = mapped_column(JSONB, nullable=False)
-    updated_by_id: Mapped[str | None] = mapped_column(sa.String(36), nullable=True)
+    value: Mapped[Any] = mapped_column(JsonVariant, nullable=False)
+    confirmed_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True), nullable=True)
+    confirmed_by_id: Mapped[str | None] = mapped_column(UuidStr(), nullable=True)
+    updated_by_id: Mapped[str | None] = mapped_column(UuidStr(), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True),
         nullable=False,
@@ -54,14 +56,77 @@ class AuditLog(Base):
         sa.Index("ix_audit_logs_actor_created", "actor_id", "created_at"),
     )
 
-    id: Mapped[str] = mapped_column(sa.String(36), primary_key=True, default=new_id)
-    actor_id: Mapped[str] = mapped_column(sa.String(36), sa.ForeignKey("users.id"), nullable=False)
+    id: Mapped[str] = mapped_column(UuidStr(), primary_key=True, default=new_id)
+    actor_id: Mapped[str] = mapped_column(UuidStr(), sa.ForeignKey("users.id"), nullable=False)
     action: Mapped[str] = mapped_column(sa.String(120), nullable=False)
     entity_type: Mapped[str] = mapped_column(sa.String(80), nullable=False)
     entity_id: Mapped[str] = mapped_column(sa.String(64), nullable=False)
-    meta: Mapped[dict[str, Any] | None] = mapped_column("metadata", JSONB, nullable=True)
+    details: Mapped[dict[str, Any] | None] = mapped_column(JsonVariant, nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(sa.String(64), nullable=True)
+    request_id: Mapped[str | None] = mapped_column(sa.String(128), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), nullable=False, default=utcnow, server_default=sa.func.now()
     )
 
     actor: Mapped[User] = relationship(back_populates="audit_logs")
+
+    @property
+    def meta(self) -> dict[str, Any] | None:
+        return self.details
+
+
+class ContentPage(Base):
+    __tablename__ = "content_pages"
+
+    id: Mapped[str] = mapped_column(UuidStr(), primary_key=True, default=new_id)
+    slug: Mapped[str] = mapped_column(sa.String(80), nullable=False, unique=True)
+    title: Mapped[str] = mapped_column(sa.String(200), nullable=False)
+    body_markdown: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    status: Mapped[ContentStatus] = mapped_column(
+        sa.Enum(ContentStatus, native_enum=False, length=32),
+        nullable=False,
+        default=ContentStatus.DRAFT,
+        server_default=ContentStatus.DRAFT.value,
+    )
+    updated_by_id: Mapped[str | None] = mapped_column(UuidStr(), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        sa.DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        onupdate=utcnow,
+        server_default=sa.func.now(),
+    )
+
+
+class EmailOutbox(Base):
+    __tablename__ = "email_outbox"
+    __table_args__ = (sa.Index("ix_email_outbox_status_next_attempt", "status", "next_attempt_at"),)
+
+    id: Mapped[str] = mapped_column(UuidStr(), primary_key=True, default=new_id)
+    to_email: Mapped[str] = mapped_column(sa.String(255), nullable=False)
+    subject: Mapped[str] = mapped_column(sa.String(255), nullable=False)
+    template: Mapped[str] = mapped_column(sa.String(120), nullable=False)
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JsonVariant, nullable=True)
+    status: Mapped[OutboxStatus] = mapped_column(
+        sa.Enum(OutboxStatus, native_enum=False, length=32),
+        nullable=False,
+        default=OutboxStatus.PENDING,
+        server_default=OutboxStatus.PENDING.value,
+    )
+    attempts: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0, server_default="0")
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        sa.DateTime(timezone=True), nullable=False, default=utcnow, server_default=sa.func.now()
+    )
+    last_error: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        sa.DateTime(timezone=True), nullable=False, default=utcnow, server_default=sa.func.now()
+    )
+    sent_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True), nullable=True)
+
+
+class RateLimitCounter(Base):
+    __tablename__ = "rate_limit_counters"
+
+    key: Mapped[str] = mapped_column(sa.String(200), primary_key=True)
+    window_start: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), primary_key=True)
+    count: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1, server_default="1")

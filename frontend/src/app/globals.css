@@ -1,16 +1,20 @@
 @import "tailwindcss";
 
 :root {
-  /* Core design tokens from docs/DESIGN.md */
+  /* Core WCAG 2.1 AA design tokens from docs/DESIGN.md §1 */
   --clay: #b5573a;
-  --clay-dark: #96452d;
+  --clay-strong: #9a4528;
+  --clay-dark: #9a4528;
   --charcoal: #2b2b2b;
+  --muted: #5f5a52;
   --offwhite: #faf7f2;
   --sand: #efe8dc;
   --sand-dark: #dfd5c4;
   --gold: #c9a227;
   --green: #4f7a4a;
+  --green-strong: #3f6a3a;
   --danger: #b3261e;
+  --focus: #1f4fd8;
 
   /* Semantic tokens */
   --background: var(--offwhite);
@@ -22,12 +26,16 @@
 
 @theme inline {
   --color-clay: var(--clay);
+  --color-clay-strong: var(--clay-strong);
   --color-charcoal: var(--charcoal);
+  --color-muted: var(--muted);
   --color-offwhite: var(--offwhite);
   --color-sand: var(--sand);
   --color-gold: var(--gold);
   --color-green: var(--green);
+  --color-green-strong: var(--green-strong);
   --color-danger: var(--danger);
+  --color-focus: var(--focus);
   --font-sans: "Noto Sans", "Noto Sans Ethiopic", system-ui, -apple-system, sans-serif;
 }
 
@@ -50,7 +58,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--clay);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 

@@ -1,0 +1,61 @@
+"""CLI & cron job: re-verify `PENDING` / stale `INITIATED` payments (`reconcile_payments`)."""
+
+from datetime import timedelta
+
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+from app.core.dates import now_utc
+from app.db.session import SessionLocal
+from app.jobs import run_with_advisory_lock
+from app.models.commerce import Payment
+from app.models.enums import PaymentStatus
+from app.providers.mail import get_mailer
+from app.providers.payments import get_payment_provider_by_name
+from app.services.payments import confirm_payment
+
+
+def _reconcile_pending(db: Session) -> int:
+    cutoff = now_utc() - timedelta(minutes=2)
+    rows = list(
+        db.execute(
+            sa.select(Payment)
+            .where(
+                sa.or_(
+                    Payment.status == PaymentStatus.PENDING,
+                    sa.and_(
+                        Payment.status == PaymentStatus.INITIATED,
+                        Payment.created_at <= cutoff,
+                    ),
+                )
+            )
+            .order_by(Payment.created_at.asc())
+            .limit(50)
+        )
+        .scalars()
+        .all()
+    )
+    mailer = get_mailer()
+    processed = 0
+    for pay in rows:
+        try:
+            provider = get_payment_provider_by_name(pay.provider)
+            confirm_payment(db, tx_ref=pay.tx_ref, provider=provider, mailer=mailer)
+            processed += 1
+        except Exception:
+            db.rollback()
+    return processed
+
+
+def run_job(db: Session) -> int:
+    return run_with_advisory_lock(db, 901_003, _reconcile_pending, 0)
+
+
+def main() -> None:
+    with SessionLocal() as db:
+        processed = run_job(db)
+    print(f"reconcile_payments: processed={processed}")
+
+
+if __name__ == "__main__":
+    main()

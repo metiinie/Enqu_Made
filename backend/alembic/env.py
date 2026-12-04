@@ -1,9 +1,10 @@
 from logging.config import fileConfig
+from typing import Any
 
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
-from app.core.config import get_settings
+from app.core.config import get_settings, normalize_database_url
 from app.models import Base
 
 config = context.config
@@ -15,7 +16,7 @@ target_metadata = Base.metadata
 
 
 def get_url() -> str:
-    return get_settings().database_url
+    return normalize_database_url(get_settings().database_url)
 
 
 def run_migrations_offline() -> None:
@@ -33,12 +34,17 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    url = get_url()
     configuration = config.get_section(config.config_ini_section, {})
-    configuration["sqlalchemy.url"] = get_url()
+    configuration["sqlalchemy.url"] = url
+    connect_args: dict[str, Any] = (
+        {"prepare_threshold": None, "connect_timeout": 20} if url.startswith("postgresql") else {}
+    )
     connectable = engine_from_config(
         configuration,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=connect_args,
     )
 
     with connectable.connect() as connection:
