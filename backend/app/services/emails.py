@@ -12,6 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from app.core.dates import coerce_utc, now_utc
+from app.core.logging import log_outbox_failure_alert
 from app.models.enums import OutboxStatus
 from app.models.platform import EmailOutbox
 from app.providers.mail.types import Mailer
@@ -82,8 +83,13 @@ def process_pending_emails(
             row.last_error = str(exc)[:500]
             if row.attempts >= MAX_EMAIL_ATTEMPTS:
                 row.status = OutboxStatus.FAILED
+                log_outbox_failure_alert(
+                    outbox_id=row.id,
+                    template=row.template,
+                    attempts=row.attempts,
+                )
             else:
                 backoff_seconds = 60 * (2 ** (row.attempts - 1))
                 row.next_attempt_at = now + timedelta(seconds=backoff_seconds)
-    db.commit()
+    db.flush()
     return processed

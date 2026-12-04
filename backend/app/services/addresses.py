@@ -3,8 +3,7 @@
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from app.auth.guards import assert_owns
-from app.core.errors import ConflictError, NotFoundError, ValidationAppError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError, assert_owns
 from app.core.geo import CANONICAL_CITIES, display_city_name, normalize_city_key
 from app.core.money import ensure_non_negative_minor
 from app.core.phone import normalize_phone
@@ -65,7 +64,7 @@ def create_user_address(
         is_default=make_default,
     )
     db.add(address)
-    db.commit()
+    db.flush()
     db.refresh(address)
     return address
 
@@ -103,7 +102,7 @@ def update_user_address(
     elif data.is_default is False:
         address.is_default = False
 
-    db.commit()
+    db.flush()
     db.refresh(address)
     return address
 
@@ -111,7 +110,7 @@ def update_user_address(
 def delete_user_address(db: Session, *, address_id: str, user_id: str) -> None:
     address = get_user_address(db, address_id=address_id, user_id=user_id)
     db.delete(address)
-    db.commit()
+    db.flush()
 
 
 def list_active_delivery_zones(db: Session) -> list[DeliveryZone]:
@@ -216,7 +215,6 @@ def create_delivery_zone(
         entity_id=zone.id,
         details={"name": zone.name, "cities": zone.cities, "feeMinor": zone.fee_minor},
     )
-    db.commit()
     db.refresh(zone)
     return zone
 
@@ -257,6 +255,6 @@ def update_delivery_zone(
             "isActive": zone.is_active,
         },
     )
-    db.commit()
+    db.flush()
     db.refresh(zone)
     return zone

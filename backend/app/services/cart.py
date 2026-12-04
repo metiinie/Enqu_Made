@@ -3,7 +3,7 @@
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.core.errors import ConflictError, NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError
 from app.core.money import CURRENCY, add_minor, multiply_minor
 from app.models.catalogue import Product
 from app.models.commerce import Cart, CartItem
@@ -168,7 +168,7 @@ def set_cart_item_quantity(
         if existing is not None:
             cart.items.remove(existing)
             db.delete(existing)
-            db.commit()
+            db.flush()
         return _cart_to_response(cart, user_id=user_id)
 
     warnings: list[str] = []
@@ -177,7 +177,7 @@ def set_cart_item_quantity(
         if product_row is None or product_row.deleted_at is not None or product_row.stock <= 0:
             cart.items.remove(existing)
             db.delete(existing)
-            db.commit()
+            db.flush()
             if product_row is not None:
                 warnings.append(
                     f"Removed '{product_row.title}' because it is currently out of stock."
@@ -190,7 +190,7 @@ def set_cart_item_quantity(
                 f"Adjusted '{product_row.title}' to {effective_qty} (maximum available stock)."
             )
         existing.quantity = effective_qty
-        db.commit()
+        db.flush()
         return _cart_to_response(cart, user_id=user_id, warnings=warnings)
 
     product = (
@@ -212,7 +212,7 @@ def set_cart_item_quantity(
     else:
         existing.quantity = quantity
 
-    db.commit()
+    db.flush()
     return _cart_to_response(cart, user_id=user_id)
 
 
@@ -220,7 +220,7 @@ def clear_user_cart(db: Session, user_id: str) -> None:
     cart = db.execute(sa.select(Cart).where(Cart.user_id == user_id)).scalar_one_or_none()
     if cart is not None:
         db.execute(sa.delete(CartItem).where(CartItem.cart_id == cart.id))
-        db.commit()
+        db.flush()
 
 
 def quote_guest_cart(db: Session, items: list[CartLineInput]) -> CartResponse:
@@ -338,5 +338,5 @@ def merge_guest_cart(
         else:
             existing.quantity = capped
 
-    db.commit()
+    db.flush()
     return _cart_to_response(cart, user_id=user_id, warnings=warnings)

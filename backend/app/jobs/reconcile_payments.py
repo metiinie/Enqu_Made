@@ -35,12 +35,14 @@ def _reconcile_pending(db: Session) -> int:
         .scalars()
         .all()
     )
+    tx_refs_and_providers = [(pay.tx_ref, pay.provider) for pay in rows]
     mailer = get_mailer()
     processed = 0
-    for pay in rows:
+    for tx_ref, provider_name in tx_refs_and_providers:
         try:
-            provider = get_payment_provider_by_name(pay.provider)
-            confirm_payment(db, tx_ref=pay.tx_ref, provider=provider, mailer=mailer)
+            provider = get_payment_provider_by_name(provider_name)
+            confirm_payment(db, tx_ref=tx_ref, provider=provider, mailer=mailer)
+            db.commit()
             processed += 1
         except Exception:
             db.rollback()

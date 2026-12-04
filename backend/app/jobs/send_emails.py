@@ -8,14 +8,15 @@ from app.providers.mail import get_mailer
 from app.services.emails import process_pending_emails
 
 
-def run_job(db: Session) -> int:
+def _send_and_commit(db: Session) -> int:
     mailer = get_mailer()
-    return run_with_advisory_lock(
-        db,
-        901_004,
-        lambda s: process_pending_emails(s, mailer=mailer),
-        0,
-    )
+    processed = process_pending_emails(db, mailer=mailer)
+    db.commit()
+    return processed
+
+
+def run_job(db: Session) -> int:
+    return run_with_advisory_lock(db, 901_004, _send_and_commit, 0)
 
 
 def main() -> None:

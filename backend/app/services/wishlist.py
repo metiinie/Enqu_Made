@@ -3,7 +3,7 @@
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.core.errors import NotFoundError
+from app.core.exceptions import NotFoundError
 from app.models.catalogue import Category, Product
 from app.models.commerce import WishlistItem
 from app.models.enums import ProductStatus, SellerStatus, UserStatus
@@ -63,7 +63,7 @@ def add_to_wishlist(db: Session, *, user_id: str, product_id: str) -> None:
     ).scalar_one_or_none()
     if already is None:
         db.add(WishlistItem(user_id=user_id, product_id=product_id))
-        db.commit()
+        db.flush()
 
 
 def remove_from_wishlist(db: Session, *, user_id: str, product_id: str) -> None:
@@ -73,4 +73,4 @@ def remove_from_wishlist(db: Session, *, user_id: str, product_id: str) -> None:
             WishlistItem.product_id == product_id,
         )
     )
-    db.commit()
+    db.flush()

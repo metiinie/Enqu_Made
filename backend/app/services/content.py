@@ -4,7 +4,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from app.core.dates import now_utc
-from app.core.errors import NotFoundError
+from app.core.exceptions import NotFoundError
 from app.models.enums import ContentStatus
 from app.models.platform import ContentPage
 from app.services.audit import record_audit
@@ -98,7 +98,6 @@ def get_content_page_by_slug(db: Session, slug: str) -> ContentPage:
     row = db.execute(sa.select(ContentPage).where(ContentPage.slug == cleaned)).scalar_one_or_none()
     if row is not None:
         return row
-    # Seed lazily if DB was created without running seed
     for def_slug, def_title, def_body in DEFAULT_CONTENT_PAGES:
         if def_slug == cleaned:
             page = ContentPage(
@@ -108,7 +107,7 @@ def get_content_page_by_slug(db: Session, slug: str) -> ContentPage:
                 status=ContentStatus.DRAFT,
             )
             db.add(page)
-            db.commit()
+            db.flush()
             db.refresh(page)
             return page
     raise NotFoundError("Content page not found.")
@@ -116,7 +115,6 @@ def get_content_page_by_slug(db: Session, slug: str) -> ContentPage:
 
 def list_all_content_pages(db: Session) -> list[ContentPage]:
     ensure_default_content_pages(db)
-    db.commit()
     rows = list(db.execute(sa.select(ContentPage).order_by(ContentPage.slug.asc())).scalars().all())
     return rows
 
@@ -145,6 +143,6 @@ def update_content_page(
         entity_id=page.slug,
         details={"slug": page.slug, "status": str(status), "title": page.title},
     )
-    db.commit()
+    db.flush()
     db.refresh(page)
     return page

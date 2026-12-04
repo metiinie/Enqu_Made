@@ -5,9 +5,9 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from app.core.errors import ConflictError, NotFoundError, ValidationAppError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError
 from app.core.slug import slugify
-from app.models.catalogue import Category
+from app.models.catalogue import Category, Product
 from app.schemas.catalogue import CategoryCreateRequest, CategoryUpdateRequest
 from app.services.audit import record_audit
 
@@ -83,7 +83,6 @@ def create_category(
             "isActive": category.is_active,
         },
     )
-    db.commit()
     db.refresh(category)
     return category
 
@@ -152,9 +151,45 @@ def update_category(
         entity_id=category.id,
         metadata={"before": before, "after": after},
     )
-    db.commit()
+    db.flush()
     db.refresh(category)
     return category
+
+
+def delete_category(
+    db: Session,
+    *,
+    category_id: str,
+    actor_id: str,
+) -> None:
+    category = db.get(Category, category_id)
+    if category is None:
+        raise NotFoundError("Category not found.")
+
+    referenced_products = int(
+        db.execute(
+            sa.select(sa.func.count(Product.id)).where(Product.category_id == category.id)
+        ).scalar_one()
+    )
+    db.execute(
+        sa.update(Category).where(Category.parent_id == category.id).values(parent_id=None)
+    )
+    if referenced_products > 0:
+        category.is_active = False
+        mode = "soft_deactivated"
+    else:
+        db.delete(category)
+        mode = "deleted"
+
+    record_audit(
+        db,
+        actor_id=actor_id,
+        action="category.delete",
+        entity_type="Category",
+        entity_id=category_id,
+        metadata={"slug": category.slug, "mode": mode},
+    )
+    db.flush()
 
 
 def reorder_categories(
@@ -185,5 +220,5 @@ def reorder_categories(
         entity_id="all",
         metadata={"orderedIds": ordered_ids},
     )
-    db.commit()
+    db.flush()
     return list_all_categories(db)

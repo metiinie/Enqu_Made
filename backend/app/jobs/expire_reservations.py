@@ -7,8 +7,14 @@ from app.jobs import run_with_advisory_lock
 from app.services.inventory import expire_stale_reservations
 
 
+def _expire_and_commit(db: Session) -> int:
+    processed = expire_stale_reservations(db)
+    db.commit()
+    return processed
+
+
 def run_job(db: Session) -> int:
-    return run_with_advisory_lock(db, 901_001, expire_stale_reservations, 0)
+    return run_with_advisory_lock(db, 901_001, _expire_and_commit, 0)
 
 
 def main() -> None:

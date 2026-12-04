@@ -7,7 +7,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.dates import coerce_utc, now_utc
-from app.core.errors import NotFoundError, ValidationAppError
+from app.core.exceptions import NotFoundError, ValidationAppError
 from app.models.catalogue import Category, Product
 from app.models.commerce import Order, OrderItem
 from app.models.enums import (
@@ -85,7 +85,6 @@ def create_homepage_feature(
             "isActive": row.is_active,
         },
     )
-    db.commit()
     db.refresh(row)
     return row
 
@@ -118,7 +117,7 @@ def update_homepage_feature(
         entity_id=row.id,
         metadata={"position": row.position, "isActive": row.is_active},
     )
-    db.commit()
+    db.flush()
     db.refresh(row)
     return row
 
@@ -142,7 +141,7 @@ def delete_homepage_feature(
         metadata={"type": row.type.value, "refId": row.ref_id},
     )
     db.delete(row)
-    db.commit()
+    db.flush()
 
 
 def list_new_artisans(db: Session, *, limit: int = 8) -> list[SellerProfile]:

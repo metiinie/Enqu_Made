@@ -8,14 +8,15 @@ from app.providers.payments import get_payment_provider
 from app.services.fulfilment import expire_unaccepted_shipments
 
 
-def run_job(db: Session) -> int:
+def _expire_unaccepted_and_commit(db: Session) -> int:
     provider = get_payment_provider()
-    return run_with_advisory_lock(
-        db,
-        901_002,
-        lambda s: expire_unaccepted_shipments(s, payment_provider=provider),
-        0,
-    )
+    processed = expire_unaccepted_shipments(db, payment_provider=provider)
+    db.commit()
+    return processed
+
+
+def run_job(db: Session) -> int:
+    return run_with_advisory_lock(db, 901_002, _expire_unaccepted_and_commit, 0)
 
 
 def main() -> None:

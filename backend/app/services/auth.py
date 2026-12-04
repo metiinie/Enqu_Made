@@ -5,10 +5,14 @@ from datetime import timedelta
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth.sessions import create_user_session, revoke_all_user_sessions
 from app.core.config import get_settings
 from app.core.dates import coerce_utc, now_utc
-from app.core.errors import ConflictError, ForbiddenError, UnauthorizedError, ValidationAppError
+from app.core.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    UnauthorizedError,
+    ValidationAppError,
+)
 from app.core.phone import normalize_phone
 from app.core.security import (
     generate_token,
@@ -21,7 +25,10 @@ from app.models.enums import Role, UserStatus
 from app.models.user import EmailVerificationToken, PasswordResetToken, User, UserSession
 from app.providers.mail.types import Mailer
 from app.schemas.auth import AuthUserResponse, LoginRequest, RegisterRequest
+from app.services.audit import record_audit
 from app.services.emails import enqueue_email
+from app.services.notifications import safe_mailer_send
+from app.services.session_tokens import create_user_session, revoke_all_user_sessions
 
 _DUMMY_PASSWORD_HASH = hash_password("enku-made-timing-guard-placeholder")
 PASSWORD_RESET_TTL_MINUTES = 60
@@ -130,7 +137,7 @@ def register_customer(
         user_agent=user_agent,
         ip_address=ip_address,
     )
-    db.commit()
+    db.flush()
     db.refresh(user)
     return user, raw_token
 
@@ -157,7 +164,7 @@ def verify_email_token(db: Session, *, raw_token: str) -> User:
     token_row.used_at = now
     if user.email_verified_at is None:
         user.email_verified_at = now
-    db.commit()
+    db.flush()
     return user
 
 
@@ -165,7 +172,7 @@ def resend_verification_email(db: Session, *, user: User) -> None:
     if user.email_verified_at is not None:
         return
     issue_email_verification_token(db, user)
-    db.commit()
+    db.flush()
 
 
 def change_user_password(
@@ -187,7 +194,15 @@ def change_user_password(
     if keep_digest is not None:
         filters.append(UserSession.token_hash != keep_digest)
     db.execute(sa.update(UserSession).where(*filters).values(revoked_at=now))
-    db.commit()
+    record_audit(
+        db,
+        actor_id=user.id,
+        action="user.password_change",
+        entity_type="User",
+        entity_id=user.id,
+        details={"otherSessionsRevoked": True},
+    )
+    db.flush()
 
 
 def authenticate_user(
@@ -223,7 +238,7 @@ def authenticate_user(
         user_agent=user_agent,
         ip_address=ip_address,
     )
-    db.commit()
+    db.flush()
     return user, raw_token
 
 
@@ -275,9 +290,10 @@ def request_password_reset(
         body_text=text_body,
         payload={"userId": user.id, "resetUrl": reset_url},
     )
-    db.commit()
+    db.flush()
 
-    mailer.send(
+    safe_mailer_send(
+        mailer,
         to=user.email,
         subject="Reset your Enku Made password",
         text_body=text_body,
@@ -317,4 +333,4 @@ def confirm_password_reset(
     user.password_hash = hash_password(new_password)
     token_row.used_at = now
     revoke_all_user_sessions(db, user.id)
-    db.commit()
+    db.flush()

@@ -3,11 +3,11 @@
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.cache import invalidate_public_cache
 from app.core.dates import now_utc
-from app.core.errors import ConflictError
+from app.core.exceptions import ConflictError
 from app.models.catalogue import Product
 from app.models.commerce import Order, OrderEvent, OrderItem
 from app.models.enums import (
@@ -18,6 +18,7 @@ from app.models.enums import (
     ProductStatus,
     ShipmentStatus,
 )
+from app.services.emails import enqueue_email
 
 
 def reserve_stock_atomic(
@@ -72,6 +73,7 @@ def expire_stale_reservations(db: Session) -> int:
     stmt = (
         sa.select(Order)
         .options(
+            joinedload(Order.customer),
             selectinload(Order.items),
             selectinload(Order.payments),
             selectinload(Order.shipments),
@@ -116,6 +118,18 @@ def expire_stale_reservations(db: Session) -> int:
                 note="Stock reservation expired before payment.",
             )
         )
+        enqueue_email(
+            db,
+            to_email=order.customer.email,
+            subject=f"Order {order.order_number} expired before payment",
+            template="order.expired",
+            body_text=(
+                f"Hello {order.customer.name},\n\n"
+                f"Your unpaid reservation for order {order.order_number} expired and reserved "
+                "items have been returned to stock.\n"
+            ),
+            payload={"orderId": order.id, "orderNumber": order.order_number},
+        )
 
-    db.commit()
+    db.flush()
     return len(stale_orders)

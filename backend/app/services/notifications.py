@@ -1,8 +1,21 @@
-"""Transactional email notifications for seller onboarding, moderation, orders, and refunds."""
+"""Best-effort immediate mailer helpers (`AT-24`: mail outages never fail business actions).
+
+Authoritative delivery is guaranteed by `email_outbox` (`services/emails.py`). These helpers
+deliver immediately in local/dev/test when the mailer is healthy while catching any provider
+outage so orders, payments, and moderation never fail.
+"""
 
 from app.core.config import get_settings
 from app.models.enums import ItemStatus, ProductStatus, RefundStatus, SellerStatus
 from app.providers.mail.types import Mailer
+
+
+def safe_mailer_send(mailer: Mailer, *, to: str, subject: str, text_body: str) -> None:
+    try:
+        mailer.send(to=to, subject=subject, text_body=text_body)
+    except Exception:
+        # Never propagate mail transport errors into business transactions (`AT-24`)
+        return
 
 
 def send_seller_status_email(
@@ -13,7 +26,7 @@ def send_seller_status_email(
     shop_name: str,
     status: SellerStatus,
     reason: str | None = None,
-) -> None:
+) -> tuple[str, str] | None:
     frontend_url = get_settings().frontend_url.rstrip("/")
     reason_block = f"\nNotes from our team: {reason}\n" if reason else ""
 
@@ -48,9 +61,10 @@ def send_seller_status_email(
             f"{reason_block}"
         )
     else:
-        return
+        return None
 
-    mailer.send(to=to_email, subject=subject, text_body=body)
+    safe_mailer_send(mailer, to=to_email, subject=subject, text_body=body)
+    return subject, body
 
 
 def send_product_moderation_email(
@@ -61,7 +75,7 @@ def send_product_moderation_email(
     product_title: str,
     status: ProductStatus,
     reason: str | None = None,
-) -> None:
+) -> tuple[str, str] | None:
     frontend_url = get_settings().frontend_url.rstrip("/")
     reason_block = f"\nModeration note: {reason}\n" if reason else ""
 
@@ -86,9 +100,10 @@ def send_product_moderation_email(
             f"Hello {seller_name},\n\nYour listing '{product_title}' has been paused.{reason_block}"
         )
     else:
-        return
+        return None
 
-    mailer.send(to=to_email, subject=subject, text_body=body)
+    safe_mailer_send(mailer, to=to_email, subject=subject, text_body=body)
+    return subject, body
 
 
 def send_order_paid_emails(
@@ -101,7 +116,8 @@ def send_order_paid_emails(
     seller_recipients: list[tuple[str, str]],
 ) -> None:
     frontend_url = get_settings().frontend_url.rstrip("/")
-    mailer.send(
+    safe_mailer_send(
+        mailer,
         to=customer_email,
         subject=f"Order confirmed: {order_number}",
         text_body=(
@@ -116,7 +132,8 @@ def send_order_paid_emails(
         if seller_email in seen_emails:
             continue
         seen_emails.add(seller_email)
-        mailer.send(
+        safe_mailer_send(
+            mailer,
             to=seller_email,
             subject=f"New paid order {order_number} for {shop_name}",
             text_body=(
@@ -139,7 +156,8 @@ def send_item_status_email(
 ) -> None:
     frontend_url = get_settings().frontend_url.rstrip("/")
     tracking_line = f"\nTracking reference: {tracking_ref}\n" if tracking_ref else ""
-    mailer.send(
+    safe_mailer_send(
+        mailer,
         to=to_email,
         subject=f"Order {order_number} update: {item_title} is {new_status}",
         text_body=(
@@ -161,7 +179,8 @@ def send_refund_status_email(
     status: RefundStatus,
 ) -> None:
     frontend_url = get_settings().frontend_url.rstrip("/")
-    mailer.send(
+    safe_mailer_send(
+        mailer,
         to=to_email,
         subject=f"Refund update for order {order_number}: {status}",
         text_body=(
@@ -180,7 +199,8 @@ def send_enquiry_reply_email(
     shop_name: str,
     reply_text: str,
 ) -> None:
-    mailer.send(
+    safe_mailer_send(
+        mailer,
         to=to_email,
         subject=f"Reply from {shop_name} on Enku Made",
         text_body=(

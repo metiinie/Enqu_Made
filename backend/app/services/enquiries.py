@@ -1,38 +1,47 @@
-"""Customer-to-artisan enquiry submission and seller inbox management."""
+"""Customer-to-artisan enquiry submission, seller inbox, and admin oversight."""
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth.guards import assert_owns
-from app.core.errors import NotFoundError
+from app.core.exceptions import NotFoundError, ValidationAppError, assert_owns
 from app.models.catalogue import Product
 from app.models.enums import EnquiryStatus, ProductStatus, SellerStatus, UserStatus
 from app.models.seller import Enquiry, SellerProfile
 from app.models.user import User
 from app.providers.mail.types import Mailer
-from app.schemas.fulfilment import SellerEnquiryItemResponse
+from app.schemas.fulfilment import AdminEnquiryItemResponse, SellerEnquiryItemResponse
+from app.services.emails import enqueue_email
 from app.services.notifications import send_enquiry_reply_email
 
 
 def create_artisan_enquiry(
     db: Session,
     *,
-    seller_slug: str,
     name: str,
     email: str,
     message: str,
+    seller_slug: str | None = None,
+    seller_id: str | None = None,
     product_id: str | None = None,
     customer_id: str | None = None,
 ) -> Enquiry:
+    if not seller_slug and not seller_id:
+        raise ValidationAppError("Either sellerId or sellerSlug is required.")
+
     stmt = (
         sa.select(SellerProfile)
+        .options(joinedload(SellerProfile.user))
         .join(User, SellerProfile.user_id == User.id)
         .where(
-            SellerProfile.slug == seller_slug.strip(),
             SellerProfile.status == SellerStatus.APPROVED,
             User.status == UserStatus.ACTIVE,
         )
     )
+    if seller_slug and seller_slug.strip():
+        stmt = stmt.where(SellerProfile.slug == seller_slug.strip())
+    elif seller_id and seller_id.strip():
+        stmt = stmt.where(SellerProfile.id == seller_id.strip())
+
     seller = db.execute(stmt).scalar_one_or_none()
     if seller is None:
         raise NotFoundError("Artisan shop not found.")
@@ -60,7 +69,20 @@ def create_artisan_enquiry(
         message=message.strip(),
     )
     db.add(enquiry)
-    db.commit()
+    db.flush()
+
+    enqueue_email(
+        db,
+        to_email=seller.user.email,
+        subject=f"New customer enquiry for {seller.shop_name}",
+        template="enquiry.received",
+        body_text=(
+            f"Hello {seller.shop_name},\n\n"
+            f"You received a new enquiry from {enquiry.name} on Enku Made:\n\n"
+            f"{enquiry.message}\n"
+        ),
+        payload={"enquiryId": enquiry.id, "sellerId": seller.id},
+    )
     db.refresh(enquiry)
     return enquiry
 
@@ -91,6 +113,41 @@ def list_seller_enquiries(db: Session, seller_id: str) -> list[SellerEnquiryItem
     return [_to_seller_enquiry_response(r) for r in rows]
 
 
+def list_admin_enquiries(
+    db: Session,
+    *,
+    status: EnquiryStatus | None = None,
+    seller_id: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[AdminEnquiryItemResponse], int]:
+    filters: list[sa.ColumnElement[bool]] = []
+    if status is not None:
+        filters.append(Enquiry.status == status)
+    if seller_id:
+        filters.append(Enquiry.seller_id == seller_id)
+
+    total = int(db.execute(sa.select(sa.func.count(Enquiry.id)).where(*filters)).scalar_one())
+    stmt = (
+        sa.select(Enquiry)
+        .options(joinedload(Enquiry.product), joinedload(Enquiry.seller))
+        .where(*filters)
+        .order_by(Enquiry.created_at.desc(), Enquiry.id.asc())
+        .limit(limit)
+        .offset(offset)
+    )
+    rows = list(db.execute(stmt).scalars().all())
+    items = [
+        AdminEnquiryItemResponse(
+            **_to_seller_enquiry_response(r).model_dump(),
+            seller_shop_name=r.seller.shop_name,
+            seller_slug=r.seller.slug,
+        )
+        for r in rows
+    ]
+    return items, total
+
+
 def reply_to_seller_enquiry(
     db: Session,
     *,
@@ -107,7 +164,18 @@ def reply_to_seller_enquiry(
 
     enquiry.reply = reply_text.strip()
     enquiry.status = EnquiryStatus.ANSWERED
-    db.commit()
+    enqueue_email(
+        db,
+        to_email=enquiry.email,
+        subject=f"Reply from {seller.shop_name} on Enku Made",
+        template="enquiry.replied",
+        body_text=(
+            f"Hello {enquiry.name},\n\n{seller.shop_name} replied to your enquiry:\n\n"
+            f"{enquiry.reply}\n"
+        ),
+        payload={"enquiryId": enquiry.id, "sellerId": seller.id},
+    )
+    db.flush()
 
     send_enquiry_reply_email(
         mailer,
@@ -132,5 +200,5 @@ def close_seller_enquiry(
     assert_owns(enquiry.seller_id, seller_id, "enquiry")
 
     enquiry.status = EnquiryStatus.CLOSED
-    db.commit()
+    db.flush()
     return _to_seller_enquiry_response(enquiry)
