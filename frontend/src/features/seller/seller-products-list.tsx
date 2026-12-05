@@ -126,7 +126,7 @@ export function SellerProductsList() {
                 className={cn(
                   "min-h-11 rounded-full border px-4 text-xs font-semibold transition-colors",
                   active
-                    ? "border-[var(--charcoal)] bg-[var(--charcoal)] text-white"
+                    ? "border-[var(--forest)] bg-[var(--forest)] text-white"
                     : "border-[var(--sand-dark)] bg-white text-[var(--charcoal)] hover:bg-[var(--sand)]/60"
                 )}
               >

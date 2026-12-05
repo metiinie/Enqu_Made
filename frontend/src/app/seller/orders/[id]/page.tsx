@@ -31,11 +31,13 @@ export default async function SellerOrderDetailPage({ params }: SellerOrderDetai
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="font-mono text-xs uppercase text-[var(--clay)]">{order.orderNumber}</p>
-          <h1 className="mt-1 text-2xl font-bold text-[var(--charcoal)]">
+          <p className="font-mono text-xs uppercase text-[var(--clay-strong)]">
+            {order.orderNumber}
+          </p>
+          <h1 className="font-display mt-1 text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
             Order Status: {order.orderStatus}
           </h1>
-          <p className="mt-1 text-xs text-[var(--charcoal)]/70">
+          <p className="mt-1 text-xs text-[var(--muted)]">
             Placed {formatEatDateTime(new Date(order.placedAt))} EAT · Payment:{" "}
             <strong>{order.paymentStatus}</strong>
           </p>
