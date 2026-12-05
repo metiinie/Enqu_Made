@@ -213,7 +213,8 @@
   position: absolute;
   top: 14px;
   left: var(--eb-pad);
-  width: calc(100% + 28px);
+  right: var(--eb-pad);
+  width: auto;
   height: 260px;
   box-shadow: var(--ss-shadow-hero);
 }

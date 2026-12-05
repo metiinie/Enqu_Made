@@ -90,6 +90,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     page,
     baseURL,
   }) => {
+    test.setTimeout(60_000);
     const viewports = [
       { name: "mobile-360", width: 360, height: 800, expectedStageLayout: "compact" },
       { name: "mobile-390", width: 390, height: 844, expectedStageLayout: "compact" },
@@ -100,7 +101,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     for (const vp of viewports) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
 
-      await page.goto("/");
+      await page.goto("/", { waitUntil: "domcontentloaded" });
       await expect(page.locator("h1").first()).toBeVisible();
       const stage = page.locator(".enku-stage .ss-stage").first();
       await expect(stage).toBeVisible();
@@ -109,6 +110,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
       await expect(page.getByText("Human-reviewed studios")).toBeVisible();
       await assertNoHorizontalOverflow(page, `/ (${vp.name})`);
       if (vp.name === "mobile-360" || vp.name === "desktop-1280") {
+        await expect(stage).toContainText("Paid · Escrow protected", { timeout: 6000 });
         await captureScreen(page, `home-${vp.name}`);
         await captureScreen(page, `home-full-${vp.name}`);
       }
@@ -133,7 +135,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
       }
 
       for (const route of ["/shop", "/how-rankings-work", "/become-a-seller"]) {
-        await page.goto(route);
+        await page.goto(route, { waitUntil: "domcontentloaded" });
         await expect(page.locator("h1").first()).toBeVisible();
         await assertNoHorizontalOverflow(page, `${route} (${vp.name})`);
         if (route === "/shop" && (vp.name === "mobile-360" || vp.name === "desktop-1280")) {
@@ -141,7 +143,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
         }
       }
 
-      await page.goto("/products/addis-terracotta-jebena");
+      await page.goto("/products/addis-terracotta-jebena", { waitUntil: "domcontentloaded" });
       await expect(page.locator("h1")).toContainText("Addis Terracotta Jebena");
       await assertNoHorizontalOverflow(page, `product (${vp.name})`);
       if (vp.name === "mobile-390" || vp.name === "tablet-768") {

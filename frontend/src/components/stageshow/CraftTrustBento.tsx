@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Award, ShieldCheck, Star, Truck } from "lucide-react";
 
 import { t } from "@/lib/i18n";
@@ -13,10 +13,9 @@ import {
   Stage,
   Text,
   Window,
-  useIsomorphicLayoutEffect,
-  useReducedMotion,
   type Act,
 } from "./kit";
+import { useIsomorphicLayoutEffect } from "./kit/useIsomorphicLayoutEffect";
 import "./enku-look.css";
 
 interface BentoBeat {
@@ -46,32 +45,6 @@ function usePictureWidth() {
   return [ref, width] as const;
 }
 
-function useInViewOnce(delayMs: number) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [seen, setSeen] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let timer = 0;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries[0]?.isIntersecting) return;
-        io.disconnect();
-        timer = window.setTimeout(() => setSeen(true), delayMs);
-      },
-      { threshold: 0.35 }
-    );
-    io.observe(el);
-    return () => {
-      io.disconnect();
-      window.clearTimeout(timer);
-    };
-  }, [delayMs]);
-
-  return [ref, seen] as const;
-}
-
 function BentoTile({
   area,
   title,
@@ -97,7 +70,7 @@ function BentoTile({
   );
 }
 
-/* ---------------- 1. Escrow Quote Window (2x1 Hero Cell) ---------------- */
+/* ---------------- 1. Escrow Quote Window (2x1 Pinned Bottom-Bleed Cell) ---------------- */
 
 function EscrowTile() {
   const [ref, width] = usePictureWidth();
@@ -138,7 +111,7 @@ function EscrowTile() {
               >
                 <div
                   style={{
-                    padding: isNarrow ? "12px 44px 16px 14px" : "14px 52px 18px 18px",
+                    padding: isNarrow ? "12px 14px 18px" : "14px 18px 20px",
                     display: "flex",
                     flexDirection: "column",
                     gap: 10,
@@ -164,6 +137,7 @@ function EscrowTile() {
                         fontSize: 12.5,
                         fontWeight: 700,
                         fontVariantNumeric: "tabular-nums",
+                        whiteSpace: "nowrap",
                       }}
                     >
                       ETB 2,400
@@ -192,6 +166,7 @@ function EscrowTile() {
                         fontSize: 12,
                         fontWeight: 600,
                         fontVariantNumeric: "tabular-nums",
+                        whiteSpace: "nowrap",
                       }}
                     >
                       ETB 120
@@ -206,7 +181,7 @@ function EscrowTile() {
                       paddingTop: 4,
                     }}
                   >
-                    <Meter className="eb-meter" value={s.on ? 1 : 0.15} />
+                    <Meter className="eb-meter" value={s.on ? 1 : 0.35} />
                     <Badge
                       tone={s.settled ? "success" : "neutral"}
                       icon={
@@ -225,6 +200,7 @@ function EscrowTile() {
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
+                      gap: 8,
                     }}
                   >
                     <Text style={{ fontSize: 12, fontWeight: 700 }}>
@@ -235,6 +211,7 @@ function EscrowTile() {
                         fontSize: 15,
                         fontWeight: 700,
                         fontVariantNumeric: "tabular-nums",
+                        whiteSpace: "nowrap",
                         color: "var(--ss-text-strong)",
                       }}
                     >
@@ -260,13 +237,9 @@ function EscrowTile() {
 /* ---------------- 2. 100% Human-Reviewed Studios Stat (1x1 Cell) ---------------- */
 
 function VerifiedStatTile() {
-  const reduced = useReducedMotion();
-  const [ref, seen] = useInViewOnce(280);
-
   return (
     <BentoTile area="stat">
       <div
-        ref={ref}
         style={{
           display: "flex",
           flexDirection: "column",
@@ -305,7 +278,7 @@ function VerifiedStatTile() {
               fontVariantNumeric: "tabular-nums",
             }}
           >
-            <Count value={seen || reduced ? 100 : 0} duration={1100} />
+            100
             <span
               style={{
                 fontSize: 32,
