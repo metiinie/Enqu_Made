@@ -16,6 +16,14 @@ async function captureScreen(page: Page, name: string) {
   });
 }
 
+function createGate() {
+  let release!: () => void;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}
+
 async function setRoleSession(
   context: BrowserContext,
   baseUrl: string,
@@ -207,10 +215,11 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
 
     // Test /seller/products client states: Error + Retry -> Empty -> Populated + Filter Tabs
     let productCallCount = 0;
+    const firstProductGate = createGate();
     await page.route("**/api/v1/seller/products", async (route) => {
       productCallCount += 1;
       if (productCallCount === 1) {
-        await new Promise((r) => setTimeout(r, 200));
+        await firstProductGate.promise;
         await route.fulfill({
           status: 500,
           contentType: "application/json",
@@ -229,8 +238,9 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
       await route.fallback();
     });
 
-    await page.goto("/seller/products");
+    await page.goto("/seller/products", { waitUntil: "domcontentloaded" });
     await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
+    firstProductGate.release();
     await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)').first()).toContainText(
       "Inventory timeout"
     );
@@ -270,10 +280,11 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
 
     await page.setViewportSize({ width: 1280, height: 800 });
     let reportAttempt = 0;
+    const firstReportsGate = createGate();
     await page.route("**/api/v1/admin/reports", async (route) => {
       reportAttempt += 1;
       if (reportAttempt === 1) {
-        await new Promise((r) => setTimeout(r, 200));
+        await firstReportsGate.promise;
         await route.fulfill({
           status: 500,
           contentType: "application/json",
@@ -303,8 +314,9 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
       await route.fallback();
     });
 
-    await page.goto("/admin/reports");
+    await page.goto("/admin/reports", { waitUntil: "domcontentloaded" });
     await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
+    firstReportsGate.release();
     await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)').first()).toContainText(
       "Reports unavailable"
     );
@@ -367,10 +379,11 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
 
     // Test Checkout Result: loading -> error -> retry -> PAID receipt
     let verifyCall = 0;
+    const firstVerifyGate = createGate();
     await page.route("**/api/v1/checkout/verify", async (route) => {
       verifyCall += 1;
       if (verifyCall === 1) {
-        await new Promise((r) => setTimeout(r, 200));
+        await firstVerifyGate.promise;
         await route.fulfill({
           status: 503,
           contentType: "application/json",
@@ -383,8 +396,9 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
       await route.fallback();
     });
 
-    await page.goto("/checkout/result?txRef=tx-e2e-paid-001");
+    await page.goto("/checkout/result?txRef=tx-e2e-paid-001", { waitUntil: "domcontentloaded" });
     await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
+    firstVerifyGate.release();
     await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)').first()).toContainText(
       "Payment check timed out"
     );

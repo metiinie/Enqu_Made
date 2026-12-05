@@ -8,3 +8,26 @@
 [1205/002924.223:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
 [1205/002925.421:ERROR:gpu\ipc\client\command_buffer_proxy_impl.cc:287] ContextResult::kTransientFailure: Failed to send GpuControl.CreateCommandBuffer.
 [1205/002929.324:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/002955.674:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/003001.148:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/003011.177:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/003031.214:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/003107.866:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/003108.274:ERROR:gpu\ipc\client\command_buffer_proxy_impl.cc:287] ContextResult::kTransientFailure: Failed to send GpuControl.CreateCommandBuffer.
+[1205/003112.899:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/003827.558:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/003832.579:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/003842.596:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/003902.623:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/003922.252:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/003927.269:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/003937.288:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/003957.300:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/004828.285:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/004833.307:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/004843.319:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/004903.342:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/004920.018:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/004925.050:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/004935.078:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1205/004955.113:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
