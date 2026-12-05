@@ -17,12 +17,14 @@ export function AddToCartButton({
   availableStock,
   sellerSlug,
   size = "default",
+  compactCard = false,
   className,
 }: {
   productId: string;
   availableStock: number;
   sellerSlug?: string;
   size?: "default" | "sm";
+  compactCard?: boolean;
   className?: string;
 }) {
   const { user, quantitiesByProduct } = useCartSnapshot();
@@ -45,7 +47,13 @@ export function AddToCartButton({
   if (isOwnShopProduct) {
     return (
       <div className={className}>
-        <Button type="button" size={size} variant="secondary" disabled className="w-full">
+        <Button
+          type="button"
+          size={size}
+          variant="secondary"
+          disabled
+          className={cn("w-full", compactCard && "px-2 text-xs")}
+        >
           {t("product.ownShopItem")}
         </Button>
       </div>
@@ -53,15 +61,57 @@ export function AddToCartButton({
   }
 
   if (qtyInCart > 0) {
-    return (
-      <div className={cn("space-y-1.5", className)}>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex min-h-11 items-center rounded-md border border-[var(--clay)] bg-[var(--offwhite)]">
+    if (compactCard) {
+      return (
+        <div className={cn("space-y-1", className)}>
+          <div className="flex min-h-11 w-full items-center justify-between rounded-lg border border-[var(--clay)] bg-[var(--offwhite)]">
             <button
               type="button"
               aria-label="Decrease cart quantity"
               onClick={() => changeQuantity(qtyInCart - 1)}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-l-md text-[var(--charcoal)] hover:bg-[var(--sand)] active:bg-[var(--sand-dark)]"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-l-lg text-[var(--charcoal)] hover:bg-[var(--sand)] active:bg-[var(--sand-dark)]"
+            >
+              <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <span
+              aria-live="polite"
+              className="px-1 text-xs font-bold tabular-nums text-[var(--charcoal)]"
+            >
+              {qtyInCart}
+            </span>
+            <button
+              type="button"
+              disabled={atMaxStock}
+              aria-label="Increase cart quantity"
+              onClick={() => changeQuantity(qtyInCart + 1)}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-r-lg text-[var(--charcoal)] hover:bg-[var(--sand)] active:bg-[var(--sand-dark)] disabled:opacity-40"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-1 text-[11px]">
+            <Link
+              href="/cart"
+              className="font-semibold text-[var(--clay-strong)] hover:underline"
+            >
+              {t("product.viewCartCta")} →
+            </Link>
+            {error && <span className="truncate text-[var(--danger)]">{error}</span>}
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className={cn("space-y-1.5", className)}>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex min-h-11 items-center rounded-lg border border-[var(--clay)] bg-[var(--offwhite)]">
+            <button
+              type="button"
+              aria-label="Decrease cart quantity"
+              onClick={() => changeQuantity(qtyInCart - 1)}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-l-lg text-[var(--charcoal)] hover:bg-[var(--sand)] active:bg-[var(--sand-dark)]"
             >
               <Minus className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -76,7 +126,7 @@ export function AddToCartButton({
               disabled={atMaxStock}
               aria-label="Increase cart quantity"
               onClick={() => changeQuantity(qtyInCart + 1)}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-r-md text-[var(--charcoal)] hover:bg-[var(--sand)] active:bg-[var(--sand-dark)] disabled:opacity-40"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-r-lg text-[var(--charcoal)] hover:bg-[var(--sand)] active:bg-[var(--sand-dark)] disabled:opacity-40"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -112,14 +162,14 @@ export function AddToCartButton({
         size={size}
         disabled={availableStock <= 0}
         onClick={() => changeQuantity(1)}
-        className="w-full"
+        className={cn("w-full rounded-lg", compactCard && "min-h-11 gap-1.5 px-2.5 text-xs")}
       >
         {availableStock <= 0 ? (
           t("card.outOfStock")
         ) : (
           <>
-            <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-            <span>{t("product.addToCart")}</span>
+            <ShoppingBag className={cn("h-4 w-4 shrink-0", compactCard && "h-3.5 w-3.5")} aria-hidden="true" />
+            <span className="truncate">{t("product.addToCart")}</span>
           </>
         )}
       </Button>

@@ -48,8 +48,10 @@ export function WishlistButton({
       }
       onClick={() => void toggle()}
       className={cn(
-        "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-[var(--charcoal)]/20 bg-white px-3 text-xs font-semibold text-[var(--charcoal)] transition-colors hover:bg-[var(--sand)] active:bg-[var(--sand-dark)]",
-        compact && "h-11 w-11 p-0"
+        "inline-flex min-h-11 items-center justify-center gap-1.5 text-xs font-semibold text-[var(--charcoal)] transition-colors",
+        compact
+          ? "h-11 w-11 rounded-full border border-[var(--sand-dark)]/80 bg-white/92 p-0 shadow-sm backdrop-blur-sm hover:bg-white active:bg-[var(--sand)]"
+          : "rounded-lg border border-[var(--charcoal)]/20 bg-white px-3.5 hover:bg-[var(--sand)] active:bg-[var(--sand-dark)]"
       )}
     >
       <Heart

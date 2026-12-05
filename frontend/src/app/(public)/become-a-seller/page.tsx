@@ -19,8 +19,13 @@ export default async function BecomeASellerPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
-      <h1 className="text-3xl font-bold text-[var(--charcoal)]">{t("sellerApply.title")}</h1>
-      <p className="mt-2 text-base text-[var(--charcoal)]/80">{t("sellerApply.subtitle")}</p>
+      <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+        {t("home.sellCtaEyebrow")}
+      </p>
+      <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--charcoal)] sm:text-4xl">
+        {t("sellerApply.title")}
+      </h1>
+      <p className="mt-2 text-base text-[var(--muted)]">{t("sellerApply.subtitle")}</p>
 
       <div className="mt-6">
         <SellerOnboardingStage />

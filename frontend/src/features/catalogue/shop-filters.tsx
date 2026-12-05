@@ -155,6 +155,14 @@ function FilterFields({ categories, cities, current }: ShopFiltersProps) {
 export function ShopFilters(props: ShopFiltersProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
 
+  const activeCount = [
+    Boolean(props.current.category),
+    Boolean(props.current.city),
+    Boolean(props.current.minEtb),
+    Boolean(props.current.maxEtb),
+    props.current.inStock,
+  ].filter(Boolean).length;
+
   useEffect(() => {
     if (!sheetOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -171,11 +179,17 @@ export function ShopFilters(props: ShopFiltersProps) {
         <Button
           type="button"
           variant="secondary"
+          size="sm"
           onClick={() => setSheetOpen(true)}
-          className="w-full sm:w-auto"
+          className="min-h-11 rounded-full px-4"
         >
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
           <span>{t("shop.filtersButton")}</span>
+          {activeCount > 0 && (
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--clay)] px-1.5 text-[11px] font-bold text-white tabular-nums">
+              {activeCount}
+            </span>
+          )}
         </Button>
 
         {sheetOpen && (
@@ -183,18 +197,21 @@ export function ShopFilters(props: ShopFiltersProps) {
             role="dialog"
             aria-modal="true"
             aria-label={t("shop.filtersButton")}
-            className="fixed inset-0 z-50 flex justify-end bg-black/40"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSheetOpen(false);
+            }}
+            className="fixed inset-0 z-50 flex justify-end bg-[var(--charcoal)]/45 backdrop-blur-[1px]"
           >
             <div className="h-full w-full max-w-xs overflow-y-auto bg-[var(--offwhite)] p-5 shadow-xl">
               <div className="flex items-center justify-between border-b border-[var(--sand-dark)] pb-3">
-                <p className="text-base font-bold text-[var(--charcoal)]">
+                <p className="font-display text-lg font-semibold text-[var(--charcoal)]">
                   {t("shop.filtersButton")}
                 </p>
                 <button
                   type="button"
                   aria-label="Close filters"
                   onClick={() => setSheetOpen(false)}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-md text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--charcoal)] hover:bg-[var(--sand)]"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -209,11 +226,11 @@ export function ShopFilters(props: ShopFiltersProps) {
       </div>
 
       {/* Desktop filter sidebar */}
-      <aside className="hidden w-64 shrink-0 md:block">
+      <aside className="hidden w-60 shrink-0 md:block lg:sticky lg:top-20">
         <form
           action="/shop"
           method="get"
-          className="rounded-2xl border border-[var(--sand-dark)] bg-white p-5"
+          className="rounded-2xl border border-[var(--sand-dark)]/80 bg-white p-5"
         >
           <FilterFields {...props} />
         </form>

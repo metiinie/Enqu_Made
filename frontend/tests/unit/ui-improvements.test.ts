@@ -54,6 +54,10 @@ describe("UI improvements and StageShow integration", () => {
       "stageshow.rankingsRatingTitle",
       "stageshow.sellerAria",
       "stageshow.sellerWindowTitle",
+      "stageshow.bentoEscrowTitle",
+      "stageshow.bentoStatLead",
+      "stageshow.bentoRegionsTitle",
+      "stageshow.bentoFairTitle",
     ];
     for (const key of keys) {
       expect(t(key).trim().length).toBeGreaterThan(0);
@@ -83,13 +87,23 @@ describe("UI improvements and StageShow integration", () => {
       expect(source).toContain("overflow-hidden");
       expect(source).toContain("compact={{ below: 420");
     }
+
+    const bentoSource = readFileSync(
+      resolve(SRC_ROOT, "components/stageshow/CraftTrustBento.tsx"),
+      "utf8"
+    );
+    expect(bentoSource).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(bentoSource).not.toMatch(/<h[1-6]\b/);
+    expect(bentoSource).toContain("overflow-hidden");
   });
 
-  it("enforces AA clay-strong text contrast on light surfaces across updated public components", () => {
+  it("enforces AA clay-strong text contrast and streamlined product cards across public components", () => {
     const files = [
       "app/page.tsx",
       "components/layout/site-footer.tsx",
       "features/artisans/artisan-card.tsx",
+      "features/catalogue/product-card.tsx",
+      "app/(public)/products/[slug]/page.tsx",
       "app/(public)/leaderboard/page.tsx",
     ];
     for (const rel of files) {
@@ -98,5 +112,11 @@ describe("UI improvements and StageShow integration", () => {
       expect(source).not.toMatch(/(?<![-\w])text-\[var\(--clay\)\]/);
       expect(source).toContain("var(--clay-strong)");
     }
+
+    const cardSource = readFileSync(
+      resolve(SRC_ROOT, "features/catalogue/product-card.tsx"),
+      "utf8"
+    );
+    expect(cardSource).not.toContain('t("card.viewProduct")');
   });
 });

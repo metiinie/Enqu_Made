@@ -98,40 +98,59 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
 
-      <nav aria-label="Breadcrumb" className="mb-6 text-xs text-[var(--charcoal)]/70">
-        <Link href="/shop" className="hover:underline">
+      <nav aria-label="Breadcrumb" className="mb-6 text-xs text-[var(--muted)]">
+        <Link href="/shop" className="hover:text-[var(--clay-strong)] hover:underline">
           {t("nav.shop")}
         </Link>{" "}
         /{" "}
         <Link
           href={`/shop?category=${encodeURIComponent(product.categorySlug)}`}
-          className="hover:underline"
+          className="hover:text-[var(--clay-strong)] hover:underline"
         >
           {product.categoryName}
         </Link>{" "}
-        / <span className="text-[var(--charcoal)]">{product.title}</span>
+        / <span className="font-medium text-[var(--charcoal)]">{product.title}</span>
       </nav>
 
-      <div className="grid gap-8 lg:grid-cols-2">
+      <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
         {/* Gallery */}
-        <ProductImageGallery
-          images={product.images}
-          title={product.title}
-          emptyLabel={product.title}
-        />
+        <div className="min-w-0 lg:col-span-7">
+          <ProductImageGallery
+            images={product.images}
+            title={product.title}
+            emptyLabel={product.title}
+          />
+        </div>
 
-        {/* Product details */}
-        <div className="space-y-6">
+        {/* Atelier Purchase & Provenance Column */}
+        <div className="min-w-0 space-y-6 lg:col-span-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--clay-strong)]">
-              {product.categoryName}
+            <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+              {product.categoryName} · {product.sellerCity}
             </p>
-            <h1 className="mt-1 text-3xl font-bold text-[var(--charcoal)]">{product.title}</h1>
-            <p className="mt-3 text-2xl font-bold text-[var(--charcoal)]">
-              {etb(product.priceMinor)}
-            </p>
+            <h1 className="font-display mt-1.5 text-3xl font-semibold leading-tight text-[var(--charcoal)] sm:text-4xl">
+              {product.title}
+            </h1>
 
-            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            <div className="mt-4 flex flex-wrap items-baseline justify-between gap-3">
+              <p className="text-2xl font-bold tabular-nums text-[var(--charcoal)] sm:text-3xl">
+                {etb(product.priceMinor)}
+              </p>
+
+              {product.ratingAvg !== null ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--sand)] px-3 py-1 text-xs font-semibold tabular-nums text-[var(--charcoal)]">
+                  <Star
+                    className="h-3.5 w-3.5 fill-[var(--gold)] text-[var(--gold)]"
+                    aria-hidden="true"
+                  />
+                  {product.ratingAvg.toFixed(1)} ({product.ratingCount})
+                </span>
+              ) : (
+                <span className="text-xs text-[var(--muted)]">{t("card.notEnoughReviews")}</span>
+              )}
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               <span
                 className={
                   product.stock > 0
@@ -149,117 +168,132 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                   {t("product.leadTimeBadge", { days: product.leadTimeDays })}
                 </span>
               ) : null}
-
-              {product.ratingAvg !== null ? (
-                <span className="inline-flex items-center gap-1 text-sm font-medium text-[var(--charcoal)]">
-                  <Star
-                    className="h-4 w-4 fill-[var(--gold)] text-[var(--gold)]"
-                    aria-hidden="true"
-                  />
-                  {product.ratingAvg.toFixed(1)} ({product.ratingCount})
-                </span>
-              ) : (
-                <span className="text-xs text-[var(--charcoal)]/70">
-                  {t("card.notEnoughReviews")}
-                </span>
-              )}
             </div>
           </div>
 
-          <p className="whitespace-pre-line text-base text-[var(--charcoal)]/90">
+          {/* Primary Desktop Purchase Panel (promoted above long specs for effortless checkout) */}
+          <div className="hidden rounded-2xl border border-[var(--sand-dark)]/85 bg-white p-5 space-y-4 md:block">
+            <div className="flex flex-wrap items-start gap-3">
+              <AddToCartButton
+                productId={product.id}
+                availableStock={product.stock}
+                sellerSlug={product.sellerSlug}
+                className="flex-1"
+              />
+              <WishlistButton productId={product.id} productTitle={product.title} />
+            </div>
+
+            <div className="grid gap-2 border-t border-[var(--sand)] pt-3.5 text-xs text-[var(--muted)]">
+              <p className="inline-flex items-start gap-2">
+                <ShieldCheck
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--green-strong)]"
+                  aria-hidden="true"
+                />
+                <span>{t("product.trustEscrow")}</span>
+              </p>
+              <p className="inline-flex items-start gap-2">
+                <Sparkles
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--clay-strong)]"
+                  aria-hidden="true"
+                />
+                <span>{t("product.trustVerified")}</span>
+              </p>
+            </div>
+          </div>
+
+          {/* Narrative Craft Description */}
+          <p className="whitespace-pre-line text-base leading-relaxed text-[var(--charcoal)]/90">
             {product.description}
           </p>
 
-          {(product.materials || product.dimensions) && (
-            <dl className="grid gap-4 rounded-xl border border-[var(--sand-dark)] bg-white p-4 sm:grid-cols-2">
+          {/* Single Ruled Atelier Provenance Ledger (replaces 4 separate stacked boxes) */}
+          <section
+            aria-label={t("product.provenanceHeading")}
+            className="overflow-hidden rounded-2xl border border-[var(--sand-dark)]/85 bg-white"
+          >
+            <div className="border-b border-[var(--sand)] bg-[var(--sand)]/45 px-4 py-2.5">
+              <p className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">
+                {t("product.provenanceHeading")}
+              </p>
+            </div>
+
+            <dl className="divide-y divide-[var(--sand)] px-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-3.5">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  {t("product.makerHeading")}
+                </dt>
+                <dd className="text-right">
+                  <Link
+                    href={`/artisans/${product.sellerSlug}`}
+                    className="font-display font-semibold text-[var(--charcoal)] hover:text-[var(--clay-strong)] hover:underline"
+                  >
+                    {product.sellerShopName}
+                  </Link>
+                  <span className="ml-2 inline-flex items-center gap-0.5 text-xs text-[var(--muted)]">
+                    <MapPin className="h-3 w-3" aria-hidden="true" />
+                    {product.sellerCity}
+                  </span>
+                </dd>
+              </div>
+
               {product.materials && (
-                <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--charcoal)]/65">
+                <div className="flex flex-wrap items-baseline justify-between gap-3 py-3.5">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
                     {t("product.materialsHeading")}
                   </dt>
-                  <dd className="mt-1 text-sm text-[var(--charcoal)]">{product.materials}</dd>
+                  <dd className="text-right text-[var(--charcoal)]">{product.materials}</dd>
                 </div>
               )}
+
               {product.dimensions && (
-                <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--charcoal)]/65">
+                <div className="flex flex-wrap items-baseline justify-between gap-3 py-3.5">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
                     {t("product.dimensionsHeading")}
                   </dt>
-                  <dd className="mt-1 text-sm text-[var(--charcoal)]">{product.dimensions}</dd>
+                  <dd className="text-right text-[var(--charcoal)]">{product.dimensions}</dd>
                 </div>
               )}
+
+              <div className="py-3.5 space-y-1.5">
+                <dt className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  <Truck className="h-3.5 w-3.5 text-[var(--clay-strong)]" aria-hidden="true" />
+                  {t("product.deliveryHeading")}
+                </dt>
+                <dd className="text-xs leading-relaxed text-[var(--charcoal)]/85">
+                  {product.deliveryMode === "SELLER"
+                    ? t("product.deliverySellerNote")
+                    : t("product.deliveryAdminNote")}
+                  {product.serviceCities.length > 0 && (
+                    <span className="mt-1 block text-[var(--muted)]">
+                      <strong>{t("product.serviceAreasLabel")}</strong>{" "}
+                      {product.serviceCities.join(", ")}
+                    </span>
+                  )}
+                </dd>
+              </div>
             </dl>
-          )}
 
-          {/* Desktop actions */}
-          <div className="hidden flex-wrap items-start gap-3 md:flex">
-            <AddToCartButton
-              productId={product.id}
-              availableStock={product.stock}
-              sellerSlug={product.sellerSlug}
-              className="flex-1"
-            />
-            <WishlistButton productId={product.id} productTitle={product.title} />
-          </div>
-
-          <div className="grid gap-2 rounded-xl border border-[var(--sand-dark)] bg-white p-4 text-xs text-[var(--charcoal)]/85 sm:grid-cols-2">
-            <p className="inline-flex items-start gap-2">
-              <ShieldCheck
-                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--green-strong)]"
-                aria-hidden="true"
-              />
-              <span>{t("product.trustEscrow")}</span>
-            </p>
-            <p className="inline-flex items-start gap-2">
-              <Sparkles
-                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--clay-strong)]"
-                aria-hidden="true"
-              />
-              <span>{t("product.trustVerified")}</span>
-            </p>
-          </div>
-
-          {/* Maker card */}
-          <div className="rounded-xl border border-[var(--sand-dark)] bg-[var(--sand)]/60 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--charcoal)]/65">
-              {t("product.makerHeading")}
-            </p>
-            <Link
-              href={`/artisans/${product.sellerSlug}`}
-              className="mt-1 block text-lg font-bold text-[var(--charcoal)] hover:text-[var(--clay-strong)]"
-            >
-              {product.sellerShopName}
-            </Link>
-            <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-[var(--charcoal)]/75">
-              <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-              {product.sellerCity}
-            </p>
-          </div>
-
-          {/* Delivery transparency card */}
-          <div className="rounded-xl border border-[var(--sand-dark)] bg-white p-4 space-y-1.5">
-            <p className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--charcoal)]">
-              <Truck className="h-4 w-4 text-[var(--clay)]" aria-hidden="true" />
-              {t("product.deliveryHeading")}
-            </p>
-            <p className="text-xs text-[var(--charcoal)]/80">
-              {product.deliveryMode === "SELLER"
-                ? t("product.deliverySellerNote")
-                : t("product.deliveryAdminNote")}
-            </p>
-            {product.serviceCities.length > 0 && (
-              <p className="text-xs text-[var(--charcoal)]/70">
-                <strong>{t("product.serviceAreasLabel")}</strong> {product.serviceCities.join(", ")}
+            {/* Mobile trust reassurance footer inside the ledger */}
+            <div className="border-t border-[var(--sand)] bg-[var(--offwhite)] px-4 py-3 text-xs text-[var(--muted)] md:hidden">
+              <p className="inline-flex items-start gap-2">
+                <ShieldCheck
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--green-strong)]"
+                  aria-hidden="true"
+                />
+                <span>{t("product.trustEscrow")}</span>
               </p>
-            )}
-          </div>
+            </div>
+          </section>
 
           {/* Verified reviews summary & list */}
           <section
             aria-labelledby="reviews-heading"
-            className="border-t border-[var(--sand-dark)] pt-5 space-y-3"
+            className="border-t border-[var(--sand-dark)] pt-6 space-y-3"
           >
-            <h2 id="reviews-heading" className="text-lg font-bold text-[var(--charcoal)]">
+            <h2
+              id="reviews-heading"
+              className="font-display text-xl font-semibold text-[var(--charcoal)]"
+            >
               {t("product.reviewsHeading")}
             </h2>
             <ReviewList reviewList={reviewList} />
@@ -268,9 +302,11 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
       </div>
 
       {/* Mobile sticky bottom action bar (docs/DESIGN.md) */}
-      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-[var(--sand-dark)] bg-[var(--offwhite)]/95 px-4 py-3 backdrop-blur md:hidden">
-        <div>
-          <p className="text-sm font-bold text-[var(--charcoal)]">{etb(product.priceMinor)}</p>
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-[var(--sand-dark)] bg-[var(--offwhite)]/95 px-4 py-3 backdrop-blur-md md:hidden">
+        <div className="min-w-0">
+          <p className="text-sm font-bold tabular-nums text-[var(--charcoal)]">
+            {etb(product.priceMinor)}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <WishlistButton productId={product.id} productTitle={product.title} compact />

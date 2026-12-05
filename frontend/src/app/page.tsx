@@ -1,16 +1,17 @@
 import Link from "next/link";
 import {
+  ArrowUpRight,
   Briefcase,
   Flame,
   Gem,
+  MapPin,
   Palette,
-  ShieldCheck,
   Shirt,
   ShoppingBasket,
-  Sparkles,
   Star,
 } from "lucide-react";
 
+import { CraftTrustBento } from "@/components/stageshow/CraftTrustBento";
 import { HeroMarketplaceStage } from "@/components/stageshow/HeroMarketplaceStage";
 import { buttonVariants } from "@/components/ui/button";
 import { ArtisanCard } from "@/features/artisans/artisan-card";
@@ -45,9 +46,8 @@ function CategoryIcon({ slug }: { slug: string }) {
     case "leather-goods":
       return <Briefcase className={iconClass} aria-hidden="true" />;
     case "paintings":
-      return <Palette className={iconClass} aria-hidden="true" />;
     default:
-      return <Sparkles className={iconClass} aria-hidden="true" />;
+      return <Palette className={iconClass} aria-hidden="true" />;
   }
 }
 
@@ -65,34 +65,61 @@ export default async function HomePage() {
       ? feed.categories.map((c) => ({ slug: c.slug, name: c.name }))
       : fallbackCategories;
 
+  const featuredProducts = feed?.featuredProducts ?? [];
+  const featuredIds = new Set(featuredProducts.map((item) => item.id));
+  const distinctNewArrivals = (feed?.newArrivals ?? []).filter(
+    (item) => !featuredIds.has(item.id)
+  );
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12 space-y-14">
-      {/* Hero */}
-      <section className="rounded-2xl bg-[var(--sand)] p-5 sm:p-10 lg:p-12">
-        <div className="grid items-center gap-8 lg:grid-cols-12">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:py-10 space-y-14 sm:space-y-16">
+      {/* Editorial Atelier Hero + Corner-Bleed StageShow */}
+      <section className="surface-atelier overflow-hidden rounded-3xl border border-[var(--sand-dark)]/80">
+        <div className="grid items-center gap-8 p-5 sm:p-9 lg:grid-cols-12 lg:gap-10 lg:p-11">
           <div className="lg:col-span-6">
-            <p className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)] px-3 py-1 text-xs font-semibold text-[var(--charcoal)]">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <p className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)] px-3.5 py-1 text-xs font-bold tracking-wide text-[var(--charcoal)]">
               {t("home.heroEyebrow")}
             </p>
 
-            <h1 className="mt-4 text-3xl font-bold tracking-tight text-[var(--charcoal)] sm:text-4xl lg:text-5xl">
+            <h1 className="font-display mt-4 text-3xl font-semibold leading-[1.12] text-[var(--charcoal)] sm:text-4xl lg:text-[2.75rem]">
               {t("home.heroTitle")}
             </h1>
 
-            <p className="mt-4 max-w-xl text-base text-[var(--charcoal)]/85 sm:text-lg">
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--muted)] sm:text-lg">
               {t("home.heroSubtitle")}
             </p>
 
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="/shop" className={cn(buttonVariants({ variant: "primary" }))}>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Link
+                href="/shop"
+                className={cn(buttonVariants({ variant: "primary" }), "rounded-full px-6")}
+              >
                 {t("home.exploreShop")}
               </Link>
-              <Link href="/become-a-seller" className={cn(buttonVariants({ variant: "secondary" }))}>
+              <Link
+                href="/become-a-seller"
+                className={cn(
+                  buttonVariants({ variant: "secondary" }),
+                  "rounded-full bg-white/85 px-5"
+                )}
+              >
                 {t("nav.becomeSeller")}
               </Link>
-              <Link href="/how-rankings-work" className={cn(buttonVariants({ variant: "ghost" }))}>
-                {t("home.howRankingsWork")}
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--charcoal)]/10 pt-4 text-xs font-semibold text-[var(--muted)]">
+              <Link
+                href="/how-rankings-work"
+                className="inline-flex min-h-11 items-center gap-1 text-[var(--clay-strong)] hover:underline"
+              >
+                <span>{t("home.howRankingsWork")}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/artisans"
+                className="inline-flex min-h-11 items-center gap-1 hover:text-[var(--clay-strong)] hover:underline"
+              >
+                <span>{t("home.viewAllArtisans")}</span>
               </Link>
             </div>
           </div>
@@ -103,121 +130,172 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Admin-curated promotional banners */}
+      {/* Admin-curated promotional announcements */}
       {feed && feed.banners.length > 0 && (
         <section aria-label="Featured announcements" className="grid gap-4 md:grid-cols-2">
           {feed.banners.map((banner) => (
             <div
               key={banner.id}
-              className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6"
+              className="flex flex-col justify-between rounded-2xl border border-[var(--sand-dark)] bg-white p-6"
             >
-              {banner.payload.title && (
-                <h2 className="text-xl font-bold text-[var(--charcoal)]">{banner.payload.title}</h2>
-              )}
-              {banner.payload.subtitle && (
-                <p className="mt-1 text-sm text-[var(--charcoal)]/80">{banner.payload.subtitle}</p>
-              )}
+              <div>
+                {banner.payload.title && (
+                  <h2 className="font-display text-xl font-semibold text-[var(--charcoal)]">
+                    {banner.payload.title}
+                  </h2>
+                )}
+                {banner.payload.subtitle && (
+                  <p className="mt-1.5 text-sm text-[var(--muted)]">{banner.payload.subtitle}</p>
+                )}
+              </div>
               {banner.payload.ctaHref && banner.payload.ctaLabel && (
-                <Link
-                  href={banner.payload.ctaHref}
-                  className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "mt-4")}
-                >
-                  {banner.payload.ctaLabel}
-                </Link>
+                <div className="mt-4">
+                  <Link
+                    href={banner.payload.ctaHref}
+                    className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "rounded-full")}
+                  >
+                    {banner.payload.ctaLabel}
+                  </Link>
+                </div>
               )}
             </div>
           ))}
         </section>
       )}
 
-      {/* 1-tap Category shortcuts */}
+      {/* 1-tap Tactile Craft Discipline Strip */}
       <section aria-labelledby="categories-heading">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 id="categories-heading" className="text-2xl font-bold text-[var(--charcoal)]">
+            <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+              {t("home.curatedEyebrow")}
+            </p>
+            <h2
+              id="categories-heading"
+              className="font-display mt-1 text-2xl font-semibold text-[var(--charcoal)] sm:text-3xl"
+            >
               {t("home.categoriesTitle")}
             </h2>
-            <p className="text-sm text-[var(--charcoal)]/75">{t("home.categoriesNote")}</p>
           </div>
-          <Link href="/shop" className="text-sm font-semibold text-[var(--clay-strong)] hover:underline">
-            {t("home.viewAllShop")}
+          <Link
+            href="/shop"
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--clay-strong)] hover:underline"
+          >
+            <span>{t("home.viewAllShop")}</span>
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
 
-        <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <ul className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
           {categoryItems.map((cat) => (
             <li key={cat.slug}>
               <Link
                 href={`/shop?category=${encodeURIComponent(cat.slug)}`}
-                className="flex min-h-24 flex-col justify-between rounded-xl border border-[var(--sand-dark)] bg-white p-4 text-sm font-semibold text-[var(--charcoal)] transition-colors hover:border-[var(--clay-strong)] hover:bg-[var(--sand)]/50"
+                className="group flex min-h-16 items-center gap-3 rounded-2xl border border-[var(--sand-dark)]/85 bg-white px-3.5 py-3 text-sm font-semibold text-[var(--charcoal)] transition-all hover:border-[var(--clay-strong)] hover:bg-[var(--sand)]/55 lg:min-h-24 lg:flex-col lg:items-start lg:justify-between lg:p-4"
               >
-                <CategoryIcon slug={cat.slug} />
-                <span>{cat.name}</span>
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--sand)] transition-colors group-hover:bg-white">
+                  <CategoryIcon slug={cat.slug} />
+                </span>
+                <span className="line-clamp-2 leading-tight">{cat.name}</span>
               </Link>
             </li>
           ))}
         </ul>
       </section>
 
-      {/* Featured products */}
-      {feed && feed.featuredProducts.length > 0 && (
+      {/* Featured Handmade Pieces (2 columns on 360px mobile per docs/DESIGN.md §3) */}
+      {featuredProducts.length > 0 && (
         <section aria-labelledby="featured-heading">
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 id="featured-heading" className="text-2xl font-bold text-[var(--charcoal)]">
-              {t("home.featuredTitle")}
-            </h2>
-            <Link href="/shop" className="text-sm font-semibold text-[var(--clay-strong)] hover:underline">
-              {t("home.viewAllShop")}
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+                {t("home.curatedEyebrow")}
+              </p>
+              <h2
+                id="featured-heading"
+                className="font-display mt-1 text-2xl font-semibold text-[var(--charcoal)] sm:text-3xl"
+              >
+                {t("home.featuredTitle")}
+              </h2>
+            </div>
+            <Link
+              href="/shop"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--clay-strong)] hover:underline"
+            >
+              <span>{t("home.viewAllShop")}</span>
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {feed.featuredProducts.map((product) => (
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+            {featuredProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
         </section>
       )}
 
-      {/* New Arrivals */}
-      {feed && feed.newArrivals.length > 0 && (
+      {/* Distinct New Arrivals (omits items already shown in Featured to prevent duplicate grids) */}
+      {distinctNewArrivals.length > 0 && (
         <section aria-labelledby="arrivals-heading">
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 id="arrivals-heading" className="text-2xl font-bold text-[var(--charcoal)]">
+            <h2
+              id="arrivals-heading"
+              className="font-display text-2xl font-semibold text-[var(--charcoal)] sm:text-3xl"
+            >
               {t("home.newArrivalsTitle")}
             </h2>
             <Link
               href="/shop?sort=newest"
-              className="text-sm font-semibold text-[var(--clay-strong)] hover:underline"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--clay-strong)] hover:underline"
             >
-              {t("home.viewAllShop")}
+              <span>{t("home.viewAllShop")}</span>
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {feed.newArrivals.slice(0, 4).map((product) => (
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+            {distinctNewArrivals.slice(0, 4).map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
         </section>
       )}
 
-      {/* Best-selling Artisans Leaderboard Spotlight (Sales Rank separate from Star Rating) */}
+      {/* Best-selling Artisans Leaderboard Ledger (Sales Rank separate from Star Rating) */}
       {feed && feed.bestSellingArtisans && feed.bestSellingArtisans.length > 0 && (
-        <section aria-labelledby="best-artisans-heading">
-          <div className="flex flex-wrap items-end justify-between gap-2">
+        <section
+          aria-labelledby="best-artisans-heading"
+          className="rounded-3xl border border-[var(--sand-dark)]/85 bg-[var(--sand)]/55 p-5 sm:p-8"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 id="best-artisans-heading" className="text-2xl font-bold text-[var(--charcoal)]">
+              <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+                {t("home.leaderboardEyebrow")}
+              </p>
+              <h2
+                id="best-artisans-heading"
+                className="font-display mt-1 text-2xl font-semibold text-[var(--charcoal)] sm:text-3xl"
+              >
                 {t("leaderboard.title")}
               </h2>
-              <p className="text-sm text-[var(--charcoal)]/75">{t("leaderboard.subtitle")}</p>
+              <p className="mt-1 max-w-2xl text-sm text-[var(--muted)]">
+                {t("leaderboard.subtitle")}
+              </p>
             </div>
-            <div className="flex items-center gap-4 text-sm font-semibold">
-              <Link href="/how-rankings-work" className="text-[var(--charcoal)]/75 hover:underline">
+            <div className="flex flex-wrap items-center gap-4 text-sm font-semibold">
+              <Link
+                href="/how-rankings-work"
+                className="inline-flex min-h-11 items-center text-[var(--muted)] hover:text-[var(--charcoal)] hover:underline"
+              >
                 {t("footer.howRankingsWork")}
               </Link>
-              <Link href="/leaderboard" className="text-[var(--clay-strong)] hover:underline">
-                Full leaderboard
+              <Link
+                href="/leaderboard"
+                className="inline-flex min-h-11 items-center gap-1 text-[var(--clay-strong)] hover:underline"
+              >
+                <span>{t("home.fullLeaderboard")}</span>
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
           </div>
@@ -226,41 +304,59 @@ export default async function HomePage() {
             {feed.bestSellingArtisans.map((entry) => (
               <article
                 key={entry.sellerId}
-                className="flex flex-col justify-between rounded-2xl border border-[var(--sand-dark)] bg-white p-5 space-y-4"
+                className="flex flex-col justify-between rounded-2xl border border-[var(--sand-dark)]/85 bg-white p-5 space-y-4"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--gold)] text-xs font-bold text-[var(--charcoal)]">
+                    <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-[var(--gold)] px-2 text-xs font-bold tabular-nums text-[var(--charcoal)]">
                       #{entry.rank}
                     </span>
-                    <span className="text-xs text-[var(--charcoal)]/70">{entry.city}</span>
+                    <span className="inline-flex items-center gap-1 text-xs text-[var(--muted)]">
+                      <MapPin className="h-3 w-3" aria-hidden="true" />
+                      {entry.city}
+                    </span>
                   </div>
                   <Link
                     href={`/artisans/${entry.slug}`}
-                    className="block text-lg font-bold text-[var(--charcoal)] hover:text-[var(--clay-strong)]"
+                    className="font-display block text-lg font-semibold text-[var(--charcoal)] hover:text-[var(--clay-strong)]"
                   >
                     {entry.shopName}
                   </Link>
                 </div>
 
-                <dl className="space-y-1.5 rounded-xl bg-[var(--offwhite)] p-3 text-xs">
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-[var(--charcoal)]/70">Net Sales:</dt>
-                    <dd className="font-bold text-[var(--charcoal)]">{entry.salesBandLabel}</dd>
+                <dl className="divide-y divide-[var(--sand)] rounded-xl bg-[var(--offwhite)] px-3.5 py-2.5 text-xs">
+                  <div className="flex justify-between gap-2 pb-2">
+                    <dt className="text-[var(--muted)]">{t("leaderboard.salesHeader")}</dt>
+                    <dd className="font-bold tabular-nums text-[var(--charcoal)]">
+                      {entry.salesBandLabel}
+                    </dd>
                   </div>
-                  <div className="flex justify-between gap-2 border-t border-[var(--sand)] pt-1.5">
-                    <dt className="text-[var(--charcoal)]/70">Buyer Rating:</dt>
-                    <dd className="font-semibold text-[var(--charcoal)]">
-                      {entry.ratingAvg !== null
-                        ? `${entry.ratingAvg.toFixed(1)}★ (${entry.ratingCount})`
-                        : t("card.notEnoughReviews")}
+                  <div className="flex justify-between gap-2 pt-2">
+                    <dt className="text-[var(--muted)]">{t("artisan.customerRatingLabel")}</dt>
+                    <dd className="font-semibold tabular-nums text-[var(--charcoal)]">
+                      {entry.ratingAvg !== null ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Star
+                            className="h-3.5 w-3.5 fill-[var(--gold)] text-[var(--gold)]"
+                            aria-hidden="true"
+                          />
+                          {entry.ratingAvg.toFixed(1)} ({entry.ratingCount})
+                        </span>
+                      ) : (
+                        <span className="font-normal text-[var(--muted)]">
+                          {t("card.notEnoughReviews")}
+                        </span>
+                      )}
                     </dd>
                   </div>
                 </dl>
 
                 <Link
                   href={`/artisans/${entry.slug}`}
-                  className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "w-full")}
+                  className={cn(
+                    buttonVariants({ variant: "secondary", size: "sm" }),
+                    "w-full rounded-lg"
+                  )}
                 >
                   {t("card.viewShop")}
                 </Link>
@@ -275,20 +371,27 @@ export default async function HomePage() {
         <section aria-labelledby="new-artisans-heading">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
-              <h2 id="new-artisans-heading" className="text-2xl font-bold text-[var(--charcoal)]">
+              <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+                {t("home.makersEyebrow")}
+              </p>
+              <h2
+                id="new-artisans-heading"
+                className="font-display mt-1 text-2xl font-semibold text-[var(--charcoal)] sm:text-3xl"
+              >
                 {t("home.newArtisansTitle")}
               </h2>
-              <p className="text-sm text-[var(--charcoal)]/75">{t("home.newArtisansSubtitle")}</p>
+              <p className="mt-1 text-sm text-[var(--muted)]">{t("home.newArtisansSubtitle")}</p>
             </div>
             <Link
               href="/artisans"
-              className="text-sm font-semibold text-[var(--clay-strong)] hover:underline"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--clay-strong)] hover:underline"
             >
-              {t("home.viewAllArtisans")}
+              <span>{t("home.viewAllArtisans")}</span>
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {feed.newArtisans.map((artisan) => (
               <ArtisanCard key={artisan.id} artisan={artisan} variant="new-artisan" />
             ))}
@@ -296,43 +399,55 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Trust pillars */}
-      <section aria-labelledby="trust-heading">
-        <h2 id="trust-heading" className="text-2xl font-bold text-[var(--charcoal)]">
-          {t("home.trustTitle")}
-        </h2>
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
-          <article className="rounded-xl border border-[var(--sand-dark)] bg-white p-6">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--green)] text-white">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <h3 className="mt-4 text-lg font-semibold text-[var(--charcoal)]">
-              {t("home.trustVerifiedTitle")}
-            </h3>
-            <p className="mt-2 text-sm text-[var(--charcoal)]/80">{t("home.trustVerifiedBody")}</p>
-          </article>
+      {/* Architectural Ruled-Bento StageShow Trust Showcase */}
+      <section aria-labelledby="trust-heading" className="space-y-5">
+        <div className="max-w-2xl">
+          <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+            {t("home.trustEyebrow")}
+          </p>
+          <h2
+            id="trust-heading"
+            className="font-display mt-1 text-2xl font-semibold text-[var(--charcoal)] sm:text-3xl"
+          >
+            {t("home.trustTitle")}
+          </h2>
+          <p className="mt-1.5 text-sm text-[var(--muted)]">{t("home.trustSubtitle")}</p>
+        </div>
 
-          <article className="rounded-xl border border-[var(--sand-dark)] bg-white p-6">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--gold)] text-[var(--charcoal)]">
-              <Star className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <h3 className="mt-4 text-lg font-semibold text-[var(--charcoal)]">
-              {t("home.trustReviewsTitle")}
-            </h3>
-            <p className="mt-2 text-sm text-[var(--charcoal)]/80">{t("home.trustReviewsBody")}</p>
-          </article>
+        <CraftTrustBento />
+      </section>
 
-          <article className="rounded-xl border border-[var(--sand-dark)] bg-white p-6">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--clay)] text-white">
-              <Sparkles className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <h3 className="mt-4 text-lg font-semibold text-[var(--charcoal)]">
-              {t("home.trustTransparentTitle")}
-            </h3>
-            <p className="mt-2 text-sm text-[var(--charcoal)]/80">
-              {t("home.trustTransparentBody")}
+      {/* Maker Atelier Invitation */}
+      <section className="surface-atelier overflow-hidden rounded-3xl border border-[var(--sand-dark)]/80 p-6 sm:p-10">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+              {t("home.sellCtaEyebrow")}
             </p>
-          </article>
+            <h2 className="font-display mt-1.5 text-2xl font-semibold text-[var(--charcoal)] sm:text-3xl">
+              {t("home.sellCtaTitle")}
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--muted)] sm:text-base">
+              {t("home.sellCtaBody")}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-3">
+            <Link
+              href="/become-a-seller"
+              className={cn(buttonVariants({ variant: "primary" }), "rounded-full px-6")}
+            >
+              {t("nav.becomeSeller")}
+            </Link>
+            <Link
+              href="/how-rankings-work"
+              className={cn(
+                buttonVariants({ variant: "secondary" }),
+                "rounded-full bg-white/85 px-5"
+              )}
+            >
+              {t("home.howRankingsWork")}
+            </Link>
+          </div>
         </div>
       </section>
     </div>

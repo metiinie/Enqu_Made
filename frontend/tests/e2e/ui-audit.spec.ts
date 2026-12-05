@@ -12,7 +12,11 @@ async function captureScreen(page: Page, name: string) {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
     path: resolve(ARTIFACT_SCREENSHOTS, `${name}.png`),
-    fullPage: name.includes("seller") || name.includes("admin") || name.includes("checkout"),
+    fullPage:
+      name.includes("seller") ||
+      name.includes("admin") ||
+      name.includes("checkout") ||
+      name.includes("full"),
   });
 }
 
@@ -101,15 +105,40 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
       const stage = page.locator(".enku-stage .ss-stage").first();
       await expect(stage).toBeVisible();
       await expect(stage).toHaveAttribute("data-layout", vp.expectedStageLayout);
+      await expect(page.getByText("Server-verified ETB checkout.")).toBeVisible();
+      await expect(page.getByText("Human-reviewed studios")).toBeVisible();
       await assertNoHorizontalOverflow(page, `/ (${vp.name})`);
       if (vp.name === "mobile-360" || vp.name === "desktop-1280") {
         await captureScreen(page, `home-${vp.name}`);
+        await captureScreen(page, `home-full-${vp.name}`);
+      }
+
+      if (vp.name === "mobile-360") {
+        // Verify on-demand mobile search toggle >= 44px and zero overflow when open
+        const searchToggle = page.getByRole("button", { name: "Toggle search" });
+        const toggleBox = await searchToggle.boundingBox();
+        expect(toggleBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+        expect(toggleBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await searchToggle.click();
+        await expect(page.locator("#header-search-mobile")).toBeVisible();
+        await assertNoHorizontalOverflow(page, `/ mobile search open (${vp.name})`);
+        await searchToggle.click();
+
+        // Verify 2-column 360px product card + optimistic quantity stepper stays overflow-free
+        const firstAddBtn = page.getByRole("button", { name: "Add to cart" }).first();
+        await firstAddBtn.click();
+        await expect(page.getByRole("button", { name: "Increase cart quantity" }).first()).toBeVisible();
+        await assertNoHorizontalOverflow(page, `/ 360px 2-col card stepper`);
+        await page.getByRole("button", { name: "Decrease cart quantity" }).first().click();
       }
 
       for (const route of ["/shop", "/how-rankings-work", "/become-a-seller"]) {
         await page.goto(route);
         await expect(page.locator("h1").first()).toBeVisible();
         await assertNoHorizontalOverflow(page, `${route} (${vp.name})`);
+        if (route === "/shop" && (vp.name === "mobile-360" || vp.name === "desktop-1280")) {
+          await captureScreen(page, `shop-${vp.name}`);
+        }
       }
 
       await page.goto("/products/addis-terracotta-jebena");

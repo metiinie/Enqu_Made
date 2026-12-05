@@ -106,15 +106,68 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
     return qs ? `/shop?${qs}` : "/shop";
   }
 
+  function buildFilterHref(
+    omit: Partial<Record<"q" | "category" | "city" | "minEtb" | "maxEtb" | "inStock", boolean>>
+  ): string {
+    const next = new URLSearchParams();
+    if (q && !omit.q) next.set("q", q);
+    if (category && !omit.category) next.set("category", category);
+    if (city && !omit.city) next.set("city", city);
+    if (minEtb && !omit.minEtb) next.set("minEtb", minEtb);
+    if (maxEtb && !omit.maxEtb) next.set("maxEtb", maxEtb);
+    if (inStock && !omit.inStock) next.set("inStock", "true");
+    if (sort !== "newest") next.set("sort", sort);
+    const qs = next.toString();
+    return qs ? `/shop?${qs}` : "/shop";
+  }
+
+  const activeCategoryName = categories.find((c) => c.slug === category)?.name ?? category;
+  const activeChips: Array<{ key: string; label: string; href: string }> = [];
+  if (q) activeChips.push({ key: "q", label: `"${q}"`, href: buildFilterHref({ q: true }) });
+  if (category) {
+    activeChips.push({
+      key: "category",
+      label: activeCategoryName,
+      href: buildFilterHref({ category: true }),
+    });
+  }
+  if (city) activeChips.push({ key: "city", label: city, href: buildFilterHref({ city: true }) });
+  if (minEtb) {
+    activeChips.push({
+      key: "minEtb",
+      label: `≥ ETB ${minEtb}`,
+      href: buildFilterHref({ minEtb: true }),
+    });
+  }
+  if (maxEtb) {
+    activeChips.push({
+      key: "maxEtb",
+      label: `≤ ETB ${maxEtb}`,
+      href: buildFilterHref({ maxEtb: true }),
+    });
+  }
+  if (inStock) {
+    activeChips.push({
+      key: "inStock",
+      label: t("shop.inStockOnly"),
+      href: buildFilterHref({ inStock: true }),
+    });
+  }
+
   const hasPrev = page > 1;
   const hasNext = offset + productList.items.length < productList.total;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-10 space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-[var(--charcoal)]">{t("shop.title")}</h1>
-        <p className="mt-1 text-sm text-[var(--charcoal)]/75">{t("shop.subtitle")}</p>
-      </div>
+      <header className="border-b border-[var(--sand-dark)]/80 pb-5">
+        <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+          {t("home.curatedEyebrow")}
+        </p>
+        <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--charcoal)] sm:text-4xl">
+          {t("shop.title")}
+        </h1>
+        <p className="mt-1.5 max-w-xl text-sm text-[var(--muted)]">{t("shop.subtitle")}</p>
+      </header>
 
       {/* Fast 1-tap category pills for mobile discovery in under 3 taps */}
       {categories.length > 0 && (
@@ -122,7 +175,7 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
           <Link
             href={q ? `/shop?q=${encodeURIComponent(q)}` : "/shop"}
             className={cn(
-              "inline-flex min-h-11 items-center rounded-full px-4 text-xs font-semibold",
+              "inline-flex min-h-11 items-center rounded-full px-4 text-xs font-semibold transition-colors",
               !category
                 ? "bg-[var(--clay)] text-white"
                 : "bg-[var(--sand)] text-[var(--charcoal)] hover:bg-[var(--sand-dark)]"
@@ -140,7 +193,7 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
                 key={cat.id}
                 href={`/shop?${hrefParams.toString()}`}
                 className={cn(
-                  "inline-flex min-h-11 items-center rounded-full px-4 text-xs font-semibold",
+                  "inline-flex min-h-11 items-center rounded-full px-4 text-xs font-semibold transition-colors",
                   active
                     ? "bg-[var(--clay)] text-white"
                     : "bg-[var(--sand)] text-[var(--charcoal)] hover:bg-[var(--sand-dark)]"
@@ -154,16 +207,50 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
       )}
 
       <div className="flex flex-col gap-6 md:flex-row md:items-start">
-        <ShopFilters
-          categories={categories}
-          cities={cities}
-          current={{ q, category, city, minEtb, maxEtb, inStock, sort }}
-        />
-
-        <div className="min-w-0 flex-1 space-y-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--charcoal)]/70">
+        <div className="flex items-center justify-between gap-3 md:block">
+          <ShopFilters
+            categories={categories}
+            cities={cities}
+            current={{ q, category, city, minEtb, maxEtb, inStock, sort }}
+          />
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)] md:hidden">
             {t("shop.resultsCount", { total: productList.total })}
           </p>
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="hidden text-xs font-semibold uppercase tracking-wider text-[var(--muted)] md:block">
+              {t("shop.resultsCount", { total: productList.total })}
+            </p>
+
+            {activeChips.length > 0 && (
+              <div
+                aria-label={t("shop.activeFiltersLabel")}
+                className="flex flex-wrap items-center gap-2"
+              >
+                {activeChips.map((chip) => (
+                  <Link
+                    key={chip.key}
+                    href={chip.href}
+                    aria-label={t("shop.removeFilterAria", { label: chip.label })}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--sand-dark)] bg-white px-3.5 text-xs font-semibold text-[var(--charcoal)] transition-colors hover:border-[var(--clay-strong)] hover:bg-[var(--sand)]"
+                  >
+                    <span>{chip.label}</span>
+                    <span aria-hidden="true" className="text-[var(--muted)]">
+                      ×
+                    </span>
+                  </Link>
+                ))}
+                <Link
+                  href="/shop"
+                  className="inline-flex min-h-11 items-center px-2 text-xs font-semibold text-[var(--clay-strong)] hover:underline"
+                >
+                  {t("shop.clearFilters")}
+                </Link>
+              </div>
+            )}
+          </div>
 
           {loadError ? (
             <div
@@ -174,14 +261,14 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
             </div>
           ) : productList.items.length === 0 ? (
             <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-10 text-center space-y-4">
-              <p className="text-sm text-[var(--charcoal)]/75">{t("shop.empty")}</p>
+              <p className="text-sm text-[var(--muted)]">{t("shop.empty")}</p>
               <Link href="/shop" className={cn(buttonVariants({ variant: "secondary" }))}>
                 {t("shop.clearFilters")}
               </Link>
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
                 {productList.items.map((prod) => (
                   <ProductCard key={prod.id} product={prod} />
                 ))}

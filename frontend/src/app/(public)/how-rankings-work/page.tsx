@@ -10,11 +10,18 @@ export const metadata: Metadata = {
 export default function HowRankingsWorkPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:py-14 space-y-6">
-      <h1 className="text-3xl font-bold text-[var(--charcoal)]">{t("footer.howRankingsWork")}</h1>
-      <p className="text-base text-[var(--charcoal)]/85">
-        Enku Made ranks artisans transparently using verified marketplace transactions. Paid
-        promotions never affect leaderboard positions.
-      </p>
+      <header>
+        <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+          {t("home.leaderboardEyebrow")}
+        </p>
+        <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--charcoal)] sm:text-4xl">
+          {t("footer.howRankingsWork")}
+        </h1>
+        <p className="mt-2 text-base text-[var(--muted)]">
+          Enku Made ranks artisans transparently using verified marketplace transactions. Paid
+          promotions never affect leaderboard positions.
+        </p>
+      </header>
 
       <RankingsFlowStage />
 

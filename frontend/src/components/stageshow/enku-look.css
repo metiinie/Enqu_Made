@@ -1,5 +1,5 @@
-/* Enku Made design look for StageShow canvases.
- * Maps StageShow --ss-* tokens to Enku Made design system CSS variables
+/* Enku Made design look & StageShow compositions.
+ * Maps StageShow --ss-* tokens to Enku Made CSS custom properties
  * defined in app/globals.css without raw hex color literals.
  */
 
@@ -11,8 +11,8 @@
   --ss-canvas: var(--offwhite);
   --ss-surface: white;
   --ss-raised: white;
-  --ss-chrome: var(--sand);
-  --ss-well: color-mix(in srgb, var(--sand) 65%, white);
+  --ss-chrome: color-mix(in srgb, var(--sand) 75%, white);
+  --ss-well: color-mix(in srgb, var(--sand) 72%, white);
   --ss-text: var(--muted);
   --ss-text-strong: var(--charcoal);
   --ss-text-faint: color-mix(in srgb, var(--muted) 82%, transparent);
@@ -26,10 +26,10 @@
   --ss-ink-4: color-mix(in srgb, var(--charcoal) 14%, transparent);
   --ss-ink-5: color-mix(in srgb, var(--charcoal) 22%, transparent);
   --ss-fill: var(--sand-dark);
-  --ss-success-text: var(--green);
+  --ss-success-text: var(--green-strong);
   --ss-success-soft: color-mix(in srgb, var(--green) 14%, transparent);
-  --ss-warning-text: var(--gold);
-  --ss-warning-soft: color-mix(in srgb, var(--gold) 15%, transparent);
+  --ss-warning-text: var(--charcoal);
+  --ss-warning-soft: color-mix(in srgb, var(--gold) 24%, transparent);
   --ss-radius-window: 14px;
   --ss-radius-card: 12px;
   --ss-radius-chip: 999px;
@@ -37,35 +37,289 @@
 
 .enku-stage .ss-stage .ss-ground {
   --ss-orb-1: var(--sand-dark);
-  --ss-orb-2: color-mix(in srgb, var(--clay) 32%, var(--sand));
-  --ss-orb-3: color-mix(in srgb, var(--gold) 24%, var(--offwhite));
+  --ss-orb-2: color-mix(in srgb, var(--clay) 26%, var(--sand));
+  --ss-orb-3: color-mix(in srgb, var(--gold) 20%, var(--offwhite));
   --ss-ground-radius: 16px;
 }
 
-/* Warm terracotta/sand artboard accents scoped under .enku-stage */
+/* Architectural woven well for Corner-Bleed Hero Stage */
+.enku-hero-well .ss-stage {
+  overflow: hidden;
+  border-radius: 18px;
+  background:
+    radial-gradient(
+      90% 85% at 15% 10%,
+      color-mix(in srgb, var(--offwhite) 85%, transparent) 0%,
+      transparent 70%
+    ),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--sand-dark) 55%, var(--offwhite)) 0%,
+      color-mix(in srgb, var(--sand-dark) 88%, var(--sand)) 100%
+    );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--charcoal) 10%, transparent);
+}
+
+.enku-hero-well .enku-hero-win {
+  box-shadow: var(--ss-shadow-hero);
+}
+
+.enku-hero-well .enku-hero-satellite {
+  background: var(--ss-surface);
+  border-radius: 13px;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--charcoal) 10%, transparent),
+    var(--ss-shadow-satellite);
+}
+
+/* Warm terracotta/sand artboard swatches scoped under .enku-stage */
 .enku-stage .enku-ss-swatch--clay {
   background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--clay) 26%, var(--sand)),
-    color-mix(in srgb, var(--clay-dark) 18%, var(--offwhite))
+    145deg,
+    color-mix(in srgb, var(--clay) 24%, var(--sand)),
+    color-mix(in srgb, var(--clay-dark) 14%, var(--offwhite))
   );
-  border: 1px solid color-mix(in srgb, var(--clay) 25%, transparent);
+  border: 1px solid color-mix(in srgb, var(--clay) 24%, transparent);
 }
 
 .enku-stage .enku-ss-swatch--green {
   background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--green) 22%, var(--sand)),
-    color-mix(in srgb, var(--green) 10%, var(--offwhite))
+    145deg,
+    color-mix(in srgb, var(--green) 20%, var(--sand)),
+    color-mix(in srgb, var(--green) 8%, var(--offwhite))
   );
-  border: 1px solid color-mix(in srgb, var(--green) 24%, transparent);
+  border: 1px solid color-mix(in srgb, var(--green) 22%, transparent);
 }
 
 .enku-stage .enku-ss-swatch--gold {
   background: linear-gradient(
-    135deg,
+    145deg,
     color-mix(in srgb, var(--gold) 24%, var(--sand)),
-    color-mix(in srgb, var(--sand-dark) 70%, white)
+    color-mix(in srgb, var(--sand-dark) 72%, white)
   );
   border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
+}
+
+/* ---------------- Architectural Ruled Bento (inspired by examples/ruled-bento) ---------------- */
+
+.enku-bento {
+  --eb-pad: 24px;
+  --eb-rule: var(--sand-dark);
+  --eb-cell: white;
+  --eb-cell-alt: color-mix(in srgb, var(--offwhite) 85%, white);
+  --eb-panel: var(--offwhite);
+  --eb-panel-edge: color-mix(in srgb, var(--charcoal) 10%, transparent);
+  container-type: inline-size;
+  box-sizing: border-box;
+}
+
+.enku-bento .eb-grid {
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--eb-rule);
+  border-radius: 20px;
+  background: var(--eb-rule);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 360px 230px 300px 310px;
+  grid-template-areas:
+    "escrow"
+    "stat"
+    "regions"
+    "fairness";
+}
+
+@container (min-width: 620px) {
+  .enku-bento .eb-grid {
+    --eb-pad: 26px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 350px 280px 290px;
+    grid-template-areas:
+      "escrow escrow"
+      "stat regions"
+      "fairness fairness";
+  }
+}
+
+@container (min-width: 920px) {
+  .enku-bento .eb-grid {
+    --eb-pad: 28px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: 350px 300px;
+    grid-template-areas:
+      "escrow escrow stat"
+      "regions fairness fairness";
+  }
+}
+
+.enku-bento .eb-cell {
+  position: relative;
+  overflow: hidden;
+  background: var(--eb-cell);
+}
+
+.enku-bento .eb-cell--escrow {
+  grid-area: escrow;
+}
+
+.enku-bento .eb-cell--stat {
+  grid-area: stat;
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--sand) 65%, white) 0%,
+    color-mix(in srgb, var(--sand) 92%, var(--offwhite)) 100%
+  );
+}
+
+.enku-bento .eb-cell--regions {
+  grid-area: regions;
+  background: var(--eb-cell-alt);
+}
+
+.enku-bento .eb-cell--fairness {
+  grid-area: fairness;
+}
+
+.enku-bento .eb-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 460px;
+  margin: 0;
+  padding: 24px var(--eb-pad) 0;
+  font-size: 15px;
+  line-height: 1.48;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.enku-bento .eb-copy b {
+  font-weight: 700;
+  color: var(--charcoal);
+}
+
+.enku-bento .eb-picture {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+}
+
+.enku-bento .eb-stage .ss-stage {
+  overflow: hidden;
+  background: transparent;
+}
+
+.enku-bento .eb-escrow-win {
+  position: absolute;
+  top: 14px;
+  left: var(--eb-pad);
+  width: calc(100% + 28px);
+  height: 260px;
+  box-shadow: var(--ss-shadow-hero);
+}
+
+.enku-bento .eb-meter {
+  position: relative;
+  flex: 1 1 120px;
+  min-width: 48px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--sand);
+}
+
+.enku-bento .eb-meter .ss-meter__fill {
+  background: var(--green);
+  transition-duration: 900ms;
+}
+
+/* Regions network map */
+.enku-bento .eb-map {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    circle at center,
+    color-mix(in srgb, var(--charcoal) 14%, transparent) 1px,
+    transparent 1.4px
+  );
+  background-size: 14px 14px;
+  -webkit-mask-image: radial-gradient(78% 82% at 50% 55%, black 52%, transparent 100%);
+  mask-image: radial-gradient(78% 82% at 50% 55%, black 52%, transparent 100%);
+}
+
+.enku-bento .eb-arc {
+  fill: none;
+  stroke: color-mix(in srgb, var(--charcoal) 14%, transparent);
+  stroke-width: 1.1;
+}
+
+.enku-bento .eb-arc--lit {
+  fill: none;
+  stroke: var(--clay);
+  stroke-width: 1.5;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 850ms cubic-bezier(0.45, 0, 0.2, 1);
+  transition-delay: calc(var(--i) * 90ms);
+}
+
+.enku-bento .eb-map[data-on] .eb-arc--lit {
+  stroke-dashoffset: 0;
+}
+
+.enku-bento .eb-node {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 23px;
+  padding: 0 8px 0 7px;
+  border-radius: 999px;
+  background: white;
+  box-shadow:
+    0 1px 3px color-mix(in srgb, var(--charcoal) 10%, transparent),
+    inset 0 0 0 1px var(--eb-panel-edge);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--charcoal);
+  white-space: nowrap;
+  transform: translate(-12px, -50%);
+}
+
+.enku-bento .eb-node__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--sand-dark);
+  transition: background-color 260ms ease;
+  transition-delay: calc(var(--i) * 90ms + 550ms);
+}
+
+.enku-bento .eb-map[data-on] .eb-node__dot {
+  background: var(--clay);
+}
+
+.enku-bento .eb-node[data-primary] {
+  background: var(--charcoal);
+  color: white;
+}
+
+.enku-bento .eb-node[data-primary] .eb-node__dot {
+  background: var(--gold);
+}
+
+/* Fairness dual-track panel */
+.enku-bento .eb-fair-panel {
+  position: absolute;
+  top: 12px;
+  left: var(--eb-pad);
+  right: var(--eb-pad);
+  bottom: -14px;
+  padding: 16px 18px;
+  border-radius: 14px 14px 0 0;
+  background: var(--eb-panel);
+  box-shadow:
+    inset 0 0 0 1px var(--eb-panel-edge),
+    var(--ss-shadow-ground);
 }

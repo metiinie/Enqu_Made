@@ -36,7 +36,38 @@
   --color-green-strong: var(--green-strong);
   --color-danger: var(--danger);
   --color-focus: var(--focus);
+  --font-display: "Fraunces", "Noto Sans Ethiopic", Georgia, "Times New Roman", serif;
   --font-sans: "Noto Sans", "Noto Sans Ethiopic", system-ui, -apple-system, sans-serif;
+}
+
+.font-display {
+  font-family: "Fraunces", "Noto Sans Ethiopic", Georgia, "Times New Roman", serif;
+  letter-spacing: -0.022em;
+}
+
+.tibeb-rule {
+  height: 3px;
+  width: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--clay) 0px,
+    var(--clay) 14px,
+    var(--gold) 14px,
+    var(--gold) 22px,
+    var(--green) 22px,
+    var(--green) 30px,
+    var(--sand-dark) 30px,
+    var(--sand-dark) 38px
+  );
+}
+
+.surface-atelier {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--sand) 72%, white) 0%,
+    var(--sand) 56%,
+    color-mix(in srgb, var(--sand-dark) 50%, var(--sand)) 100%
+  );
 }
 
 html {

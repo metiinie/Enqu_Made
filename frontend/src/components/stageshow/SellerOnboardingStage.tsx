@@ -151,20 +151,22 @@ export function SellerOnboardingStage() {
           }
 
           return (
-            <div
-              style={{
-                position: "absolute",
-                inset: "18px 20px",
-              }}
-            >
+            <>
               <Window
                 title={t("stageshow.sellerWindowTitle")}
                 chrome="native"
-                style={{ width: 410, height: 260 }}
+                style={{
+                  position: "absolute",
+                  left: 24,
+                  top: 22,
+                  width: 436,
+                  height: 320,
+                  boxShadow: "var(--ss-shadow-hero)",
+                }}
               >
                 <div
                   style={{
-                    padding: 16,
+                    padding: "16px 36px 20px 16px",
                     display: "flex",
                     flexDirection: "column",
                     gap: 12,
@@ -201,6 +203,7 @@ export function SellerOnboardingStage() {
                         margin: 0,
                         fontSize: 22,
                         fontWeight: 700,
+                        fontVariantNumeric: "tabular-nums",
                         color: "var(--ss-text-strong)",
                       }}
                     >
@@ -236,13 +239,13 @@ export function SellerOnboardingStage() {
               <div
                 style={{
                   position: "absolute",
-                  right: 6,
-                  top: 20,
+                  right: 22,
+                  top: 28,
                   zIndex: 2,
                 }}
               >
                 <Phone
-                  width={200}
+                  width={212}
                   frame="silver"
                   dark
                   wallpaper="linear-gradient(170deg, var(--clay-dark) 0%, var(--charcoal) 100%)"
@@ -265,7 +268,7 @@ export function SellerOnboardingStage() {
                   </LockScreen>
                 </Phone>
               </div>
-            </div>
+            </>
           );
         }}
       </Stage>

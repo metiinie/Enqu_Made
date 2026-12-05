@@ -25,18 +25,21 @@ export function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="mt-16 border-t border-[var(--sand-dark)] bg-[var(--sand)] text-[var(--charcoal)]">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-3">
-        <div>
-          <p className="text-lg font-bold">{t("brand.name")}</p>
-          <p className="mt-2 max-w-xs text-sm text-[var(--charcoal)]/80">{t("brand.tagline")}</p>
+    <footer className="mt-20 bg-[var(--sand)] text-[var(--charcoal)]">
+      <div className="tibeb-rule" aria-hidden="true" />
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <p className="font-display text-2xl font-semibold tracking-tight">{t("brand.name")}</p>
+          <p className="mt-2 max-w-sm text-sm leading-relaxed text-[var(--muted)]">
+            {t("brand.tagline")} — {t("home.trustSubtitle")}
+          </p>
         </div>
 
-        <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--charcoal)]/75">
+        <div className="lg:col-span-3">
+          <h2 className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">
             Marketplace
           </h2>
-          <ul className="mt-3 space-y-2 text-sm">
+          <ul className="mt-3.5 space-y-2.5 text-sm">
             {marketplaceLinks.map((item) => (
               <li key={item.href}>
                 <Link href={item.href} className="hover:text-[var(--clay-strong)] hover:underline">
@@ -47,11 +50,11 @@ export function SiteFooter() {
           </ul>
         </div>
 
-        <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--charcoal)]/75">
+        <div className="lg:col-span-4">
+          <h2 className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">
             Policies & Help
           </h2>
-          <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          <ul className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
             {policyLinks.map((item) => (
               <li key={item.href}>
                 <Link href={item.href} className="hover:text-[var(--clay-strong)] hover:underline">
@@ -64,7 +67,7 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-[var(--charcoal)]/10 px-4 py-4">
-        <p className="mx-auto max-w-6xl text-xs text-[var(--charcoal)]/75">
+        <p className="mx-auto max-w-6xl text-xs text-[var(--muted)]">
           {t("footer.copyright", { year })}
         </p>
       </div>

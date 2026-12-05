@@ -57,7 +57,7 @@ export default async function ArtisanShopPage({ params }: ArtisanShopPageProps) 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12 space-y-10">
       {/* Header banner */}
-      <section className="overflow-hidden rounded-2xl border border-[var(--sand-dark)] bg-white">
+      <section className="overflow-hidden rounded-3xl border border-[var(--sand-dark)]/85 bg-white">
         {artisan.coverImageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -66,7 +66,9 @@ export default async function ArtisanShopPage({ params }: ArtisanShopPageProps) 
             className="h-44 w-full object-cover sm:h-56"
           />
         ) : (
-          <div className="h-28 w-full bg-[var(--sand)]" />
+          <div className="surface-atelier relative h-28 w-full">
+            <div className="tibeb-rule absolute inset-x-0 bottom-0" aria-hidden="true" />
+          </div>
         )}
 
         <div className="p-6 sm:p-8">
@@ -96,7 +98,9 @@ export default async function ArtisanShopPage({ params }: ArtisanShopPageProps) 
                 ))}
               </div>
 
-              <h1 className="mt-2 text-3xl font-bold text-[var(--charcoal)]">{artisan.shopName}</h1>
+              <h1 className="font-display mt-2 text-3xl font-semibold text-[var(--charcoal)] sm:text-4xl">
+                {artisan.shopName}
+              </h1>
 
               <p className="mt-1 inline-flex items-center gap-1 text-sm text-[var(--charcoal)]/75">
                 <MapPin className="h-4 w-4" aria-hidden="true" />
@@ -164,16 +168,19 @@ export default async function ArtisanShopPage({ params }: ArtisanShopPageProps) 
 
       {/* Published products */}
       <section aria-labelledby="shop-products-heading" className="space-y-4">
-        <h2 id="shop-products-heading" className="text-2xl font-bold text-[var(--charcoal)]">
+        <h2
+          id="shop-products-heading"
+          className="font-display text-2xl font-semibold text-[var(--charcoal)] sm:text-3xl"
+        >
           {t("artisan.productsHeading")}
         </h2>
 
         {artisan.products.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-8 text-center text-sm text-[var(--charcoal)]/75">
+          <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-8 text-center text-sm text-[var(--muted)]">
             {t("shop.empty")}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
             {artisan.products.map((prod) => (
               <ProductCard key={prod.id} product={prod} />
             ))}

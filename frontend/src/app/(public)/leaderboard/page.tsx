@@ -62,26 +62,32 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12 space-y-10">
       {/* Header & Transparency Link */}
-      <header className="rounded-2xl bg-[var(--sand)] p-6 sm:p-10 space-y-4">
+      <header className="surface-atelier rounded-3xl border border-[var(--sand-dark)]/80 p-6 sm:p-10 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl space-y-2">
-            <h1 className="text-3xl font-bold text-[var(--charcoal)] sm:text-4xl">
+            <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+              {t("home.leaderboardEyebrow")}
+            </p>
+            <h1 className="font-display text-3xl font-semibold text-[var(--charcoal)] sm:text-4xl">
               {t("leaderboard.title")}
             </h1>
-            <p className="text-sm text-[var(--charcoal)]/85 sm:text-base">
+            <p className="text-sm text-[var(--muted)] sm:text-base">
               {t("leaderboard.subtitle")}
             </p>
           </div>
           <Link
             href="/how-rankings-work"
-            className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+            className={cn(
+              buttonVariants({ variant: "secondary", size: "sm" }),
+              "rounded-full bg-white/85 px-4"
+            )}
           >
             {t("footer.howRankingsWork")}
           </Link>
         </div>
 
         {/* EAT Period Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/80 px-4 py-3 text-xs text-[var(--charcoal)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/85 px-4 py-3 text-xs text-[var(--charcoal)]">
           <span>
             <strong>Period window:</strong>{" "}
             {board.period === "ALL_TIME"

@@ -262,7 +262,9 @@ export function CartView() {
       <OrderFlowSteps current="cart" />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold text-[var(--charcoal)]">{t("cart.title")}</h1>
+        <h1 className="font-display text-3xl font-semibold text-[var(--charcoal)]">
+          {t("cart.title")}
+        </h1>
         {cart.items.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/shop" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>

@@ -20,7 +20,7 @@ export function ArtisanCard({
     .join("");
 
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-[var(--sand-dark)] bg-white p-5">
+    <article className="flex flex-col justify-between rounded-2xl border border-[var(--sand-dark)]/85 bg-white p-5 transition-shadow hover:shadow-md">
       <div>
         <div className="flex items-start gap-3.5">
           {artisan.profileImageUrl ? (
@@ -29,12 +29,12 @@ export function ArtisanCard({
               src={artisan.profileImageUrl}
               alt={artisan.shopName}
               loading="lazy"
-              className="h-14 w-14 shrink-0 rounded-full object-cover"
+              className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-[var(--sand)]"
             />
           ) : (
             <div
               aria-hidden="true"
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--sand)] text-base font-bold text-[var(--charcoal)]"
+              className="surface-atelier flex h-14 w-14 shrink-0 items-center justify-center rounded-full font-display text-base font-semibold text-[var(--charcoal)]"
             >
               {initials}
             </div>
@@ -45,7 +45,7 @@ export function ArtisanCard({
               {variant === "directory" && artisan.rank !== null && artisan.rank !== undefined ? (
                 <span
                   title="Ranked by verified, paid, delivered net sales"
-                  className="rounded-full bg-[var(--gold)] px-2.5 py-0.5 text-xs font-bold text-[var(--charcoal)]"
+                  className="rounded-full bg-[var(--gold)] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[var(--charcoal)]"
                 >
                   Rank #{artisan.rank}
                 </span>
@@ -63,13 +63,13 @@ export function ArtisanCard({
               )}
             </div>
 
-            <h3 className="mt-1.5 truncate text-lg font-bold text-[var(--charcoal)]">
+            <h3 className="font-display mt-1.5 truncate text-lg font-semibold text-[var(--charcoal)]">
               <Link href={`/artisans/${artisan.slug}`} className="hover:text-[var(--clay-strong)]">
                 {artisan.shopName}
               </Link>
             </h3>
 
-            <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-[var(--charcoal)]/75">
+            <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-[var(--muted)]">
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
               {artisan.city}
             </p>

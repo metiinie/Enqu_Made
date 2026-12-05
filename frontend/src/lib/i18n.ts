@@ -577,6 +577,50 @@ const enMessages = {
   "checkout.trustBanner": "Amounts are computed server-side in ETB. Stock reserves on submit and releases automatically if payment is cancelled.",
   "checkout.retryVerifyBtn": "Re-check payment status",
   "checkout.receiptSummaryHeading": "Order Receipt Summary",
+  "nav.searchToggle": "Toggle search",
+  "home.curatedEyebrow": "Curated Atelier",
+  "home.makersEyebrow": "Ethiopian Workshops",
+  "home.leaderboardEyebrow": "Verified EAT Ledger",
+  "home.trustEyebrow": "Marketplace Integrity",
+  "home.trustSubtitle":
+    "Every transaction, maker studio, and leaderboard rank is backed by server-verified rules.",
+  "home.fullLeaderboard": "Full leaderboard",
+  "home.sellCtaEyebrow": "For Ethiopian Makers & Collectives",
+  "home.sellCtaTitle": "Open your verified artisan studio on Enku Made.",
+  "home.sellCtaBody":
+    "Present your craft story, receive server-verified ETB settlements, and earn transparent East Africa Time rankings.",
+  "shop.activeFiltersLabel": "Active filters",
+  "shop.removeFilterAria": "Remove filter {label}",
+  "card.handmadeOrigin": "Handmade · {city}",
+  "product.provenanceHeading": "Atelier Specifications & Provenance",
+  "product.fulfilmentLabel": "Fulfilment",
+  "product.leadTimeLabel": "Preparation",
+  "stageshow.bentoEscrowTitle": "Server-verified ETB checkout.",
+  "stageshow.bentoEscrowBody":
+    "Item totals, delivery zones, and Chapa escrow lock on the backend before payment.",
+  "stageshow.bentoEscrowAria":
+    "StageShow illustration of server-computed Birr checkout and Chapa escrow protection",
+  "stageshow.bentoEscrowWindow": "Checkout · Server Quote",
+  "stageshow.bentoEscrowItem": "Dorze Cotton Gabi",
+  "stageshow.bentoEscrowDelivery": "Zone 1 Addis delivery",
+  "stageshow.bentoEscrowTotal": "Verified total",
+  "stageshow.bentoEscrowBadge": "Held in escrow",
+  "stageshow.bentoStatLead": "Human-reviewed studios",
+  "stageshow.bentoStatLabel":
+    "Every shop is vetted by our team before publishing a single handmade piece.",
+  "stageshow.bentoRegionsTitle": "Crafted across Ethiopia.",
+  "stageshow.bentoRegionsBody":
+    "Independent workshops from highland looms to regional pottery kilns.",
+  "stageshow.bentoRegionsAria":
+    "Network diagram connecting Addis Ababa with Ethiopian artisan cities",
+  "stageshow.bentoFairTitle": "Sales rank never mixes with ratings.",
+  "stageshow.bentoFairBody":
+    "Paid promotions never affect rank; verified buyer stars stay independent.",
+  "stageshow.bentoFairAria":
+    "StageShow comparison of East Africa Time net sales rank and separate verified buyer star ratings",
+  "stageshow.bentoFairTrackSales": "Delivered net sales (EAT)",
+  "stageshow.bentoFairTrackReviews": "Verified buyer reviews",
+  "stageshow.bentoFairIndependent": "Strictly separate",
 } as const;
 
 export type MessageKey = keyof typeof enMessages;
