@@ -49,39 +49,44 @@ function VerifyEmailContent() {
 
   return (
     <div className="mx-auto max-w-md px-4 py-14">
-      <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 sm:p-8 space-y-5 text-center">
-        <h1 className="text-2xl font-bold text-[var(--charcoal)]">{t("auth.verifyEmailTitle")}</h1>
+      <div className="overflow-hidden rounded-3xl border border-[var(--sand-dark)]/85 bg-white shadow-xs">
+        <div className="tibeb-rule" aria-hidden="true" />
+        <div className="space-y-5 p-6 text-center sm:p-8">
+          <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
+            {t("auth.verifyEmailTitle")}
+          </h1>
 
-        {state === "verifying" && (
-          <p className="text-sm text-[var(--muted)]" aria-live="polite">
-            {message}
-          </p>
-        )}
+          {state === "verifying" && (
+            <p className="text-sm text-[var(--muted)]" aria-live="polite">
+              {message}
+            </p>
+          )}
 
-        {state === "success" && (
-          <div className="space-y-4" role="status" aria-live="polite">
-            <CheckCircle2 className="mx-auto h-10 w-10 text-[var(--green)]" aria-hidden="true" />
-            <p className="text-sm text-[var(--charcoal)]">{message}</p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <Link href="/shop" className={cn(buttonVariants({ variant: "primary" }))}>
-                {t("home.exploreShop")}
-              </Link>
+          {state === "success" && (
+            <div className="space-y-4" role="status" aria-live="polite">
+              <CheckCircle2 className="mx-auto h-10 w-10 text-[var(--green)]" aria-hidden="true" />
+              <p className="text-sm text-[var(--charcoal)]">{message}</p>
+              <div className="flex flex-wrap justify-center gap-3">
+                <Link href="/shop" className={cn(buttonVariants({ variant: "primary" }))}>
+                  {t("home.exploreShop")}
+                </Link>
+                <Link href="/account" className={cn(buttonVariants({ variant: "secondary" }))}>
+                  {t("nav.account")}
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {state === "error" && (
+            <div className="space-y-4" role="alert">
+              <AlertTriangle className="mx-auto h-10 w-10 text-[var(--danger)]" aria-hidden="true" />
+              <p className="text-sm text-[var(--danger)]">{message}</p>
               <Link href="/account" className={cn(buttonVariants({ variant: "secondary" }))}>
                 {t("nav.account")}
               </Link>
             </div>
-          </div>
-        )}
-
-        {state === "error" && (
-          <div className="space-y-4" role="alert">
-            <AlertTriangle className="mx-auto h-10 w-10 text-[var(--danger)]" aria-hidden="true" />
-            <p className="text-sm text-[var(--danger)]">{message}</p>
-            <Link href="/account" className={cn(buttonVariants({ variant: "secondary" }))}>
-              {t("nav.account")}
-            </Link>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

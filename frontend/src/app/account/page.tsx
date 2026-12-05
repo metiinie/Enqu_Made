@@ -38,65 +38,76 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
         </div>
       )}
 
-      <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-[var(--charcoal)]">{t("account.title")}</h1>
-            <p className="mt-1 text-base font-medium text-[var(--charcoal)]">{user.name}</p>
+      <div className="overflow-hidden rounded-3xl border border-[var(--sand-dark)]/85 bg-white shadow-xs">
+        <div className="tibeb-rule" aria-hidden="true" />
+        <div className="p-6 sm:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+                {t("brand.name")}
+              </p>
+              <h1 className="font-display mt-1 text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
+                {t("account.title")}
+              </h1>
+              <p className="mt-1 text-base font-medium text-[var(--charcoal)]">{user.name}</p>
+            </div>
+            <SignOutButton />
           </div>
-          <SignOutButton />
-        </div>
 
-        <dl className="mt-6 grid gap-4 border-t border-[var(--sand)] pt-6 sm:grid-cols-3">
-          <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--charcoal)]/65">
-              {t("account.emailLabel")}
-            </dt>
-            <dd className="mt-1 text-sm text-[var(--charcoal)]">{user.email}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--charcoal)]/65">
-              {t("account.phoneLabel")}
-            </dt>
-            <dd className="mt-1 text-sm text-[var(--charcoal)]">
-              {user.phone ?? t("account.phoneEmpty")}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--charcoal)]/65">
-              {t("account.roleLabel")}
-            </dt>
-            <dd className="mt-1 inline-flex rounded-full bg-[var(--sand)] px-3 py-0.5 text-xs font-semibold text-[var(--charcoal)]">
-              {user.role}
-            </dd>
-          </div>
-        </dl>
+          <dl className="mt-6 grid gap-4 border-t border-[var(--sand)] pt-6 sm:grid-cols-3">
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                {t("account.emailLabel")}
+              </dt>
+              <dd className="mt-1 text-sm text-[var(--charcoal)]">{user.email}</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                {t("account.phoneLabel")}
+              </dt>
+              <dd className="mt-1 text-sm text-[var(--charcoal)]">
+                {user.phone ?? t("account.phoneEmpty")}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                {t("account.roleLabel")}
+              </dt>
+              <dd className="mt-1 inline-flex rounded-full bg-[var(--sand)] px-3 py-0.5 text-xs font-semibold text-[var(--charcoal)]">
+                {user.role}
+              </dd>
+            </div>
+          </dl>
 
-        <AccountProfileForm initialName={user.name} initialPhone={user.phone ?? ""} />
+          <AccountProfileForm initialName={user.name} initialPhone={user.phone ?? ""} />
 
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link href="/account/orders" className={cn(buttonVariants({ variant: "primary" }))}>
-            {t("orders.title")}
-          </Link>
-          <Link href="/cart" className={cn(buttonVariants({ variant: "secondary" }))}>
-            {t("nav.cart")}
-          </Link>
-          <Link href="/account/addresses" className={cn(buttonVariants({ variant: "secondary" }))}>
-            {t("addresses.title")}
-          </Link>
-          <Link href="/account/wishlist" className={cn(buttonVariants({ variant: "secondary" }))}>
-            {t("wishlist.title")}
-          </Link>
-          {user.role === "SELLER" && (
-            <Link href="/seller" className={cn(buttonVariants({ variant: "primary" }))}>
-              {t("nav.sellerDashboard")}
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/account/orders" className={cn(buttonVariants({ variant: "primary" }))}>
+              {t("orders.title")}
             </Link>
-          )}
-          {user.role === "ADMIN" && (
-            <Link href="/admin" className={cn(buttonVariants({ variant: "primary" }))}>
-              {t("nav.adminDashboard")}
+            <Link href="/cart" className={cn(buttonVariants({ variant: "secondary" }))}>
+              {t("nav.cart")}
             </Link>
-          )}
+            <Link
+              href="/account/addresses"
+              className={cn(buttonVariants({ variant: "secondary" }))}
+            >
+              {t("addresses.title")}
+            </Link>
+            <Link href="/account/wishlist" className={cn(buttonVariants({ variant: "secondary" }))}>
+              {t("wishlist.title")}
+            </Link>
+            {user.role === "SELLER" && (
+              <Link href="/seller" className={cn(buttonVariants({ variant: "primary" }))}>
+                {t("nav.sellerDashboard")}
+              </Link>
+            )}
+            {user.role === "ADMIN" && (
+              <Link href="/admin" className={cn(buttonVariants({ variant: "primary" }))}>
+                {t("nav.adminDashboard")}
+              </Link>
+            )}
+          </div>
         </div>
       </div>
 

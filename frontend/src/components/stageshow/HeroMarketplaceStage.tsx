@@ -485,6 +485,7 @@ export function HeroMarketplaceStage() {
                             data-target="add-btn"
                             variant={s.added ? "secondary" : "primary"}
                             size="medium"
+                            style={{ whiteSpace: "nowrap", flexShrink: 0 }}
                             icon={
                               s.added ? (
                                 <Check size={12} aria-hidden="true" />

@@ -68,7 +68,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
             <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
               {t("home.leaderboardEyebrow")}
             </p>
-            <h1 className="font-display text-3xl font-semibold text-[var(--charcoal)] sm:text-4xl">
+            <h1 className="font-display text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
               {t("leaderboard.title")}
             </h1>
             <p className="text-sm text-[var(--muted)] sm:text-base">
@@ -120,9 +120,9 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
                 href={buildHref({ period: tab.key })}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold transition-colors",
+                  "inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold transition-colors",
                   active
-                    ? "bg-[var(--clay)] text-white"
+                    ? "bg-[var(--forest)] text-white"
                     : "bg-[var(--sand)] text-[var(--charcoal)] hover:bg-[var(--sand-dark)]"
                 )}
               >

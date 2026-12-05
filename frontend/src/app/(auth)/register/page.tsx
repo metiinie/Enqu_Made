@@ -187,12 +187,20 @@ function RegisterForm() {
 export default function RegisterPage() {
   return (
     <div className="mx-auto max-w-md px-4 py-10 sm:py-16">
-      <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 sm:p-8">
-        <h1 className="text-2xl font-bold text-[var(--charcoal)]">{t("auth.registerTitle")}</h1>
-        <p className="mt-1 text-sm text-[var(--charcoal)]/75">{t("auth.registerSubtitle")}</p>
-        <Suspense fallback={<p className="mt-6 text-sm">{t("common.loading")}</p>}>
-          <RegisterForm />
-        </Suspense>
+      <div className="overflow-hidden rounded-3xl border border-[var(--sand-dark)]/85 bg-white shadow-xs">
+        <div className="tibeb-rule" aria-hidden="true" />
+        <div className="p-6 sm:p-8">
+          <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+            {t("brand.name")}
+          </p>
+          <h1 className="font-display mt-1 text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
+            {t("auth.registerTitle")}
+          </h1>
+          <p className="mt-1.5 text-sm text-[var(--muted)]">{t("auth.registerSubtitle")}</p>
+          <Suspense fallback={<p className="mt-6 text-sm">{t("common.loading")}</p>}>
+            <RegisterForm />
+          </Suspense>
+        </div>
       </div>
     </div>
   );

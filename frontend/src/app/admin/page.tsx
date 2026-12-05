@@ -26,7 +26,9 @@ export default async function AdminOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-[var(--charcoal)]">{t("admin.overviewTitle")}</h1>
+      <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
+        {t("admin.overviewTitle")}
+      </h1>
 
       {!overview.commissionConfigured && (
         <div

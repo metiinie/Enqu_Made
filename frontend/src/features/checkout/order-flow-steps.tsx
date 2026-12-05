@@ -43,7 +43,7 @@ export function OrderFlowSteps({ current }: { current: OrderFlowStage }) {
         className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--sand)]"
       >
         <div
-          className="h-full rounded-full bg-[var(--clay)]"
+          className="h-full rounded-full bg-[var(--forest)]"
           style={{ width: `${progressPct}%` }}
         />
       </div>
@@ -59,7 +59,7 @@ export function OrderFlowSteps({ current }: { current: OrderFlowStage }) {
                 isCompleted
                   ? "bg-[var(--green)] text-white"
                   : isCurrent
-                    ? "bg-[var(--clay-strong)] text-white"
+                    ? "bg-[var(--forest)] text-white"
                     : "bg-[var(--sand)] text-[var(--muted)]"
               )}
               aria-hidden="true"

@@ -128,7 +128,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
             <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
               {product.categoryName} · {product.sellerCity}
             </p>
-            <h1 className="font-display mt-1.5 text-3xl font-semibold leading-tight text-[var(--charcoal)] sm:text-4xl">
+            <h1 className="font-display mt-1.5 text-3xl font-semibold leading-tight text-[var(--forest)] sm:text-4xl">
               {product.title}
             </h1>
 

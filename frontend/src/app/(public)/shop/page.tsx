@@ -169,7 +169,7 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
         <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
           {t("home.curatedEyebrow")}
         </p>
-        <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--charcoal)] sm:text-4xl">
+        <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
           {t("shop.title")}
         </h1>
         <p className="mt-1.5 max-w-xl text-sm text-[var(--muted)]">{t("shop.subtitle")}</p>
@@ -183,7 +183,7 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
             className={cn(
               "inline-flex min-h-11 items-center rounded-full px-4 text-xs font-semibold transition-colors",
               !category
-                ? "bg-[var(--clay)] text-white"
+                ? "bg-[var(--forest)] text-white"
                 : "bg-[var(--sand)] text-[var(--charcoal)] hover:bg-[var(--sand-dark)]"
             )}
           >
@@ -201,7 +201,7 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
                 className={cn(
                   "inline-flex min-h-11 items-center rounded-full px-4 text-xs font-semibold transition-colors",
                   active
-                    ? "bg-[var(--clay)] text-white"
+                    ? "bg-[var(--forest)] text-white"
                     : "bg-[var(--sand)] text-[var(--charcoal)] hover:bg-[var(--sand-dark)]"
                 )}
               >

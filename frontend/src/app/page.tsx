@@ -76,20 +76,20 @@ export default async function HomePage() {
       {/* Editorial Craft Photography Hero */}
       <section className="relative overflow-hidden rounded-3xl border border-[var(--sand-dark)]/85 bg-[var(--sand)]">
         <div className="grid items-stretch lg:grid-cols-12">
-          <div className="relative z-10 flex flex-col justify-center p-6 sm:p-10 lg:col-span-5 lg:py-12 lg:pr-4 lg:pl-11">
+          <div className="relative z-10 flex flex-col justify-center p-6 sm:p-8 lg:col-span-5 lg:py-9 lg:pr-3 lg:pl-10">
             <p className="inline-flex w-fit items-center gap-2 rounded-full bg-white/85 px-3.5 py-1 text-xs font-bold tracking-wide text-[var(--forest)] ring-1 ring-[var(--sand-dark)]">
               {t("home.heroEyebrow")}
             </p>
 
-            <h1 className="font-display mt-4 text-3xl font-semibold leading-[1.1] text-[var(--forest)] sm:text-4xl lg:text-[2.75rem]">
+            <h1 className="font-display mt-3 text-3xl font-semibold leading-[1.08] text-[var(--forest)] sm:text-4xl lg:text-[2.5rem]">
               {t("home.heroTitle")}
             </h1>
 
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-[var(--charcoal)]/85 sm:text-base">
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-[var(--charcoal)]/85 sm:text-[15px]">
               {t("home.heroSubtitle")}
             </p>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <div className="mt-5 flex flex-wrap items-center gap-3">
               <Link
                 href="/shop"
                 className={cn(
@@ -110,7 +110,7 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--charcoal)]/10 pt-4 text-xs font-semibold text-[var(--muted)]">
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--charcoal)]/10 pt-3 text-xs font-semibold text-[var(--muted)]">
               <Link
                 href="/how-rankings-work"
                 className="inline-flex min-h-11 items-center gap-1 text-[var(--clay-strong)] hover:underline"
@@ -127,17 +127,17 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <div className="relative min-h-60 sm:min-h-80 lg:col-span-7 lg:min-h-[420px]">
+          <div className="relative min-h-60 sm:min-h-80 lg:col-span-7 lg:min-h-[380px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/hero-crafts.jpg"
               alt={t("home.heroPhotoAlt")}
-              className="h-full w-full object-cover object-center"
+              className="h-full w-full object-cover object-[76%_center]"
             />
             {/* Soft blend along desktop left edge so editorial column flows seamlessly */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 hidden w-24 bg-gradient-to-r from-[var(--sand)] to-transparent lg:block"
+              className="pointer-events-none absolute inset-y-0 left-0 hidden w-20 bg-gradient-to-r from-[var(--sand)] to-transparent lg:block"
             />
             <span className="absolute right-3 bottom-3 rounded-full bg-[var(--offwhite)]/92 px-3 py-1 text-[11px] font-semibold text-[var(--charcoal)] shadow-xs backdrop-blur-sm">
               {t("home.heroPhotoCaption")}
@@ -164,17 +164,17 @@ export default async function HomePage() {
           </Link>
         </div>
 
-        <ul className="no-scrollbar -mx-4 mt-3 flex flex-nowrap gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-6">
+        <ul className="no-scrollbar -mx-4 mt-3 flex flex-nowrap gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           {categoryItems.map((cat) => (
             <li key={cat.slug} className="shrink-0">
               <Link
                 href={`/shop?category=${encodeURIComponent(cat.slug)}`}
-                className="group inline-flex min-h-12 w-full items-center gap-2.5 rounded-full border border-[var(--sand-dark)]/85 bg-white px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-[var(--charcoal)] transition-all hover:border-[var(--forest)] hover:bg-[var(--sand)]/50 sm:justify-start sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm"
+                className="group inline-flex min-h-12 items-center gap-2.5 rounded-full border border-[var(--sand-dark)]/85 bg-white py-1.5 pr-4 pl-2 text-xs font-semibold whitespace-nowrap text-[var(--charcoal)] transition-all hover:border-[var(--forest)] hover:bg-[var(--sand)]/50 sm:text-sm"
               >
                 <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--sand)] transition-colors group-hover:bg-white">
                   <CategoryIcon slug={cat.slug} />
                 </span>
-                <span className="truncate">{cat.name}</span>
+                <span>{cat.name}</span>
               </Link>
             </li>
           ))}

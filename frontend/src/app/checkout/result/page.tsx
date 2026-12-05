@@ -123,7 +123,7 @@ function CheckoutResultContent() {
                   <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--green)] text-white">
                     <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
                   </span>
-                  <h1 className="text-2xl font-bold text-[var(--charcoal)]">
+                  <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
                     {t("checkout.paidSuccessTitle")}
                   </h1>
                   <p className="text-sm text-[var(--charcoal)]/80">
@@ -135,7 +135,7 @@ function CheckoutResultContent() {
                   <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--gold)] text-[var(--charcoal)]">
                     <Clock className="h-6 w-6" aria-hidden="true" />
                   </span>
-                  <h1 className="text-2xl font-bold text-[var(--charcoal)]">
+                  <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
                     {t("checkout.pendingTitle")}
                   </h1>
                   <p className="text-sm text-[var(--charcoal)]/80">
@@ -157,7 +157,7 @@ function CheckoutResultContent() {
                   <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--danger)] text-white">
                     <XCircle className="h-6 w-6" aria-hidden="true" />
                   </span>
-                  <h1 className="text-2xl font-bold text-[var(--charcoal)]">
+                  <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
                     {t("checkout.failedTitle")}
                   </h1>
                   <p className="text-sm text-[var(--charcoal)]/80">

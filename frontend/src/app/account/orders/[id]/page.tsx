@@ -79,7 +79,7 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailPage
           <p className="font-mono text-xs uppercase text-[var(--clay-strong)]">
             {order.orderNumber}
           </p>
-          <h1 className="mt-1 text-2xl font-bold text-[var(--charcoal)]">
+          <h1 className="font-display mt-1 text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
             {order.status} · {etb(order.totalMinor)}
           </h1>
           <p className="mt-1 text-xs text-[var(--muted)]">
@@ -132,7 +132,7 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailPage
                       done
                         ? "bg-[var(--green)] text-white"
                         : current
-                          ? "bg-[var(--clay)] text-white"
+                          ? "bg-[var(--forest)] text-white"
                           : "bg-[var(--sand)] text-[var(--muted)]"
                     )}
                     aria-hidden="true"

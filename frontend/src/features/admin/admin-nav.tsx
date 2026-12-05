@@ -49,7 +49,7 @@ export function AdminNav() {
                 className={cn(
                   "inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors",
                   isActive
-                    ? "bg-[var(--clay)] text-white"
+                    ? "bg-[var(--forest)] text-white"
                     : "bg-[var(--sand)] text-[var(--charcoal)] hover:bg-[var(--sand-dark)]"
                 )}
               >

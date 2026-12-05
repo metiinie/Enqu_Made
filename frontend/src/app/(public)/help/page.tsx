@@ -38,8 +38,11 @@ export default async function HelpPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:py-14 space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-[var(--charcoal)]">
+      <header className="surface-atelier rounded-3xl border border-[var(--sand-dark)]/80 p-6 sm:p-9">
+        <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+          {t("brand.name")}
+        </p>
+        <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
           {remote?.title ?? t("footer.help")}
         </h1>
         <p className="mt-2 text-sm text-[var(--muted)]">
@@ -52,7 +55,7 @@ export default async function HelpPage() {
           </Link>
           .
         </p>
-      </div>
+      </header>
 
       {remote && !remote.isDraft && (
         <div className="whitespace-pre-line rounded-2xl border border-[var(--sand-dark)] bg-white p-6 text-sm text-[var(--charcoal)]">

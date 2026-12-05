@@ -94,9 +94,11 @@ export default async function PolicyPage({ params }: PolicyPageProps) {
         </div>
       )}
 
-      <h1 className="text-3xl font-bold text-[var(--charcoal)]">{entry.title}</h1>
+      <h1 className="font-display text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
+        {entry.title}
+      </h1>
 
-      <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 space-y-3">
+      <div className="rounded-3xl border border-[var(--sand-dark)]/85 bg-white p-6 sm:p-8 space-y-3">
         {entry.isDraft && (
           <p className="font-mono text-xs uppercase text-[var(--clay-strong)]">
             DRAFT: owner to confirm

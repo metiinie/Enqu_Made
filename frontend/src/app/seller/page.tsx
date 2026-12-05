@@ -26,8 +26,10 @@ export default async function SellerDashboardOverviewPage() {
       <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[var(--charcoal)]">{shop.shopName}</h1>
-            <p className="mt-1 text-sm text-[var(--charcoal)]/75">{t("seller.subtitle")}</p>
+            <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
+              {shop.shopName}
+            </h1>
+            <p className="mt-1 text-sm text-[var(--muted)]">{t("seller.subtitle")}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

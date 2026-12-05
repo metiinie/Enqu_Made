@@ -262,7 +262,7 @@ export function CartView() {
       <OrderFlowSteps current="cart" />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-semibold text-[var(--charcoal)]">
+        <h1 className="font-display text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
           {t("cart.title")}
         </h1>
         {cart.items.length > 0 && (

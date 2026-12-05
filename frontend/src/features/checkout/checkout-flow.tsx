@@ -206,7 +206,9 @@ export function CheckoutFlow() {
           </div>
         )}
         <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-10 text-center space-y-4">
-          <h1 className="text-2xl font-bold text-[var(--charcoal)]">{t("checkout.title")}</h1>
+          <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
+            {t("checkout.title")}
+          </h1>
           <p className="text-sm text-[var(--muted)]">{t("cart.empty")}</p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link href="/shop" className={cn(buttonVariants({ variant: "primary" }))}>
@@ -234,7 +236,9 @@ export function CheckoutFlow() {
       <OrderFlowSteps current="delivery" />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold text-[var(--charcoal)]">{t("checkout.title")}</h1>
+        <h1 className="font-display text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
+          {t("checkout.title")}
+        </h1>
         <Link href="/cart" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
           ← {t("checkout.backToCartCta")}
         </Link>

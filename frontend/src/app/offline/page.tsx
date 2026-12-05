@@ -12,7 +12,7 @@ export default function OfflinePage() {
       <span className="surface-atelier inline-flex h-16 w-16 items-center justify-center rounded-full border border-[var(--sand-dark)] text-[var(--clay-strong)]">
         <WifiOff className="h-7 w-7" aria-hidden="true" />
       </span>
-      <h1 className="font-display mt-5 text-3xl font-semibold text-[var(--charcoal)]">
+      <h1 className="font-display mt-5 text-3xl font-semibold text-[var(--forest)]">
         {t("pwa.offlineTitle")}
       </h1>
       <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">{t("pwa.offlineBody")}</p>

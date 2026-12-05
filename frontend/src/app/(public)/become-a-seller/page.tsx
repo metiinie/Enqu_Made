@@ -22,7 +22,7 @@ export default async function BecomeASellerPage() {
       <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
         {t("home.sellCtaEyebrow")}
       </p>
-      <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--charcoal)] sm:text-4xl">
+      <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
         {t("sellerApply.title")}
       </h1>
       <p className="mt-2 text-base text-[var(--muted)]">{t("sellerApply.subtitle")}</p>

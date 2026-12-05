@@ -14,7 +14,7 @@ export default function HowRankingsWorkPage() {
         <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
           {t("home.leaderboardEyebrow")}
         </p>
-        <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--charcoal)] sm:text-4xl">
+        <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
           {t("footer.howRankingsWork")}
         </h1>
         <p className="mt-2 text-base text-[var(--muted)]">

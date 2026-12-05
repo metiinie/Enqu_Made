@@ -51,11 +51,11 @@ export default async function ArtisansDirectoryPage({ searchParams }: ArtisansPa
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12 space-y-6">
-      <header className="border-b border-[var(--sand-dark)]/80 pb-5">
+      <header className="surface-atelier rounded-3xl border border-[var(--sand-dark)]/80 p-6 sm:p-9">
         <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
           {t("home.makersEyebrow")}
         </p>
-        <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--charcoal)] sm:text-4xl">
+        <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
           {t("artisans.title")}
         </h1>
         <p className="mt-1.5 max-w-xl text-sm text-[var(--muted)]">{t("artisans.subtitle")}</p>

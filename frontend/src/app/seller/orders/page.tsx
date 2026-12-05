@@ -14,8 +14,10 @@ export default async function SellerOrdersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[var(--charcoal)]">{t("seller.ordersTitle")}</h1>
-        <p className="mt-1 text-sm text-[var(--charcoal)]/75">{t("seller.ordersSubtitle")}</p>
+        <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
+          {t("seller.ordersTitle")}
+        </h1>
+        <p className="mt-1 text-sm text-[var(--muted)]">{t("seller.ordersSubtitle")}</p>
       </div>
 
       {orders.length === 0 ? (

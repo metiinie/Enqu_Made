@@ -27,8 +27,13 @@ export default async function AccountOrdersPage() {
     <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-[var(--charcoal)]">{t("orders.title")}</h1>
-          <p className="mt-1 text-sm text-[var(--charcoal)]/75">{t("orders.subtitle")}</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+            {t("nav.account")}
+          </p>
+          <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
+            {t("orders.title")}
+          </h1>
+          <p className="mt-1 text-sm text-[var(--muted)]">{t("orders.subtitle")}</p>
         </div>
         <Link href="/account" className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
           {t("nav.account")}

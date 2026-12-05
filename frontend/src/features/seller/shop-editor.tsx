@@ -124,8 +124,10 @@ export function ShopProfileEditor() {
       className="space-y-5 rounded-2xl border border-[var(--sand-dark)] bg-white p-6 sm:p-8"
     >
       <div>
-        <h1 className="text-2xl font-bold text-[var(--charcoal)]">{t("seller.shopTitle")}</h1>
-        <p className="mt-1 text-sm text-[var(--charcoal)]/75">{t("seller.shopSubtitle")}</p>
+        <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
+          {t("seller.shopTitle")}
+        </h1>
+        <p className="mt-1 text-sm text-[var(--muted)]">{t("seller.shopSubtitle")}</p>
       </div>
 
       {error && (

@@ -98,7 +98,7 @@ export default async function ArtisanShopPage({ params }: ArtisanShopPageProps) 
                 ))}
               </div>
 
-              <h1 className="font-display mt-2 text-3xl font-semibold text-[var(--charcoal)] sm:text-4xl">
+              <h1 className="font-display mt-2 text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
                 {artisan.shopName}
               </h1>
 
