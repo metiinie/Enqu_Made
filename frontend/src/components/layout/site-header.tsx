@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Search, ShoppingBag, User, X } from "lucide-react";
+import { Heart, Menu, Search, ShoppingBag, User, X } from "lucide-react";
 
 import { useCartSnapshot } from "@/features/cart/use-cart-snapshot";
 import { t } from "@/lib/i18n";
@@ -26,10 +26,7 @@ function EnkuMark() {
       aria-hidden="true"
       className="shrink-0"
     >
-      <path
-        d="M12 2L21 12L12 22L3 12L12 2Z"
-        fill="var(--clay)"
-      />
+      <path d="M12 2L21 12L12 22L3 12L12 2Z" fill="var(--clay)" />
       <path
         d="M12 6.2L17.8 12L12 17.8L6.2 12L12 6.2Z"
         stroke="var(--offwhite)"
@@ -69,63 +66,147 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--sand-dark)]/85 bg-[var(--offwhite)]/95 backdrop-blur-md">
+      {/* Truthful marketplace trust bar + Ethiopian tibeb hairline */}
+      <div className="bg-[var(--forest)] px-4 py-1.5 text-center text-[11px] font-medium tracking-wide text-white/95 sm:text-xs">
+        <p className="mx-auto max-w-6xl truncate">{t("header.announcement")}</p>
+      </div>
       <div className="tibeb-rule" aria-hidden="true" />
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:gap-4">
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
-          <button
-            type="button"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--charcoal)] hover:bg-[var(--sand)] md:hidden"
-            aria-label={menuOpen ? t("nav.menuClose") : t("nav.menuOpen")}
-            aria-expanded={menuOpen}
-            aria-controls="mobile-nav-drawer"
-            onClick={() => {
-              setMenuOpen((prev) => !prev);
-              setMobileSearchOpen(false);
-            }}
-          >
-            {menuOpen ? (
-              <X className="h-5 w-5" aria-hidden="true" />
-            ) : (
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            )}
-          </button>
 
-          <Link
-            href="/"
-            className="flex items-center gap-2 rounded-sm text-lg font-bold tracking-tight text-[var(--charcoal)]"
+      <div className="mx-auto max-w-6xl px-4">
+        {/* Top utility row: Brand | Search | Wishlist, Account, Cart */}
+        <div className="flex items-center justify-between gap-2 py-2.5 sm:gap-4">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            <button
+              type="button"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--charcoal)] hover:bg-[var(--sand)] md:hidden"
+              aria-label={menuOpen ? t("nav.menuClose") : t("nav.menuOpen")}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-nav-drawer"
+              onClick={() => {
+                setMenuOpen((prev) => !prev);
+                setMobileSearchOpen(false);
+              }}
+            >
+              {menuOpen ? (
+                <X className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              )}
+            </button>
+
+            <Link
+              href="/"
+              className="flex items-center gap-2 rounded-sm text-lg font-bold tracking-tight text-[var(--charcoal)]"
+            >
+              <EnkuMark />
+              <span className="font-display text-lg font-semibold tracking-tight sm:text-xl">
+                {t("brand.name")}
+              </span>
+            </Link>
+          </div>
+
+          <form
+            action="/shop"
+            method="get"
+            role="search"
+            className="hidden max-w-md flex-1 items-center md:flex"
           >
-            <EnkuMark />
-            <span className="font-display text-lg font-semibold tracking-tight sm:text-xl">
-              {t("brand.name")}
-            </span>
-          </Link>
+            <label htmlFor="header-search-desktop" className="sr-only">
+              {t("search.placeholder")}
+            </label>
+            <div className="relative flex w-full items-center">
+              <Search
+                className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--muted)]"
+                aria-hidden="true"
+              />
+              <input
+                id="header-search-desktop"
+                name="q"
+                type="search"
+                placeholder={t("search.placeholder")}
+                className="h-10 w-full rounded-full border border-[var(--sand-dark)] bg-white/95 py-2 pr-4 pl-10 text-sm text-[var(--charcoal)] placeholder:text-[var(--muted)]/80 transition-colors focus:border-[var(--forest)] focus:bg-white"
+              />
+            </div>
+          </form>
+
+          <div className="flex items-center gap-0.5 sm:gap-1.5">
+            <button
+              type="button"
+              aria-label={t("nav.searchToggle")}
+              aria-expanded={mobileSearchOpen}
+              aria-controls="mobile-search-panel"
+              onClick={() => {
+                setMobileSearchOpen((prev) => !prev);
+                setMenuOpen(false);
+              }}
+              className={cn(
+                "inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--charcoal)] hover:bg-[var(--sand)] md:hidden",
+                mobileSearchOpen && "bg-[var(--sand)] text-[var(--forest)]"
+              )}
+            >
+              <Search className="h-5 w-5" aria-hidden="true" />
+            </button>
+
+            {user?.role === "SELLER" && (
+              <Link
+                href="/seller"
+                className="hidden h-10 items-center rounded-full bg-[var(--sand)] px-3 text-xs font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand-dark)] lg:inline-flex"
+              >
+                {t("nav.sellerDashboard")}
+              </Link>
+            )}
+            {user?.role === "ADMIN" && (
+              <Link
+                href="/admin"
+                className="hidden h-10 items-center rounded-full bg-[var(--sand)] px-3 text-xs font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand-dark)] lg:inline-flex"
+              >
+                {t("nav.adminDashboard")}
+              </Link>
+            )}
+
+            <Link
+              href="/account/wishlist"
+              className="hidden h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-[var(--charcoal)] hover:bg-[var(--sand)] md:inline-flex"
+            >
+              <Heart className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
+              <span>{t("nav.wishlist")}</span>
+            </Link>
+
+            <Link
+              href={accountHref}
+              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-[var(--charcoal)] hover:bg-[var(--sand)] sm:px-3"
+              aria-label={accountLabel}
+            >
+              <User className="h-5 w-5" aria-hidden="true" />
+              <span className="hidden sm:inline">{accountLabel}</span>
+            </Link>
+
+            <Link
+              href="/cart"
+              className="relative inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-[var(--charcoal)] hover:bg-[var(--sand)] sm:px-3"
+              aria-label={
+                totalUnits > 0 ? t("nav.cartCountAria", { count: totalUnits }) : t("nav.cart")
+              }
+            >
+              <ShoppingBag className="h-5 w-5" aria-hidden="true" />
+              <span className="hidden sm:inline">{t("nav.cart")}</span>
+              {totalUnits > 0 && (
+                <span
+                  aria-live="polite"
+                  className="inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--clay)] px-1.5 py-0.5 text-xs font-bold leading-none text-white tabular-nums"
+                >
+                  {totalUnits > 99 ? "99+" : totalUnits}
+                </span>
+              )}
+            </Link>
+          </div>
         </div>
 
-        <form
-          action="/shop"
-          method="get"
-          role="search"
-          className="hidden max-w-sm flex-1 items-center md:flex"
+        {/* Centered editorial category/discovery nav row on desktop */}
+        <nav
+          aria-label="Primary"
+          className="hidden items-center justify-center gap-7 border-t border-[var(--sand)]/80 py-2 md:flex"
         >
-          <label htmlFor="header-search-desktop" className="sr-only">
-            {t("search.placeholder")}
-          </label>
-          <div className="relative flex w-full items-center">
-            <Search
-              className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--muted)]"
-              aria-hidden="true"
-            />
-            <input
-              id="header-search-desktop"
-              name="q"
-              type="search"
-              placeholder={t("search.placeholder")}
-              className="h-10 w-full rounded-full border border-[var(--sand-dark)] bg-white/90 py-2 pr-4 pl-9 text-sm text-[var(--charcoal)] placeholder:text-[var(--muted)]/80 transition-colors focus:border-[var(--clay)] focus:bg-white"
-            />
-          </div>
-        </form>
-
-        <nav aria-label="Primary" className="hidden items-center gap-5 lg:flex">
           {primaryLinks.map((item) => {
             const activePath = pendingNavHref ?? pathname;
             const isActive = activePath === item.href || activePath.startsWith(`${item.href}/`);
@@ -137,8 +218,8 @@ export function SiteHeader() {
                 aria-current={isActive ? "page" : undefined}
                 className={
                   isActive
-                    ? "text-sm font-bold text-[var(--clay-strong)] underline decoration-2 underline-offset-8"
-                    : "text-sm font-medium text-[var(--charcoal)] transition-colors hover:text-[var(--clay-strong)]"
+                    ? "text-sm font-bold text-[var(--forest)] underline decoration-2 underline-offset-8"
+                    : "text-sm font-medium text-[var(--charcoal)] transition-colors hover:text-[var(--forest)]"
                 }
               >
                 {t(item.labelKey)}
@@ -146,71 +227,9 @@ export function SiteHeader() {
             );
           })}
         </nav>
-
-        <div className="flex items-center gap-0.5 sm:gap-1">
-          <button
-            type="button"
-            aria-label={t("nav.searchToggle")}
-            aria-expanded={mobileSearchOpen}
-            aria-controls="mobile-search-panel"
-            onClick={() => {
-              setMobileSearchOpen((prev) => !prev);
-              setMenuOpen(false);
-            }}
-            className={cn(
-              "inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--charcoal)] hover:bg-[var(--sand)] md:hidden",
-              mobileSearchOpen && "bg-[var(--sand)] text-[var(--clay-strong)]"
-            )}
-          >
-            <Search className="h-5 w-5" aria-hidden="true" />
-          </button>
-
-          {user?.role === "SELLER" && (
-            <Link
-              href="/seller"
-              className="hidden h-11 items-center rounded-full bg-[var(--sand)]/80 px-3 text-xs font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand-dark)] xl:inline-flex"
-            >
-              {t("nav.sellerDashboard")}
-            </Link>
-          )}
-          {user?.role === "ADMIN" && (
-            <Link
-              href="/admin"
-              className="hidden h-11 items-center rounded-full bg-[var(--sand)]/80 px-3 text-xs font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand-dark)] xl:inline-flex"
-            >
-              {t("nav.adminDashboard")}
-            </Link>
-          )}
-          <Link
-            href={accountHref}
-            className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-[var(--charcoal)] hover:bg-[var(--sand)] sm:px-3"
-            aria-label={accountLabel}
-          >
-            <User className="h-5 w-5" aria-hidden="true" />
-            <span className="hidden sm:inline">{accountLabel}</span>
-          </Link>
-          <Link
-            href="/cart"
-            className="relative inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-[var(--charcoal)] hover:bg-[var(--sand)] sm:px-3"
-            aria-label={
-              totalUnits > 0 ? t("nav.cartCountAria", { count: totalUnits }) : t("nav.cart")
-            }
-          >
-            <ShoppingBag className="h-5 w-5" aria-hidden="true" />
-            <span className="hidden sm:inline">{t("nav.cart")}</span>
-            {totalUnits > 0 && (
-              <span
-                aria-live="polite"
-                className="inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--clay)] px-1.5 py-0.5 text-xs font-bold leading-none text-white tabular-nums"
-              >
-                {totalUnits > 99 ? "99+" : totalUnits}
-              </span>
-            )}
-          </Link>
-        </div>
       </div>
 
-      {/* On-demand mobile search panel (1-tap reachable without wasting vertical space on non-search pages) */}
+      {/* On-demand mobile search panel */}
       {mobileSearchOpen && (
         <div
           id="mobile-search-panel"
@@ -263,6 +282,15 @@ export function SiteHeader() {
                 </Link>
               </li>
             ))}
+            <li>
+              <Link
+                href="/account/wishlist"
+                onClick={() => setMenuOpen(false)}
+                className="flex min-h-11 items-center rounded-lg px-3 text-base font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
+              >
+                {t("nav.wishlist")}
+              </Link>
+            </li>
             {user?.role === "SELLER" && (
               <li>
                 <Link

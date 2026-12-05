@@ -5,6 +5,9 @@
   --clay: #b5573a;
   --clay-strong: #9a4528;
   --clay-dark: #9a4528;
+  --forest: #1b3b2b;
+  --forest-hover: #142c20;
+  --forest-deep: #112219;
   --charcoal: #2b2b2b;
   --muted: #5f5a52;
   --offwhite: #faf7f2;
@@ -27,6 +30,9 @@
 @theme inline {
   --color-clay: var(--clay);
   --color-clay-strong: var(--clay-strong);
+  --color-forest: var(--forest);
+  --color-forest-hover: var(--forest-hover);
+  --color-forest-deep: var(--forest-deep);
   --color-charcoal: var(--charcoal);
   --color-muted: var(--muted);
   --color-offwhite: var(--offwhite);

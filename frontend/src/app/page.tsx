@@ -33,7 +33,7 @@ const fallbackCategories = [
 ];
 
 function CategoryIcon({ slug }: { slug: string }) {
-  const iconClass = "h-5 w-5 text-[var(--clay-strong)]";
+  const iconClass = "h-4 w-4 text-[var(--forest)]";
   switch (slug) {
     case "clothing-and-textiles":
       return <Shirt className={iconClass} aria-hidden="true" />;
@@ -72,29 +72,32 @@ export default async function HomePage() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:py-10 space-y-14 sm:space-y-16">
-      {/* Editorial Atelier Hero + Corner-Bleed StageShow */}
-      <section className="surface-atelier overflow-hidden rounded-3xl border border-[var(--sand-dark)]/80">
-        <div className="grid items-center gap-8 p-5 sm:p-9 lg:grid-cols-12 lg:gap-10 lg:p-11">
-          <div className="lg:col-span-6">
-            <p className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)] px-3.5 py-1 text-xs font-bold tracking-wide text-[var(--charcoal)]">
+    <div className="mx-auto max-w-6xl px-4 py-5 sm:py-8 space-y-12 sm:space-y-16">
+      {/* Editorial Craft Photography Hero */}
+      <section className="relative overflow-hidden rounded-3xl border border-[var(--sand-dark)]/85 bg-[var(--sand)]">
+        <div className="grid items-stretch lg:grid-cols-12">
+          <div className="relative z-10 flex flex-col justify-center p-6 sm:p-10 lg:col-span-6 lg:py-14 lg:pr-6 lg:pl-12">
+            <p className="inline-flex w-fit items-center gap-2 rounded-full bg-white/85 px-3.5 py-1 text-xs font-bold tracking-wide text-[var(--forest)] ring-1 ring-[var(--sand-dark)]">
               {t("home.heroEyebrow")}
             </p>
 
-            <h1 className="font-display mt-4 text-3xl font-semibold leading-[1.12] text-[var(--charcoal)] sm:text-4xl lg:text-[2.75rem]">
+            <h1 className="font-display mt-4 text-3xl font-semibold leading-[1.1] text-[var(--forest)] sm:text-4xl lg:text-[3rem]">
               {t("home.heroTitle")}
             </h1>
 
-            <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--muted)] sm:text-lg">
+            <p className="mt-4 max-w-lg text-sm leading-relaxed text-[var(--charcoal)]/85 sm:text-base">
               {t("home.heroSubtitle")}
             </p>
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <Link
                 href="/shop"
-                className={cn(buttonVariants({ variant: "primary" }), "rounded-full px-6")}
+                className={cn(
+                  buttonVariants({ variant: "forest" }),
+                  "rounded-full px-7 shadow-xs"
+                )}
               >
-                {t("home.exploreShop")}
+                {t("home.heroShopCta")}
               </Link>
               <Link
                 href="/become-a-seller"
@@ -107,7 +110,7 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--charcoal)]/10 pt-4 text-xs font-semibold text-[var(--muted)]">
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--charcoal)]/10 pt-4 text-xs font-semibold text-[var(--muted)]">
               <Link
                 href="/how-rankings-work"
                 className="inline-flex min-h-11 items-center gap-1 text-[var(--clay-strong)] hover:underline"
@@ -117,17 +120,65 @@ export default async function HomePage() {
               </Link>
               <Link
                 href="/artisans"
-                className="inline-flex min-h-11 items-center gap-1 hover:text-[var(--clay-strong)] hover:underline"
+                className="inline-flex min-h-11 items-center gap-1 hover:text-[var(--forest)] hover:underline"
               >
                 <span>{t("home.viewAllArtisans")}</span>
               </Link>
             </div>
           </div>
 
-          <div className="min-w-0 lg:col-span-6">
-            <HeroMarketplaceStage />
+          <div className="relative min-h-60 sm:min-h-80 lg:col-span-6 lg:min-h-[420px]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/hero-crafts.jpg"
+              alt={t("home.heroPhotoAlt")}
+              className="h-full w-full object-cover object-center lg:object-right"
+            />
+            {/* Soft blend along desktop left edge so editorial column flows seamlessly */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 hidden w-24 bg-gradient-to-r from-[var(--sand)] to-transparent lg:block"
+            />
+            <span className="absolute right-3 bottom-3 rounded-full bg-[var(--offwhite)]/92 px-3 py-1 text-[11px] font-semibold text-[var(--charcoal)] shadow-xs backdrop-blur-sm">
+              {t("home.heroPhotoCaption")}
+            </span>
           </div>
         </div>
+      </section>
+
+      {/* Compact Browse by Category Strip */}
+      <section aria-labelledby="categories-heading">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2
+            id="categories-heading"
+            className="font-display text-xl font-semibold text-[var(--charcoal)] sm:text-2xl"
+          >
+            {t("home.browseCategories")}
+          </h2>
+          <Link
+            href="/shop"
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--clay-strong)] hover:underline"
+          >
+            <span>{t("home.viewAllShop")}</span>
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+
+        <ul className="no-scrollbar -mx-4 mt-3 flex flex-nowrap gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-6">
+          {categoryItems.map((cat) => (
+            <li key={cat.slug} className="shrink-0">
+              <Link
+                href={`/shop?category=${encodeURIComponent(cat.slug)}`}
+                className="group inline-flex min-h-12 w-full items-center gap-2.5 rounded-full border border-[var(--sand-dark)]/85 bg-white px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-[var(--charcoal)] transition-all hover:border-[var(--forest)] hover:bg-[var(--sand)]/50 sm:justify-start sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm"
+              >
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--sand)] transition-colors group-hover:bg-white">
+                  <CategoryIcon slug={cat.slug} />
+                </span>
+                <span className="truncate">{cat.name}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* Admin-curated promotional announcements */}
@@ -152,7 +203,10 @@ export default async function HomePage() {
                 <div className="mt-4">
                   <Link
                     href={banner.payload.ctaHref}
-                    className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "rounded-full")}
+                    className={cn(
+                      buttonVariants({ variant: "secondary", size: "sm" }),
+                      "rounded-full"
+                    )}
                   >
                     {banner.payload.ctaLabel}
                   </Link>
@@ -162,46 +216,6 @@ export default async function HomePage() {
           ))}
         </section>
       )}
-
-      {/* 1-tap Tactile Craft Discipline Strip */}
-      <section aria-labelledby="categories-heading">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
-              {t("home.curatedEyebrow")}
-            </p>
-            <h2
-              id="categories-heading"
-              className="font-display mt-1 text-2xl font-semibold text-[var(--charcoal)] sm:text-3xl"
-            >
-              {t("home.categoriesTitle")}
-            </h2>
-          </div>
-          <Link
-            href="/shop"
-            className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--clay-strong)] hover:underline"
-          >
-            <span>{t("home.viewAllShop")}</span>
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
-
-        <ul className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-          {categoryItems.map((cat) => (
-            <li key={cat.slug}>
-              <Link
-                href={`/shop?category=${encodeURIComponent(cat.slug)}`}
-                className="group flex min-h-16 items-center gap-3 rounded-2xl border border-[var(--sand-dark)]/85 bg-white px-3.5 py-3 text-sm font-semibold text-[var(--charcoal)] transition-all hover:border-[var(--clay-strong)] hover:bg-[var(--sand)]/55 lg:min-h-24 lg:flex-col lg:items-start lg:justify-between lg:p-4"
-              >
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--sand)] transition-colors group-hover:bg-white">
-                  <CategoryIcon slug={cat.slug} />
-                </span>
-                <span className="line-clamp-2 leading-tight">{cat.name}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
 
       {/* Featured Handmade Pieces (2 columns on 360px mobile per docs/DESIGN.md §3) */}
       {featuredProducts.length > 0 && (
@@ -235,7 +249,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Distinct New Arrivals (omits items already shown in Featured to prevent duplicate grids) */}
+      {/* Distinct New Arrivals */}
       {distinctNewArrivals.length > 0 && (
         <section aria-labelledby="arrivals-heading">
           <div className="flex flex-wrap items-end justify-between gap-2">
@@ -262,7 +276,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Best-selling Artisans Leaderboard Ledger (Sales Rank separate from Star Rating) */}
+      {/* Best-selling Artisans Leaderboard Ledger */}
       {feed && feed.bestSellingArtisans && feed.bestSellingArtisans.length > 0 && (
         <section
           aria-labelledby="best-artisans-heading"
@@ -366,7 +380,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* New Artisans (unranked, welcoming showcase per BUSINESS_RULES section 8) */}
+      {/* New Artisans (unranked welcoming showcase) */}
       {feed && feed.newArtisans.length > 0 && (
         <section aria-labelledby="new-artisans-heading">
           <div className="flex flex-wrap items-end justify-between gap-2">
@@ -399,19 +413,38 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Architectural Ruled-Bento StageShow Trust Showcase */}
-      <section aria-labelledby="trust-heading" className="space-y-5">
-        <div className="max-w-2xl">
-          <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
-            {t("home.trustEyebrow")}
-          </p>
-          <h2
-            id="trust-heading"
-            className="font-display mt-1 text-2xl font-semibold text-[var(--charcoal)] sm:text-3xl"
-          >
-            {t("home.trustTitle")}
-          </h2>
-          <p className="mt-1.5 text-sm text-[var(--muted)]">{t("home.trustSubtitle")}</p>
+      {/* Interactive Buyer Experience (StageShow) + Architectural Ruled Bento */}
+      <section aria-labelledby="trust-heading" className="space-y-6">
+        <div className="grid items-center gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+              {t("home.interactiveJourneyEyebrow")}
+            </p>
+            <h2
+              id="trust-heading"
+              className="font-display mt-1 text-2xl font-semibold text-[var(--charcoal)] sm:text-3xl"
+            >
+              {t("home.interactiveJourneyTitle")}
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+              {t("home.trustSubtitle")}
+            </p>
+            <div className="mt-4">
+              <Link
+                href="/how-rankings-work"
+                className={cn(
+                  buttonVariants({ variant: "secondary", size: "sm" }),
+                  "rounded-full"
+                )}
+              >
+                {t("home.howRankingsWork")}
+              </Link>
+            </div>
+          </div>
+
+          <div className="min-w-0 lg:col-span-7">
+            <HeroMarketplaceStage />
+          </div>
         </div>
 
         <CraftTrustBento />
@@ -434,7 +467,7 @@ export default async function HomePage() {
           <div className="flex shrink-0 flex-wrap gap-3">
             <Link
               href="/become-a-seller"
-              className={cn(buttonVariants({ variant: "primary" }), "rounded-full px-6")}
+              className={cn(buttonVariants({ variant: "forest" }), "rounded-full px-6")}
             >
               {t("nav.becomeSeller")}
             </Link>

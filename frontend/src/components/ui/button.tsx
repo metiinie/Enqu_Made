@@ -9,6 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: "bg-[var(--clay)] text-white hover:bg-[var(--clay-dark)]",
+        forest: "bg-[var(--forest)] text-white hover:bg-[var(--forest-hover)]",
         secondary:
           "border border-[var(--charcoal)]/20 bg-[var(--sand)] text-[var(--charcoal)] hover:bg-[var(--sand-dark)]",
         ghost: "text-[var(--charcoal)] hover:bg-[var(--sand)]",

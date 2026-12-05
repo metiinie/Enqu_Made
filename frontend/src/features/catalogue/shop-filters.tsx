@@ -20,13 +20,64 @@ interface ShopFiltersProps {
     maxEtb: string;
     inStock: boolean;
     sort: ProductSortOption;
+    view?: "grid" | "list";
   };
 }
 
+function buildPricePresetHref(
+  current: ShopFiltersProps["current"],
+  minEtb: string,
+  maxEtb: string
+): string {
+  const next = new URLSearchParams();
+  if (current.q) next.set("q", current.q);
+  if (current.category) next.set("category", current.category);
+  if (current.city) next.set("city", current.city);
+  if (minEtb) next.set("minEtb", minEtb);
+  if (maxEtb) next.set("maxEtb", maxEtb);
+  if (current.inStock) next.set("inStock", "true");
+  if (current.sort !== "newest") next.set("sort", current.sort);
+  if (current.view === "list") next.set("view", "list");
+  const qs = next.toString();
+  return qs ? `/shop?${qs}` : "/shop";
+}
+
 function FilterFields({ categories, cities, current }: ShopFiltersProps) {
+  const pricePresets = [
+    { label: t("shop.priceUnder1500"), min: "", max: "1500" },
+    { label: t("shop.price1500to3000"), min: "1500", max: "3000" },
+    { label: t("shop.priceOver3000"), min: "3000", max: "" },
+  ];
+
   return (
     <div className="space-y-4">
       {current.q && <input type="hidden" name="q" value={current.q} />}
+      {current.view === "list" && <input type="hidden" name="view" value="list" />}
+
+      <div className="space-y-2 border-b border-[var(--sand)] pb-4">
+        <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
+          {t("shop.priceQuickLabel")}
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {pricePresets.map((preset) => {
+            const active = current.minEtb === preset.min && current.maxEtb === preset.max;
+            return (
+              <Link
+                key={preset.label}
+                href={buildPricePresetHref(current, preset.min, preset.max)}
+                className={cn(
+                  "inline-flex min-h-9 items-center rounded-full border px-3 text-xs font-semibold transition-colors",
+                  active
+                    ? "border-[var(--forest)] bg-[var(--forest)] text-white"
+                    : "border-[var(--sand-dark)] bg-[var(--offwhite)] text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                )}
+              >
+                {preset.label}
+              </Link>
+            );
+          })}
+        </div>
+      </div>
 
       <div>
         <label
@@ -138,12 +189,12 @@ function FilterFields({ categories, cities, current }: ShopFiltersProps) {
       </label>
 
       <div className="flex flex-col gap-2 pt-2">
-        <Button type="submit" className="w-full">
+        <Button type="submit" variant="forest" className="w-full rounded-full">
           {t("shop.applyFilters")}
         </Button>
         <Link
           href="/shop"
-          className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "w-full")}
+          className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "w-full rounded-full")}
         >
           {t("shop.clearFilters")}
         </Link>

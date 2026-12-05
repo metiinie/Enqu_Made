@@ -141,6 +141,13 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
         if (route === "/shop" && (vp.name === "mobile-360" || vp.name === "desktop-1280")) {
           await captureScreen(page, `shop-${vp.name}`);
         }
+        if (route === "/shop" && vp.name === "desktop-1280") {
+          await page.getByRole("link", { name: "Under 1,500" }).click();
+          await expect(page).toHaveURL(/maxEtb=1500/);
+          await page.getByRole("link", { name: "List view" }).click();
+          await expect(page).toHaveURL(/view=list/);
+          await assertNoHorizontalOverflow(page, "/shop list view (desktop-1280)");
+        }
       }
 
       await page.goto("/products/addis-terracotta-jebena", { waitUntil: "domcontentloaded" });

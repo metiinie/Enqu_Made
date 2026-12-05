@@ -634,6 +634,21 @@ const enMessages = {
   "pwa.installCta": "Install app",
   "pwa.installDismissAria": "Dismiss install prompt",
   "pwa.iosInstallHint": "Tap Share in Safari, then choose “Add to Home Screen”.",
+  "nav.wishlist": "Wishlist",
+  "header.announcement": "Verified Ethiopian artisans · Transparent ETB checkout · Chapa escrow protection",
+  "home.heroShopCta": "Shop now",
+  "home.heroPhotoCaption": "Handcrafted in Ethiopia · Direct from verified workshops",
+  "home.heroPhotoAlt":
+    "Traditional black clay Ethiopian jebena, Harar woven mesob basket, and handwoven cotton netela with colourful tibeb border",
+  "home.browseCategories": "Browse by category",
+  "home.interactiveJourneyEyebrow": "Interactive Buyer Experience",
+  "home.interactiveJourneyTitle": "Transparent ETB checkout & escrow, step by step",
+  "shop.priceQuickLabel": "Quick price range",
+  "shop.priceUnder1500": "Under 1,500",
+  "shop.price1500to3000": "1,500–3,000",
+  "shop.priceOver3000": "Over 3,000",
+  "shop.viewGridAria": "Grid view",
+  "shop.viewListAria": "List view",
 } as const;
 
 export type MessageKey = keyof typeof enMessages;

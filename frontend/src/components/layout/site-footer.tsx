@@ -25,24 +25,30 @@ export function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="mt-20 bg-[var(--sand)] text-[var(--charcoal)]">
+    <footer className="mt-20 bg-[var(--forest-deep)] text-white">
       <div className="tibeb-rule" aria-hidden="true" />
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <p className="font-display text-2xl font-semibold tracking-tight">{t("brand.name")}</p>
-          <p className="mt-2 max-w-sm text-sm leading-relaxed text-[var(--muted)]">
+          <p className="font-display text-2xl font-semibold tracking-tight text-white">
+            {t("brand.name")}
+          </p>
+          <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/75">
             {t("brand.tagline")} — {t("home.trustSubtitle")}
+          </p>
+          <p className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[var(--gold)]">
+            <span className="inline-block h-2 w-2 rounded-full bg-[var(--clay-strong)]" />
+            {t("home.heroPhotoCaption")}
           </p>
         </div>
 
         <div className="lg:col-span-3">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">
+          <h2 className="text-xs font-bold uppercase tracking-widest text-white/60">
             Marketplace
           </h2>
-          <ul className="mt-3.5 space-y-2.5 text-sm">
+          <ul className="mt-3.5 space-y-2.5 text-sm text-white/85">
             {marketplaceLinks.map((item) => (
               <li key={item.href}>
-                <Link href={item.href} className="hover:text-[var(--clay-strong)] hover:underline">
+                <Link href={item.href} className="transition-colors hover:text-white hover:underline">
                   {t(item.labelKey)}
                 </Link>
               </li>
@@ -51,13 +57,13 @@ export function SiteFooter() {
         </div>
 
         <div className="lg:col-span-4">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">
+          <h2 className="text-xs font-bold uppercase tracking-widest text-white/60">
             Policies & Help
           </h2>
-          <ul className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
+          <ul className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm text-white/85">
             {policyLinks.map((item) => (
               <li key={item.href}>
-                <Link href={item.href} className="hover:text-[var(--clay-strong)] hover:underline">
+                <Link href={item.href} className="transition-colors hover:text-white hover:underline">
                   {t(item.labelKey)}
                 </Link>
               </li>
@@ -66,8 +72,8 @@ export function SiteFooter() {
         </div>
       </div>
 
-      <div className="border-t border-[var(--charcoal)]/10 px-4 py-4">
-        <p className="mx-auto max-w-6xl text-xs text-[var(--muted)]">
+      <div className="border-t border-white/10 px-4 py-4">
+        <p className="mx-auto max-w-6xl text-xs text-white/70">
           {t("footer.copyright", { year })}
         </p>
       </div>

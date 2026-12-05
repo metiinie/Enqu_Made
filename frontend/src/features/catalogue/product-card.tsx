@@ -6,17 +6,32 @@ import { WishlistButton } from "@/features/catalogue/wishlist-button";
 import type { PublicProductSummaryDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
 import { etb } from "@/lib/money";
+import { cn } from "@/lib/utils";
 
 export function ProductCard({
   product,
   initialWishlisted = false,
+  view = "grid",
 }: {
   product: PublicProductSummaryDto;
   initialWishlisted?: boolean;
+  view?: "grid" | "list";
 }) {
+  const isList = view === "list";
+
   return (
-    <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--sand-dark)]/80 bg-white transition-shadow duration-200 hover:shadow-md">
-      <div className="relative aspect-[4/5] w-full overflow-hidden bg-[var(--sand)]">
+    <article
+      className={cn(
+        "group flex min-w-0 overflow-hidden rounded-2xl border border-[var(--sand-dark)]/80 bg-white transition-all duration-200 hover:border-[var(--sand-dark)] hover:shadow-md",
+        isList ? "flex-row" : "flex-col"
+      )}
+    >
+      <div
+        className={cn(
+          "relative shrink-0 overflow-hidden bg-[var(--sand)]",
+          isList ? "aspect-square w-32 sm:w-44" : "aspect-[4/4.3] w-full"
+        )}
+      >
         <Link href={`/products/${product.slug}`} className="block h-full w-full">
           {product.primaryImageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -55,9 +70,32 @@ export function ProductCard({
         ) : null}
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col justify-between p-3 sm:p-4">
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-col justify-between",
+          isList ? "p-4 sm:p-5" : "p-3 sm:p-4"
+        )}
+      >
         <div className="min-w-0">
-          <p className="truncate text-[11px] font-medium text-[var(--muted)]">
+          {product.ratingAvg !== null && (
+            <p className="mb-1 inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-[var(--charcoal)]">
+              <Star
+                className="h-3.5 w-3.5 fill-[var(--gold)] text-[var(--gold)]"
+                aria-hidden="true"
+              />
+              <span>{product.ratingAvg.toFixed(1)}</span>
+              <span className="font-normal text-[var(--muted)]">({product.ratingCount})</span>
+            </p>
+          )}
+
+          <Link
+            href={`/products/${product.slug}`}
+            className="font-display line-clamp-2 block text-[15px] font-semibold leading-snug text-[var(--charcoal)] transition-colors hover:text-[var(--clay-strong)] sm:text-base"
+          >
+            {product.title}
+          </Link>
+
+          <p className="mt-1 truncate text-xs text-[var(--muted)]">
             <Link
               href={`/artisans/${product.sellerSlug}`}
               className="hover:text-[var(--clay-strong)] hover:underline"
@@ -66,39 +104,19 @@ export function ProductCard({
             </Link>{" "}
             · {product.sellerCity}
           </p>
-
-          <Link
-            href={`/products/${product.slug}`}
-            className="font-display mt-1 line-clamp-2 block text-[15px] font-semibold leading-snug text-[var(--charcoal)] transition-colors hover:text-[var(--clay-strong)] sm:text-base"
-          >
-            {product.title}
-          </Link>
         </div>
 
-        <div className="mt-3 space-y-2.5 pt-1">
-          <div className="flex flex-wrap items-baseline justify-between gap-1.5">
-            <p className="text-sm font-bold tabular-nums text-[var(--charcoal)] sm:text-base">
-              {etb(product.priceMinor)}
-            </p>
-
-            {product.ratingAvg !== null && (
-              <span className="inline-flex items-center gap-0.5 text-xs font-semibold tabular-nums text-[var(--charcoal)]">
-                <Star
-                  className="h-3.5 w-3.5 fill-[var(--gold)] text-[var(--gold)]"
-                  aria-hidden="true"
-                />
-                {product.ratingAvg.toFixed(1)}
-                <span className="font-normal text-[var(--muted)]">({product.ratingCount})</span>
-              </span>
-            )}
-          </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-1">
+          <p className="text-sm font-bold tabular-nums text-[var(--charcoal)] sm:text-base">
+            {etb(product.priceMinor)}
+          </p>
 
           <AddToCartButton
             productId={product.id}
             availableStock={product.stock}
             sellerSlug={product.sellerSlug}
             size="sm"
-            compactCard
+            iconCircle
           />
         </div>
       </div>

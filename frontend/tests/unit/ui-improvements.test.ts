@@ -154,5 +154,16 @@ describe("UI improvements and StageShow integration", () => {
       const source = readFileSync(resolve(SRC_ROOT, rel), "utf8");
       expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     }
+
+    const heroPhoto = readFileSync(resolve(PUBLIC_ROOT, "images/hero-crafts.jpg"));
+    expect(heroPhoto.subarray(0, 2).toString("hex")).toBe("ffd8");
+
+    const filtersSource = readFileSync(
+      resolve(SRC_ROOT, "features/catalogue/shop-filters.tsx"),
+      "utf8"
+    );
+    expect(filtersSource).toContain("shop.priceUnder1500");
+    expect(filtersSource).toContain("shop.price1500to3000");
+    expect(filtersSource).toContain("shop.priceOver3000");
   });
 });

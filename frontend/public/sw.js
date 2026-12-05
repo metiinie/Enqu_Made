@@ -5,10 +5,11 @@
  * - Use network-first for public storefront pages and serve /offline when disconnected.
  */
 
-const CACHE_NAME = "enku-made-pwa-v1";
+const CACHE_NAME = "enku-made-pwa-v2";
 const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = [
   OFFLINE_URL,
+  "/images/hero-crafts.jpg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/icon.svg",
@@ -38,6 +39,7 @@ function isStaticAsset(pathname) {
   return (
     pathname.startsWith("/_next/static/") ||
     pathname.startsWith("/icons/") ||
+    pathname.startsWith("/images/") ||
     pathname === "/manifest.webmanifest"
   );
 }
