@@ -66,7 +66,7 @@ function FilterFields({ categories, cities, current }: ShopFiltersProps) {
                 key={preset.label}
                 href={buildPricePresetHref(current, preset.min, preset.max)}
                 className={cn(
-                  "inline-flex min-h-9 items-center rounded-full border px-3 text-xs font-semibold transition-colors",
+                  "inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-semibold transition-colors",
                   active
                     ? "border-[var(--forest)] bg-[var(--forest)] text-white"
                     : "border-[var(--sand-dark)] bg-[var(--offwhite)] text-[var(--charcoal)] hover:bg-[var(--sand)]"
@@ -277,7 +277,7 @@ export function ShopFilters(props: ShopFiltersProps) {
       </div>
 
       {/* Desktop filter sidebar */}
-      <aside className="hidden w-60 shrink-0 md:block lg:sticky lg:top-20">
+      <aside className="hidden w-60 shrink-0 md:block lg:sticky lg:top-36">
         <form
           action="/shop"
           method="get"

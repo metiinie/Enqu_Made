@@ -67,8 +67,11 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--sand-dark)]/85 bg-[var(--offwhite)]/95 backdrop-blur-md">
       {/* Truthful marketplace trust bar + Ethiopian tibeb hairline */}
-      <div className="bg-[var(--forest)] px-4 py-1.5 text-center text-[11px] font-medium tracking-wide text-white/95 sm:text-xs">
-        <p className="mx-auto max-w-6xl truncate">{t("header.announcement")}</p>
+      <div className="bg-[var(--forest)] px-3 py-1.5 text-center text-[11px] font-medium tracking-wide text-white/95 sm:px-4 sm:text-xs">
+        <p className="mx-auto max-w-6xl truncate">
+          <span className="sm:hidden">Verified Ethiopian artisans · ETB Chapa escrow</span>
+          <span className="hidden sm:inline">{t("header.announcement")}</span>
+        </p>
       </div>
       <div className="tibeb-rule" aria-hidden="true" />
 

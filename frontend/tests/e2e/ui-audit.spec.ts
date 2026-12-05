@@ -89,6 +89,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
   test("responsive viewports 360px, 390px, 768px tablet & 1280px desktop render cleanly", async ({
     page,
     baseURL,
+    isMobile,
   }) => {
     test.setTimeout(60_000);
     const viewports = [
@@ -110,8 +111,9 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
       await expect(page.getByText("Human-reviewed studios")).toBeVisible();
       await assertNoHorizontalOverflow(page, `/ (${vp.name})`);
       if (vp.name === "mobile-360" || vp.name === "desktop-1280") {
-        await expect(stage).toContainText("Paid · Escrow protected", { timeout: 6000 });
         await captureScreen(page, `home-${vp.name}`);
+        await stage.scrollIntoViewIfNeeded();
+        await expect(stage).toContainText("Paid · Escrow protected", { timeout: 6000 });
         await captureScreen(page, `home-full-${vp.name}`);
       }
 
@@ -141,8 +143,18 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
         if (route === "/shop" && (vp.name === "mobile-360" || vp.name === "desktop-1280")) {
           await captureScreen(page, `shop-${vp.name}`);
         }
-        if (route === "/shop" && vp.name === "desktop-1280") {
-          await page.getByRole("link", { name: "Under 1,500" }).click();
+        if (route === "/shop" && vp.name === "mobile-360" && isMobile) {
+          await page.getByRole("button", { name: "Filters" }).click();
+          const filterDialog = page.getByRole("dialog", { name: "Filters" });
+          await expect(filterDialog).toBeVisible();
+          await filterDialog.getByRole("link", { name: "Under 1,500" }).click();
+          await expect(page).toHaveURL(/maxEtb=1500/);
+        }
+        if (route === "/shop" && vp.name === "desktop-1280" && !isMobile) {
+          await page.waitForLoadState("load");
+          const under1500 = page.locator("aside").getByRole("link", { name: "Under 1,500" });
+          await expect(under1500).toBeVisible();
+          await under1500.click();
           await expect(page).toHaveURL(/maxEtb=1500/);
           await page.getByRole("link", { name: "List view" }).click();
           await expect(page).toHaveURL(/view=list/);
@@ -182,6 +194,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await page.goto("/");
 
     const stage = page.locator(".enku-stage .ss-stage").first();
+    await stage.scrollIntoViewIfNeeded();
     await expect(stage).toHaveAttribute("data-layout", "wide");
     await expect(stage).toContainText("Paid · Escrow protected", { timeout: 6000 });
 

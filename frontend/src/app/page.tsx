@@ -76,16 +76,16 @@ export default async function HomePage() {
       {/* Editorial Craft Photography Hero */}
       <section className="relative overflow-hidden rounded-3xl border border-[var(--sand-dark)]/85 bg-[var(--sand)]">
         <div className="grid items-stretch lg:grid-cols-12">
-          <div className="relative z-10 flex flex-col justify-center p-6 sm:p-10 lg:col-span-6 lg:py-14 lg:pr-6 lg:pl-12">
+          <div className="relative z-10 flex flex-col justify-center p-6 sm:p-10 lg:col-span-5 lg:py-12 lg:pr-4 lg:pl-11">
             <p className="inline-flex w-fit items-center gap-2 rounded-full bg-white/85 px-3.5 py-1 text-xs font-bold tracking-wide text-[var(--forest)] ring-1 ring-[var(--sand-dark)]">
               {t("home.heroEyebrow")}
             </p>
 
-            <h1 className="font-display mt-4 text-3xl font-semibold leading-[1.1] text-[var(--forest)] sm:text-4xl lg:text-[3rem]">
+            <h1 className="font-display mt-4 text-3xl font-semibold leading-[1.1] text-[var(--forest)] sm:text-4xl lg:text-[2.75rem]">
               {t("home.heroTitle")}
             </h1>
 
-            <p className="mt-4 max-w-lg text-sm leading-relaxed text-[var(--charcoal)]/85 sm:text-base">
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-[var(--charcoal)]/85 sm:text-base">
               {t("home.heroSubtitle")}
             </p>
 
@@ -127,12 +127,12 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <div className="relative min-h-60 sm:min-h-80 lg:col-span-6 lg:min-h-[420px]">
+          <div className="relative min-h-60 sm:min-h-80 lg:col-span-7 lg:min-h-[420px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/hero-crafts.jpg"
               alt={t("home.heroPhotoAlt")}
-              className="h-full w-full object-cover object-center lg:object-right"
+              className="h-full w-full object-cover object-center"
             />
             {/* Soft blend along desktop left edge so editorial column flows seamlessly */}
             <div
