@@ -35,19 +35,19 @@ export function AdminNav() {
 
   return (
     <nav aria-label="Admin sections" className="mt-4 border-b border-[var(--sand-dark)] pb-3">
-      <ul className="flex flex-wrap gap-2">
+      <ul className="no-scrollbar -mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
         {adminLinks.map((item) => {
           const isActive = item.exact
             ? effectivePath === item.href
             : effectivePath === item.href || effectivePath.startsWith(`${item.href}/`);
           return (
-            <li key={item.href}>
+            <li key={item.href} className="shrink-0">
               <Link
                 href={item.href}
                 onClick={() => setOptimisticHref(item.href)}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center rounded-md px-4 text-sm font-semibold transition-colors",
+                  "inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors",
                   isActive
                     ? "bg-[var(--clay)] text-white"
                     : "bg-[var(--sand)] text-[var(--charcoal)] hover:bg-[var(--sand-dark)]"

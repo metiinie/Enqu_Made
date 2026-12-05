@@ -621,6 +621,19 @@ const enMessages = {
   "stageshow.bentoFairTrackSales": "Delivered net sales (EAT)",
   "stageshow.bentoFairTrackReviews": "Verified buyer reviews",
   "stageshow.bentoFairIndependent": "Strictly separate",
+  "nav.home": "Home",
+  "pwa.offlineTitle": "You are currently offline",
+  "pwa.offlineBody":
+    "Check your mobile data or Wi-Fi connection. Live Birr prices, stock checks, and checkout require an active connection.",
+  "pwa.offlineRetry": "Try reconnecting",
+  "pwa.offlineBrowseCached": "Return to marketplace",
+  "pwa.offlineStatusBanner":
+    "Offline mode — reconnect to verify stock, ETB totals, and checkout.",
+  "pwa.installTitle": "Install Enku Made",
+  "pwa.installBody": "Add to your home screen for fast 1-tap Ethiopian craft discovery.",
+  "pwa.installCta": "Install app",
+  "pwa.installDismissAria": "Dismiss install prompt",
+  "pwa.iosInstallHint": "Tap Share in Safari, then choose “Add to Home Screen”.",
 } as const;
 
 export type MessageKey = keyof typeof enMessages;

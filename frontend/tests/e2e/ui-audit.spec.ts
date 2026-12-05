@@ -443,4 +443,55 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
 
     await context.close();
   });
+
+  test("PWA manifest, service worker, offline shell & mobile app navigation bar work cleanly", async ({
+    page,
+    request,
+  }) => {
+    const manifestRes = await request.get("/manifest.webmanifest");
+    expect(manifestRes.status()).toBe(200);
+    const manifestJson = (await manifestRes.json()) as {
+      display: string;
+      start_url: string;
+      icons: Array<{ src: string; sizes: string }>;
+    };
+    expect(manifestJson.display).toBe("standalone");
+    expect(manifestJson.start_url).toBe("/");
+    expect(manifestJson.icons.some((i) => i.src === "/icons/icon-192.png")).toBe(true);
+
+    const swRes = await request.get("/sw.js");
+    expect(swRes.status()).toBe(200);
+    expect(swRes.headers()["service-worker-allowed"]).toBe("/");
+
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const mobileBar = page.getByRole("navigation", { name: "Mobile app bar" });
+    await expect(mobileBar).toBeVisible();
+
+    const shopTab = mobileBar.getByRole("link", { name: "Shop" });
+    const shopBox = await shopTab.boundingBox();
+    expect(shopBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    // Service worker registers cleanly
+    const swReady = await page.evaluate(async () => {
+      if (!("serviceWorker" in navigator)) return false;
+      const reg = await navigator.serviceWorker.ready;
+      return Boolean(reg.active || reg.installing || reg.waiting);
+    });
+    expect(swReady).toBe(true);
+
+    // Mobile bar hides on product detail (owns sticky Add to Cart bar) and desktop 1280px
+    await page.goto("/products/addis-terracotta-jebena", { waitUntil: "domcontentloaded" });
+    await expect(mobileBar).toBeHidden();
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(mobileBar).toBeHidden();
+
+    // Offline fallback route renders cleanly at 360px
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/offline", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("h1")).toContainText("You are currently offline");
+    await assertNoHorizontalOverflow(page, "/offline mobile 360px");
+  });
 });

@@ -1,0 +1,92 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Home, LayoutGrid, ShoppingBag, Store, User } from "lucide-react";
+
+import { useCartSnapshot } from "@/features/cart/use-cart-snapshot";
+import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+export function MobileBottomNav() {
+  const pathname = usePathname();
+  const { ready, isAuthenticated, user, totalUnits } = useCartSnapshot();
+
+  // Hide on pages that already own a dedicated sticky mobile bottom action bar
+  if (pathname.startsWith("/products/") || pathname.startsWith("/checkout")) {
+    return null;
+  }
+
+  const profileHref =
+    user?.role === "ADMIN"
+      ? "/admin"
+      : user?.role === "SELLER"
+        ? "/seller"
+        : !ready || isAuthenticated
+          ? "/account"
+          : "/login";
+
+  const profileLabel =
+    user?.role === "ADMIN"
+      ? t("nav.adminDashboard")
+      : user?.role === "SELLER"
+        ? t("nav.sellerDashboard")
+        : !ready || isAuthenticated
+          ? t("nav.account")
+          : t("nav.signIn");
+
+  const items = [
+    { href: "/", label: t("nav.home"), icon: Home, exact: true },
+    { href: "/shop", label: t("nav.shop"), icon: LayoutGrid, exact: false },
+    { href: "/artisans", label: t("nav.artisans"), icon: Store, exact: false },
+    { href: "/cart", label: t("nav.cart"), icon: ShoppingBag, exact: false, badge: totalUnits },
+    { href: profileHref, label: profileLabel, icon: User, exact: false },
+  ];
+
+  return (
+    <nav
+      aria-label="Mobile app bar"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--sand-dark)] bg-[var(--offwhite)]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+    >
+      <ul className="grid h-16 grid-cols-5">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const isActive = item.exact
+            ? pathname === item.href
+            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+
+          return (
+            <li key={item.href} className="min-w-0">
+              <Link
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "relative flex h-full min-h-11 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition-colors",
+                  isActive
+                    ? "text-[var(--clay-strong)]"
+                    : "text-[var(--muted)] hover:text-[var(--charcoal)]"
+                )}
+              >
+                <span className="relative inline-flex items-center justify-center">
+                  <Icon
+                    className={cn("h-5 w-5", isActive && "stroke-[2.3]")}
+                    aria-hidden="true"
+                  />
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span
+                      aria-live="polite"
+                      className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-[var(--clay)] px-1 text-[10px] font-bold leading-4 text-white tabular-nums"
+                    >
+                      {item.badge > 99 ? "99+" : item.badge}
+                    </span>
+                  )}
+                </span>
+                <span className="max-w-full truncate">{item.label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

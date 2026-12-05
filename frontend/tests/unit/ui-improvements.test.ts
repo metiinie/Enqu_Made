@@ -3,10 +3,12 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { ApiError, getFieldErrorMessage } from "@/lib/api";
+import manifest from "@/app/manifest";
 import type { ProductSortOption } from "@/lib/auth-types";
 import { t, type MessageKey } from "@/lib/i18n";
 
 const SRC_ROOT = resolve(__dirname, "../../src");
+const PUBLIC_ROOT = resolve(__dirname, "../../public");
 
 describe("UI improvements and StageShow integration", () => {
   it("handles both string and string[] backend field errors safely", () => {
@@ -118,5 +120,39 @@ describe("UI improvements and StageShow integration", () => {
       "utf8"
     );
     expect(cardSource).not.toContain('t("card.viewProduct")');
+  });
+
+  it("provides a valid PWA manifest, PNG icons, security-hardened service worker, and token-only mobile PWA components", () => {
+    const m = manifest();
+    expect(m.display).toBe("standalone");
+    expect(m.start_url).toBe("/");
+    expect(m.icons?.some((i) => i.sizes === "192x192")).toBe(true);
+    expect(m.icons?.some((i) => i.sizes === "512x512" && i.purpose === "maskable")).toBe(true);
+
+    for (const iconFile of [
+      "icons/icon-192.png",
+      "icons/icon-512.png",
+      "icons/icon-maskable-512.png",
+      "icons/apple-touch-icon.png",
+    ]) {
+      const buf = readFileSync(resolve(PUBLIC_ROOT, iconFile));
+      // Verify real PNG magic header 89 50 4E 47
+      expect(buf.subarray(0, 4).toString("hex")).toBe("89504e47");
+    }
+
+    const sw = readFileSync(resolve(PUBLIC_ROOT, "sw.js"), "utf8");
+    for (const bypass of ["/api/", "/admin", "/seller", "/account", "/checkout", "/cart"]) {
+      expect(sw).toContain(`"${bypass}"`);
+    }
+
+    for (const rel of [
+      "app/offline/page.tsx",
+      "components/pwa/pwa-provider.tsx",
+      "components/pwa/offline-retry-button.tsx",
+      "components/layout/mobile-bottom-nav.tsx",
+    ]) {
+      const source = readFileSync(resolve(SRC_ROOT, rel), "utf8");
+      expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    }
   });
 });
