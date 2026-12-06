@@ -109,9 +109,9 @@ export function ContentPagesManager() {
                   <button
                     type="button"
                     onClick={() => selectPage(p)}
-                    className={`flex min-h-11 w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-semibold ${
+                    className={`flex min-h-11 w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-semibold transition-colors ${
                       active
-                        ? "border-[var(--clay)] bg-[var(--clay)] text-white"
+                        ? "border-[var(--forest)] bg-[var(--forest)] text-white shadow-sm"
                         : "border-[var(--sand-dark)] bg-white text-[var(--charcoal)] hover:bg-[var(--sand)]"
                     }`}
                   >
@@ -146,7 +146,7 @@ export function ContentPagesManager() {
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+                className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
               />
             </div>
 
@@ -161,7 +161,7 @@ export function ContentPagesManager() {
                 id="content-status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as ContentStatus)}
-                className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm sm:max-w-xs"
+                className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)] sm:max-w-xs"
               >
                 <option value="DRAFT">DRAFT (shows owner-to-confirm banner)</option>
                 <option value="PUBLISHED">PUBLISHED</option>
@@ -181,7 +181,7 @@ export function ContentPagesManager() {
                 required
                 value={bodyMarkdown}
                 onChange={(e) => setBodyMarkdown(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[var(--charcoal)]/25 bg-white p-3 font-mono text-sm"
+                className="mt-1 w-full rounded-xl border border-[var(--sand-dark)] bg-white p-3.5 font-mono text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
               />
             </div>
 

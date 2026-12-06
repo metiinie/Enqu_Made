@@ -1,7 +1,12 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 
-import { ApiError, type ApiErrorPayload, getApiBaseUrl } from "@/lib/api";
+import {
+  ApiError,
+  type ApiErrorPayload,
+  fallbackHttpErrorMessage,
+  getApiBaseUrl,
+} from "@/lib/api";
 import type { AuthUser } from "@/lib/auth-types";
 
 const SESSION_COOKIE_NAME = "enku_session";
@@ -9,14 +14,26 @@ const SESSION_COOKIE_NAME = "enku_session";
 async function fetchInternalWithFallback(url: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(url, init);
-  } catch (err) {
-    if (url.includes("://127.0.0.1:")) {
-      return fetch(url.replace("://127.0.0.1:", "://localhost:"), init);
+  } catch {
+    try {
+      if (url.includes("://127.0.0.1:")) {
+        return await fetch(url.replace("://127.0.0.1:", "://localhost:"), init);
+      }
+      if (url.includes("://localhost:")) {
+        return await fetch(url.replace("://localhost:", "://127.0.0.1:"), init);
+      }
+    } catch {
+      throw new ApiError(
+        503,
+        "BACKEND_UNREACHABLE",
+        fallbackHttpErrorMessage(503)
+      );
     }
-    if (url.includes("://localhost:")) {
-      return fetch(url.replace("://localhost:", "://127.0.0.1:"), init);
-    }
-    throw err;
+    throw new ApiError(
+      503,
+      "BACKEND_UNREACHABLE",
+      fallbackHttpErrorMessage(503)
+    );
   }
 }
 
@@ -31,7 +48,7 @@ async function parseOrThrow<T>(response: Response): Promise<T> {
     throw new ApiError(
       response.status,
       payload?.error?.code ?? "HTTP_ERROR",
-      payload?.error?.message ?? `Request failed with status ${response.status}`,
+      payload?.error?.message ?? fallbackHttpErrorMessage(response.status),
       payload?.error?.details
     );
   }

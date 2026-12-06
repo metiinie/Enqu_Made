@@ -328,6 +328,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await assertNoHorizontalOverflow(page, "/admin mobile 390px");
+    await captureScreen(page, "admin-390");
 
     await page.setViewportSize({ width: 1280, height: 800 });
     let reportAttempt = 0;
@@ -381,6 +382,13 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await page.reload();
     await expect(page.getByText("Orders by Lifecycle Status")).toBeVisible();
     await expect(page.getByText("64 (69%)")).toBeVisible();
+    await captureScreen(page, "admin-reports-1280");
+
+    // Check /admin/sellers layout and quick status tabs
+    await page.goto("/admin/sellers");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin/sellers desktop");
+    await captureScreen(page, "admin-sellers-1280");
 
     await context.close();
   });

@@ -89,7 +89,7 @@ export function AdminRefundsManager() {
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           aria-label="Filter refund status"
-          className="h-11 rounded-lg border border-[var(--sand-dark)] bg-white px-3 text-sm"
+          className="h-11 rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
         >
           <option value="">All refund statuses</option>
           {REFUND_STATUSES.map((st) => (
@@ -106,17 +106,17 @@ export function AdminRefundsManager() {
       {error && (
         <p
           role="alert"
-          className="rounded-lg bg-[var(--danger)]/10 p-3 text-sm text-[var(--danger)]"
+          className="rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
         >
           {error}
         </p>
       )}
 
       {loading ? (
-        <p className="text-sm text-[var(--charcoal)]/70">{t("common.loading")}</p>
+        <p className="text-sm text-[var(--muted)]">{t("common.loading")}</p>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-8 text-center">
-          <p className="text-sm text-[var(--charcoal)]/75">{t("admin.refundsEmpty")}</p>
+        <div className="surface-atelier rounded-2xl border border-[var(--sand-dark)] p-10 text-center">
+          <p className="text-sm text-[var(--muted)]">{t("admin.refundsEmpty")}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -127,18 +127,18 @@ export function AdminRefundsManager() {
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-mono text-xs font-bold text-[var(--clay-strong)]">
+                  <p className="font-mono text-xs font-bold text-[var(--forest)]">
                     {rf.orderNumber}
                   </p>
-                  <p className="text-lg font-bold text-[var(--charcoal)]">
+                  <p className="text-lg font-bold text-[var(--charcoal)] tabular-nums">
                     {etb(rf.amountMinor)}{" "}
                     {rf.itemTitle ? (
-                      <span className="text-sm font-normal text-[var(--charcoal)]/75">
+                      <span className="text-sm font-normal text-[var(--muted)]">
                         · {rf.itemTitle}
                       </span>
                     ) : null}
                   </p>
-                  <p className="text-xs text-[var(--charcoal)]/65">
+                  <p className="text-xs text-[var(--muted)]">
                     Requested {formatEatDateTime(new Date(rf.createdAt))} EAT
                     {rf.processedAt
                       ? ` · Processed ${formatEatDateTime(new Date(rf.processedAt))} EAT`
@@ -175,7 +175,7 @@ export function AdminRefundsManager() {
                     onChange={(e) => setNoteById((prev) => ({ ...prev, [rf.id]: e.target.value }))}
                     placeholder="Admin decision reason or manual bank transfer reference..."
                     aria-label="Admin refund note or reference"
-                    className="h-10 w-full rounded-lg border border-[var(--sand-dark)] px-3 text-xs"
+                    className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
                   />
 
                   <div className="flex flex-wrap gap-2">

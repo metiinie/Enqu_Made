@@ -137,23 +137,23 @@ export function AdminReportsAndPayouts() {
       {reports && (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded-xl border border-[var(--sand-dark)] bg-white p-5">
-              <p className="text-xs font-semibold uppercase text-[var(--charcoal)]/65">
+            <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-5">
+              <p className="text-xs font-semibold uppercase text-[var(--muted)]">
                 Gross Paid Merchandise
               </p>
-              <p className="mt-2 text-2xl font-bold text-[var(--charcoal)] tabular-nums">
+              <p className="mt-2 font-display text-2xl font-bold text-[var(--charcoal)] tabular-nums">
                 {etb(reports.grossPaidMerchandiseMinor)}
               </p>
-              <p className="mt-1 text-xs text-[var(--charcoal)]/65">
+              <p className="mt-1 text-xs text-[var(--muted)]">
                 Delivery fees collected: {etb(reports.deliveryFeesCollectedMinor)}
               </p>
             </div>
 
-            <div className="rounded-xl border border-[var(--sand-dark)] bg-white p-5">
-              <p className="text-xs font-semibold uppercase text-[var(--charcoal)]/65">
+            <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-5">
+              <p className="text-xs font-semibold uppercase text-[var(--muted)]">
                 Net Delivered Merchandise
               </p>
-              <p className="mt-2 text-2xl font-bold text-[var(--green-strong)] tabular-nums">
+              <p className="mt-2 font-display text-2xl font-bold text-[var(--green-strong)] tabular-nums">
                 {etb(reports.netDeliveredMerchandiseMinor)}
               </p>
               <p className="mt-1 text-xs text-[var(--danger)]">
@@ -161,14 +161,14 @@ export function AdminReportsAndPayouts() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-[var(--sand-dark)] bg-white p-5">
-              <p className="text-xs font-semibold uppercase text-[var(--charcoal)]/65">
+            <div className="rounded-2xl border border-[var(--sand-dark)] bg-[var(--forest-deep)] p-5 text-white">
+              <p className="text-xs font-semibold uppercase text-white/75">
                 Platform Commission Earned
               </p>
-              <p className="mt-2 text-2xl font-bold text-[var(--charcoal)] tabular-nums">
+              <p className="mt-2 font-display text-2xl font-bold tabular-nums">
                 {etb(reports.platformFeesEarnedMinor)}
               </p>
-              <p className="mt-1 text-xs text-[var(--charcoal)]/65">
+              <p className="mt-1 text-xs text-white/75">
                 Payouts settled: {etb(reports.payoutsPaidMinor)}
               </p>
             </div>
@@ -203,7 +203,9 @@ export function AdminReportsAndPayouts() {
 
       {/* Manual Payout Creator & History */}
       <section className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 space-y-5">
-        <h2 className="text-lg font-bold text-[var(--charcoal)]">Record Manual Seller Payout</h2>
+        <h2 className="font-display text-lg font-semibold text-[var(--forest)]">
+          Record Manual Seller Payout
+        </h2>
         <form onSubmit={(e) => void handleCreatePayout(e)} className="grid gap-4 sm:grid-cols-2">
           <div>
             <label
@@ -216,7 +218,7 @@ export function AdminReportsAndPayouts() {
               id="payout-seller"
               value={sellerId}
               onChange={(e) => setSellerId(e.target.value)}
-              className="mt-1 h-11 w-full rounded-lg border border-[var(--sand-dark)] bg-white px-3 text-sm"
+              className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
             >
               {sellers.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -241,7 +243,7 @@ export function AdminReportsAndPayouts() {
               value={amountEtb}
               onChange={(e) => setAmountEtb(e.target.value)}
               placeholder="e.g. 1250"
-              className="mt-1 h-11 w-full rounded-lg border border-[var(--sand-dark)] px-3 text-sm"
+              className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
             />
           </div>
 
@@ -258,7 +260,7 @@ export function AdminReportsAndPayouts() {
               required
               value={method}
               onChange={(e) => setMethod(e.target.value)}
-              className="mt-1 h-11 w-full rounded-lg border border-[var(--sand-dark)] px-3 text-sm"
+              className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
             />
           </div>
 
@@ -275,7 +277,7 @@ export function AdminReportsAndPayouts() {
               value={reference}
               onChange={(e) => setReference(e.target.value)}
               placeholder="e.g. CBE-TX-99102"
-              className="mt-1 h-11 w-full rounded-lg border border-[var(--sand-dark)] px-3 text-sm"
+              className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
             />
           </div>
 

@@ -190,7 +190,7 @@ export function SettingsManager() {
             return (
               <div
                 key={item.key}
-                className="rounded-xl border border-[var(--sand-dark)] bg-white p-5"
+                className="rounded-2xl border border-[var(--sand-dark)] bg-white p-5 shadow-sm"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -226,7 +226,7 @@ export function SettingsManager() {
                         onChange={(e) =>
                           setDrafts((prev) => ({ ...prev, [item.key]: e.target.value }))
                         }
-                        className="h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm sm:max-w-xs"
+                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)] sm:max-w-xs"
                       >
                         <option value="true">Enabled (true)</option>
                         <option value="false">Disabled (false)</option>
@@ -238,7 +238,7 @@ export function SettingsManager() {
                         onChange={(e) =>
                           setDrafts((prev) => ({ ...prev, [item.key]: e.target.value }))
                         }
-                        className="h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm sm:max-w-xs"
+                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)] sm:max-w-xs"
                       >
                         {item.options.map((opt) => (
                           <option key={opt} value={opt}>
@@ -258,7 +258,7 @@ export function SettingsManager() {
                         onChange={(e) =>
                           setDrafts((prev) => ({ ...prev, [item.key]: e.target.value }))
                         }
-                        className="h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm sm:max-w-sm"
+                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)] sm:max-w-sm"
                       />
                     )}
                   </div>

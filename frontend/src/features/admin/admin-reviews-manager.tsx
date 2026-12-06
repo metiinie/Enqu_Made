@@ -66,7 +66,7 @@ export function AdminReviewsManager() {
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           aria-label="Filter review status"
-          className="h-11 rounded-lg border border-[var(--sand-dark)] bg-white px-3 text-sm"
+          className="h-11 rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
         >
           <option value="">All review statuses</option>
           {(["VISIBLE", "HIDDEN"] as ReviewStatus[]).map((st) => (
@@ -83,17 +83,17 @@ export function AdminReviewsManager() {
       {error && (
         <p
           role="alert"
-          className="rounded-lg bg-[var(--danger)]/10 p-3 text-sm text-[var(--danger)]"
+          className="rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
         >
           {error}
         </p>
       )}
 
       {loading ? (
-        <p className="text-sm text-[var(--charcoal)]/70">{t("common.loading")}</p>
+        <p className="text-sm text-[var(--muted)]">{t("common.loading")}</p>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-8 text-center">
-          <p className="text-sm text-[var(--charcoal)]/75">{t("admin.reviewsEmpty")}</p>
+        <div className="surface-atelier rounded-2xl border border-[var(--sand-dark)] p-10 text-center">
+          <p className="text-sm text-[var(--muted)]">{t("admin.reviewsEmpty")}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -149,7 +149,7 @@ export function AdminReviewsManager() {
                       }
                       placeholder="Policy violation reason (required to hide)..."
                       aria-label="Reason to hide review"
-                      className="h-10 flex-1 min-w-[220px] rounded-lg border border-[var(--sand-dark)] px-3 text-xs"
+                      className="h-11 flex-1 min-w-[220px] rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
                     />
                     <Button
                       type="button"

@@ -66,7 +66,7 @@ export function UsersManager() {
       </div>
 
       {/* Filters */}
-      <div className="grid gap-3 rounded-xl border border-[var(--sand-dark)] bg-white p-4 sm:grid-cols-3">
+      <div className="grid gap-3 rounded-2xl border border-[var(--sand-dark)] bg-white p-4 sm:grid-cols-3">
         <div>
           <label htmlFor="user-search" className="sr-only">
             {t("admin.usersSearchPlaceholder")}
@@ -77,7 +77,7 @@ export function UsersManager() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("admin.usersSearchPlaceholder")}
-            className="h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+            className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
           />
         </div>
 
@@ -89,7 +89,7 @@ export function UsersManager() {
             id="user-role-filter"
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value as UserRole | "")}
-            className="h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+            className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
           >
             <option value="">{t("admin.filterAllRoles")}</option>
             <option value="CUSTOMER">CUSTOMER</option>
@@ -106,7 +106,7 @@ export function UsersManager() {
             id="user-status-filter"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as UserStatus | "")}
-            className="h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+            className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
           >
             <option value="">{t("admin.filterAllStatuses")}</option>
             <option value="ACTIVE">ACTIVE</option>
@@ -136,15 +136,15 @@ export function UsersManager() {
           ))}
         </div>
       ) : users.length === 0 ? (
-        <div className="rounded-xl border border-[var(--sand-dark)] bg-white p-8 text-center text-sm text-[var(--charcoal)]/75">
+        <div className="surface-atelier rounded-2xl border border-[var(--sand-dark)] p-10 text-center text-sm text-[var(--muted)]">
           {t("admin.usersEmpty")}
         </div>
       ) : (
         <>
           {/* Desktop table */}
-          <div className="hidden overflow-hidden rounded-xl border border-[var(--sand-dark)] bg-white md:block">
+          <div className="hidden overflow-hidden rounded-2xl border border-[var(--sand-dark)] bg-white shadow-sm md:block">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[var(--sand)] text-xs uppercase text-[var(--charcoal)]/75">
+              <thead className="bg-[var(--sand)]/70 text-xs uppercase text-[var(--muted)]">
                 <tr>
                   <th className="px-4 py-3">Name</th>
                   <th className="px-4 py-3">Email</th>

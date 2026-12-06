@@ -143,10 +143,13 @@ export function DeliveryZonesManager() {
   return (
     <section aria-labelledby="delivery-zones-heading" className="space-y-6">
       <div>
-        <h2 id="delivery-zones-heading" className="text-2xl font-bold text-[var(--charcoal)]">
+        <h2
+          id="delivery-zones-heading"
+          className="font-display text-2xl font-semibold text-[var(--forest)]"
+        >
           {t("admin.deliveryZonesTitle")}
         </h2>
-        <p className="mt-1 text-sm text-[var(--charcoal)]/75">{t("admin.deliveryZonesSubtitle")}</p>
+        <p className="mt-1 text-sm text-[var(--muted)]">{t("admin.deliveryZonesSubtitle")}</p>
       </div>
 
       {error && (
@@ -229,7 +232,7 @@ export function DeliveryZonesManager() {
               type="checkbox"
               checked={newActive}
               onChange={(e) => setNewActive(e.target.checked)}
-              className="h-4 w-4 accent-[var(--clay)]"
+              className="h-4 w-4 accent-[var(--forest)]"
             />
             Active for customer checkout
           </label>

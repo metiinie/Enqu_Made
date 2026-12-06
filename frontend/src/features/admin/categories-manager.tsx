@@ -142,7 +142,7 @@ export function CategoriesManager() {
       <form
         onSubmit={handleSubmit(onCreate)}
         noValidate
-        className="grid gap-4 rounded-xl border border-[var(--sand-dark)] bg-white p-4 sm:grid-cols-3 sm:items-end"
+        className="grid gap-4 rounded-2xl border border-[var(--sand-dark)] bg-white p-5 sm:grid-cols-3 sm:items-end"
       >
         <div>
           <label
@@ -155,7 +155,7 @@ export function CategoriesManager() {
             id="new-category-name"
             type="text"
             aria-invalid={Boolean(errors.name)}
-            className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+            className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
             {...register("name")}
           />
           {errors.name && (
@@ -174,7 +174,7 @@ export function CategoriesManager() {
           </label>
           <select
             id="new-category-parent"
-            className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+            className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
             {...register("parentId")}
           >
             <option value="">{t("admin.categoryNoParent")}</option>
@@ -223,7 +223,7 @@ export function CategoriesManager() {
             return (
               <li
                 key={cat.id}
-                className="flex flex-col gap-3 rounded-xl border border-[var(--sand-dark)] bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-2xl border border-[var(--sand-dark)] bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
                   <div className="flex items-center gap-1">
@@ -260,7 +260,7 @@ export function CategoriesManager() {
                       onChange={(e) =>
                         setDraftNames((prev) => ({ ...prev, [cat.id]: e.target.value }))
                       }
-                      className="h-11 w-full rounded-md border border-[var(--charcoal)]/20 bg-white px-3 text-sm font-medium text-[var(--charcoal)]"
+                      className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm font-medium text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
                     />
                     <p className="mt-1 text-xs text-[var(--charcoal)]/65">/{cat.slug}</p>
                   </div>

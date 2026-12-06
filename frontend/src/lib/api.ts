@@ -115,6 +115,13 @@ export async function ensureCsrfToken(forceRefresh = false): Promise<string | nu
   return csrfInflight;
 }
 
+export function fallbackHttpErrorMessage(status: number): string {
+  if (status >= 500) {
+    return `Unable to reach the Enku Made API service (HTTP ${status}). Verify the backend server is running and try again.`;
+  }
+  return `Request failed with status ${status}`;
+}
+
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const baseUrl = getApiBaseUrl().replace(/\/$/, "");
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
@@ -129,15 +136,23 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
         csrfHeaders["X-CSRF-Token"] = token;
       }
     }
-    return fetch(`${baseUrl}${normalizedPath}`, {
-      ...init,
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        ...csrfHeaders,
-        ...init.headers,
-      },
-    });
+    try {
+      return await fetch(`${baseUrl}${normalizedPath}`, {
+        ...init,
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...csrfHeaders,
+          ...init.headers,
+        },
+      });
+    } catch {
+      throw new ApiError(
+        503,
+        "BACKEND_UNREACHABLE",
+        fallbackHttpErrorMessage(503)
+      );
+    }
   }
 
   let response = await executeAttempt(false);
@@ -162,7 +177,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
         throw new ApiError(
           response.status,
           retryPayload?.error?.code ?? "HTTP_ERROR",
-          retryPayload?.error?.message ?? `Request failed with status ${response.status}`,
+          retryPayload?.error?.message ?? fallbackHttpErrorMessage(response.status),
           retryPayload?.error?.details,
           retryPayload?.error?.fields,
           retryPayload?.error?.requestId
@@ -172,7 +187,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       throw new ApiError(
         response.status,
         payload?.error?.code ?? "HTTP_ERROR",
-        payload?.error?.message ?? `Request failed with status ${response.status}`,
+        payload?.error?.message ?? fallbackHttpErrorMessage(response.status),
         payload?.error?.details,
         payload?.error?.fields,
         payload?.error?.requestId

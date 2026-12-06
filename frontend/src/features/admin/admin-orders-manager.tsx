@@ -95,13 +95,13 @@ export function AdminOrdersManager() {
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search order number (EM-...)..."
           aria-label="Search order number"
-          className="h-11 flex-1 min-w-[200px] rounded-lg border border-[var(--sand-dark)] px-3 text-sm"
+          className="h-11 flex-1 min-w-[200px] rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
         />
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           aria-label="Filter by order status"
-          className="h-11 rounded-lg border border-[var(--sand-dark)] bg-white px-3 text-sm"
+          className="h-11 rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
         >
           <option value="">All order statuses</option>
           {ORDER_STATUSES.map((st) => (
@@ -126,13 +126,15 @@ export function AdminOrdersManager() {
 
       {/* Selected Order Inspector */}
       {selectedOrder && (
-        <section className="rounded-2xl border-2 border-[var(--clay)] bg-white p-6 space-y-4">
+        <section className="overflow-hidden rounded-2xl border-2 border-[var(--forest)] bg-white shadow-sm">
+          <div className="tibeb-rule h-1 w-full" aria-hidden="true" />
+          <div className="space-y-4 p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="font-mono text-xs font-bold text-[var(--clay-strong)]">
+              <p className="font-mono text-xs font-bold text-[var(--forest)]">
                 {selectedOrder.orderNumber}
               </p>
-              <h2 className="text-xl font-bold text-[var(--charcoal)]">
+              <h2 className="font-display text-xl font-bold text-[var(--forest)] tabular-nums">
                 {selectedOrder.status} · {etb(selectedOrder.totalMinor)}
               </h2>
               <p className="text-xs text-[var(--muted)]">
@@ -203,8 +205,8 @@ export function AdminOrdersManager() {
             <h3 className="text-sm font-bold text-[var(--charcoal)]">Shipment Event History</h3>
             <div className="mt-2 space-y-2">
               {selectedOrder.shipments.map((sh) => (
-                <div key={sh.id} className="rounded-lg bg-[var(--offwhite)] p-3 text-xs space-y-1">
-                  <p className="font-semibold text-[var(--clay-strong)]">
+                <div key={sh.id} className="rounded-xl bg-[var(--offwhite)] p-3 text-xs space-y-1">
+                  <p className="font-semibold text-[var(--forest)]">
                     {sh.method} · {sh.status}
                     {sh.trackingRef ? ` · Ref: ${sh.trackingRef}` : ""}
                   </p>
@@ -221,6 +223,7 @@ export function AdminOrdersManager() {
               ))}
             </div>
           </div>
+          </div>
         </section>
       )}
 
@@ -228,7 +231,7 @@ export function AdminOrdersManager() {
       {loading ? (
         <p className="text-sm text-[var(--muted)]">{t("common.loading")}</p>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-8 text-center">
+        <div className="surface-atelier rounded-2xl border border-[var(--sand-dark)] p-10 text-center">
           <p className="text-sm text-[var(--muted)]">{t("admin.ordersEmpty")}</p>
         </div>
       ) : (
@@ -236,11 +239,11 @@ export function AdminOrdersManager() {
           {items.map((ord) => (
             <article
               key={ord.id}
-              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--sand-dark)] bg-white p-4"
+              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--sand-dark)] bg-white p-4 shadow-sm"
             >
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-[var(--clay-strong)]">
+                  <span className="font-mono text-xs font-bold text-[var(--forest)]">
                     {ord.orderNumber}
                   </span>
                   <span className="rounded-full bg-[var(--sand)] px-2.5 py-0.5 text-xs font-semibold">

@@ -135,7 +135,7 @@ export function HomepageCurationManager() {
 
       <form
         onSubmit={(e) => void handleAdd(e)}
-        className="space-y-4 rounded-xl border border-[var(--sand-dark)] bg-white p-5"
+        className="space-y-4 rounded-2xl border border-[var(--sand-dark)] bg-white p-5 shadow-sm"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -149,7 +149,7 @@ export function HomepageCurationManager() {
                 setFeatureType(e.target.value as FeatureType);
                 setRefId("");
               }}
-              className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+              className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
             >
               <option value="PRODUCT">Featured Product</option>
               <option value="ARTISAN">Featured Artisan</option>
@@ -169,7 +169,7 @@ export function HomepageCurationManager() {
                 id="hp-product"
                 value={refId}
                 onChange={(e) => setRefId(e.target.value)}
-                className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+                className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
               >
                 <option value="">Select product...</option>
                 {products.map((p) => (
@@ -193,7 +193,7 @@ export function HomepageCurationManager() {
                 id="hp-artisan"
                 value={refId}
                 onChange={(e) => setRefId(e.target.value)}
-                className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+                className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
               >
                 <option value="">Select artisan...</option>
                 {artisans.map((a) => (
@@ -220,7 +220,7 @@ export function HomepageCurationManager() {
                 type="text"
                 value={bannerTitle}
                 onChange={(e) => setBannerTitle(e.target.value)}
-                className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+                className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
               />
             </div>
 
@@ -236,7 +236,7 @@ export function HomepageCurationManager() {
                 type="text"
                 value={bannerSubtitle}
                 onChange={(e) => setBannerSubtitle(e.target.value)}
-                className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+                className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
               />
             </div>
 
@@ -252,7 +252,7 @@ export function HomepageCurationManager() {
                 type="text"
                 value={bannerCtaLabel}
                 onChange={(e) => setBannerCtaLabel(e.target.value)}
-                className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+                className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
               />
             </div>
 
@@ -268,7 +268,7 @@ export function HomepageCurationManager() {
                 type="text"
                 value={bannerCtaHref}
                 onChange={(e) => setBannerCtaHref(e.target.value)}
-                className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+                className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
               />
             </div>
           </div>
@@ -305,7 +305,7 @@ export function HomepageCurationManager() {
             return (
               <li
                 key={f.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--sand-dark)] bg-white p-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--sand-dark)] bg-white p-4 shadow-sm"
               >
                 <div>
                   <span className="rounded-md bg-[var(--sand)] px-2.5 py-0.5 font-mono text-xs font-semibold">

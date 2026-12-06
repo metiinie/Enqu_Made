@@ -80,7 +80,29 @@ export function SellersReviewQueue() {
           <p className="mt-1 text-sm text-[var(--muted)]">{t("admin.sellersSubtitle")}</p>
         </div>
 
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="no-scrollbar flex flex-wrap gap-1.5" role="group" aria-label="Seller status filter">
+            {(["", "PENDING", "NEEDS_INFO", "APPROVED", "REJECTED", "SUSPENDED"] as const).map(
+              (st) => {
+                const active = statusFilter === st;
+                return (
+                  <button
+                    key={st || "ALL"}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    aria-pressed={active}
+                    className={`min-h-11 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                      active
+                        ? "bg-[var(--forest)] text-white shadow-sm"
+                        : "border border-[var(--sand-dark)] bg-white text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                    }`}
+                  >
+                    {st || t("admin.filterAllStatuses")}
+                  </button>
+                );
+              }
+            )}
+          </div>
           <label htmlFor="seller-status-filter" className="sr-only">
             {t("admin.filterAllStatuses")}
           </label>
@@ -88,7 +110,7 @@ export function SellersReviewQueue() {
             id="seller-status-filter"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as SellerStatus | "")}
-            className="h-11 rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+            className="sr-only"
           >
             <option value="">{t("admin.filterAllStatuses")}</option>
             <option value="PENDING">PENDING</option>
@@ -103,7 +125,7 @@ export function SellersReviewQueue() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
+          className="rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
         >
           {error}
         </div>
@@ -112,31 +134,39 @@ export function SellersReviewQueue() {
       {loading ? (
         <div className="space-y-3" aria-busy="true">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="h-28 animate-pulse rounded-xl bg-[var(--sand)]" />
+            <div key={n} className="h-28 animate-pulse rounded-2xl bg-[var(--sand)]" />
           ))}
         </div>
       ) : sellers.length === 0 ? (
-        <div className="rounded-xl border border-[var(--sand-dark)] bg-white p-8 text-center text-sm text-[var(--muted)]">
+        <div className="surface-atelier rounded-2xl border border-[var(--sand-dark)] p-10 text-center text-sm text-[var(--muted)]">
           {t("admin.sellersEmpty")}
         </div>
       ) : (
         <ul className="space-y-4">
           {sellers.map((s) => {
             const busy = busyId === s.id;
+            const statusPillClass =
+              s.status === "APPROVED"
+                ? "bg-[var(--green-strong)] text-white"
+                : s.status === "REJECTED" || s.status === "SUSPENDED"
+                  ? "bg-[var(--danger)]/15 text-[var(--danger)]"
+                  : "bg-[var(--gold)]/25 text-[var(--charcoal)]";
             return (
               <li
                 key={s.id}
-                className="rounded-xl border border-[var(--sand-dark)] bg-white p-5 space-y-4"
+                className="rounded-2xl border border-[var(--sand-dark)] bg-white p-5 space-y-4 shadow-sm"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h2 className="text-lg font-bold text-[var(--charcoal)]">{s.shopName}</h2>
+                    <h2 className="font-display text-lg font-semibold text-[var(--forest)]">
+                      {s.shopName}
+                    </h2>
                     <p className="text-xs text-[var(--muted)]">
                       {s.applicantName} ({s.applicantEmail}) · {s.city} · Applied{" "}
                       {formatEatDate(new Date(s.appliedAt))}
                     </p>
                   </div>
-                  <span className="rounded-full bg-[var(--sand)] px-3 py-1 text-xs font-semibold">
+                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusPillClass}`}>
                     {s.status}
                   </span>
                 </div>
@@ -147,7 +177,7 @@ export function SellersReviewQueue() {
                   {s.categories.map((c) => (
                     <span
                       key={c.id}
-                      className="rounded-md bg-[var(--offwhite)] px-2.5 py-1 text-xs text-[var(--charcoal)]"
+                      className="rounded-full bg-[var(--offwhite)] border border-[var(--sand-dark)] px-2.5 py-0.5 text-xs text-[var(--charcoal)]"
                     >
                       {c.name}
                     </span>
@@ -162,7 +192,7 @@ export function SellersReviewQueue() {
                         key={doc.id}
                         type="button"
                         onClick={() => void openVerificationDocument(s.id, doc.id)}
-                        className="inline-flex min-h-11 items-center gap-1 rounded-md border border-[var(--charcoal)]/20 bg-[var(--sand)]/50 px-3 py-1.5 text-xs font-semibold text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)] px-3.5 py-1.5 text-xs font-semibold text-[var(--forest)] hover:bg-[var(--sand)]"
                       >
                         <span>View {doc.kind}</span>
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -178,7 +208,7 @@ export function SellersReviewQueue() {
                     placeholder={t("admin.reasonPlaceholder")}
                     value={reasons[s.id] ?? ""}
                     onChange={(e) => setReasons((prev) => ({ ...prev, [s.id]: e.target.value }))}
-                    className="h-11 flex-1 rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+                    className="h-11 flex-1 rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
                   />
 
                   <div className="flex flex-wrap gap-2">

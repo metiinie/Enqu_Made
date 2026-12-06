@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { ApiError, getFieldErrorMessage } from "@/lib/api";
+import { ApiError, fallbackHttpErrorMessage, getFieldErrorMessage } from "@/lib/api";
 import manifest from "@/app/manifest";
 import type { ProductSortOption } from "@/lib/auth-types";
 import { t, type MessageKey } from "@/lib/i18n";
@@ -165,5 +165,35 @@ describe("UI improvements and StageShow integration", () => {
     expect(filtersSource).toContain("shop.priceUnder1500");
     expect(filtersSource).toContain("shop.price1500to3000");
     expect(filtersSource).toContain("shop.priceOver3000");
+  });
+
+  it("surfaces actionable messages on 5xx upstream proxy errors and avoids raw hex in admin pages", () => {
+    expect(fallbackHttpErrorMessage(500)).toContain("backend server is running");
+    expect(fallbackHttpErrorMessage(503)).toContain("HTTP 503");
+    expect(fallbackHttpErrorMessage(404)).toBe("Request failed with status 404");
+
+    for (const rel of [
+      "app/admin/layout.tsx",
+      "app/admin/page.tsx",
+      "app/admin/error.tsx",
+      "features/admin/admin-nav.tsx",
+      "features/admin/admin-operations-visuals.tsx",
+      "features/admin/sellers-review-queue.tsx",
+      "features/admin/products-moderation-queue.tsx",
+      "features/admin/admin-orders-manager.tsx",
+      "features/admin/admin-refunds-manager.tsx",
+      "features/admin/admin-reports-payouts.tsx",
+      "features/admin/admin-reviews-manager.tsx",
+      "features/admin/users-manager.tsx",
+      "features/admin/categories-manager.tsx",
+      "features/admin/content-pages-manager.tsx",
+      "features/admin/homepage-manager.tsx",
+      "features/admin/settings-manager.tsx",
+      "features/admin/delivery-zones-manager.tsx",
+      "features/admin/audit-log-viewer.tsx",
+    ]) {
+      const source = readFileSync(resolve(SRC_ROOT, rel), "utf8");
+      expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    }
   });
 });

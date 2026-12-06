@@ -25,7 +25,7 @@ function statusToneClass(status: string): string {
       return "bg-[var(--green)]";
     case "PAID":
     case "PROCESSING":
-      return "bg-[var(--clay)]";
+      return "bg-[var(--forest)]";
     case "PENDING_PAYMENT":
     case "AWAITING_CONFIRMATION":
       return "bg-[var(--gold)]";
@@ -69,8 +69,8 @@ export function AdminOperationalQueues({ overview }: { overview: AdminOverview }
   return (
     <section className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 space-y-4">
       <div className="flex items-center gap-2">
-        <Activity className="h-5 w-5 text-[var(--clay-strong)]" aria-hidden="true" />
-        <h2 className="text-lg font-bold text-[var(--charcoal)]">
+        <Activity className="h-5 w-5 text-[var(--forest)]" aria-hidden="true" />
+        <h2 className="font-display text-lg font-semibold text-[var(--forest)]">
           {t("admin.opsQueuesHeading")}
         </h2>
       </div>
@@ -85,7 +85,7 @@ export function AdminOperationalQueues({ overview }: { overview: AdminOverview }
               className={cn(
                 "flex min-h-24 flex-col justify-between rounded-xl border p-4 transition-colors",
                 needsAttention
-                  ? "border-[var(--clay)]/40 bg-[var(--sand)]/40 hover:border-[var(--clay-strong)]"
+                  ? "border-[var(--clay)]/40 bg-[var(--sand)]/40 hover:border-[var(--forest)]"
                   : "border-[var(--sand-dark)] bg-white hover:bg-[var(--sand)]/30"
               )}
             >
@@ -147,14 +147,14 @@ export function AdminAnalyticsCharts({ reports }: { reports: AdminReportsDto }) 
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ClipboardList
-              className="h-5 w-5 text-[var(--clay-strong)]"
+              className="h-5 w-5 text-[var(--forest)]"
               aria-hidden="true"
             />
-            <h2 className="text-lg font-bold text-[var(--charcoal)]">
+            <h2 className="font-display text-lg font-semibold text-[var(--forest)]">
               {t("admin.orderStatusChartTitle")}
             </h2>
           </div>
-          <span className="text-xs font-semibold text-[var(--muted)] tabular-nums">
+          <span className="rounded-full bg-[var(--sand)] px-2.5 py-0.5 text-xs font-semibold text-[var(--charcoal)] tabular-nums">
             {statusEntries.reduce((acc, [, n]) => acc + n, 0)} orders
           </span>
         </div>
@@ -191,14 +191,14 @@ export function AdminAnalyticsCharts({ reports }: { reports: AdminReportsDto }) 
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <BarChart3
-              className="h-5 w-5 text-[var(--clay-strong)]"
+              className="h-5 w-5 text-[var(--forest)]"
               aria-hidden="true"
             />
-            <h2 className="text-lg font-bold text-[var(--charcoal)]">
+            <h2 className="font-display text-lg font-semibold text-[var(--forest)]">
               {t("admin.categoryChartTitle")}
             </h2>
           </div>
-          <span className="text-xs font-semibold text-[var(--muted)]">
+          <span className="rounded-full bg-[var(--sand)] px-2.5 py-0.5 text-xs font-semibold text-[var(--charcoal)]">
             {reports.publishedProductsCount} listings
           </span>
         </div>
@@ -227,7 +227,7 @@ export function AdminAnalyticsCharts({ reports }: { reports: AdminReportsDto }) 
                   </div>
                   <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--sand)]">
                     <div
-                      className="h-full rounded-full bg-[var(--clay)]"
+                      className="h-full rounded-full bg-[var(--forest)]"
                       style={{ width: `${widthPct}%` }}
                     />
                   </div>
@@ -251,18 +251,18 @@ export function AdminAnomaliesSummaryCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldAlert
-            className="h-5 w-5 text-[var(--clay-strong)]"
+            className="h-5 w-5 text-[var(--forest)]"
             aria-hidden="true"
           />
-          <h2 className="text-lg font-bold text-[var(--charcoal)]">
+          <h2 className="font-display text-lg font-semibold text-[var(--forest)]">
             {t("admin.anomaliesHeading")}
           </h2>
         </div>
         <Link
           href="/admin/reports"
-          className="text-xs font-semibold text-[var(--clay-strong)] hover:underline"
+          className="text-xs font-semibold text-[var(--forest)] hover:underline"
         >
-          {t("admin.reportsTitle")}
+          {t("admin.reportsTitle")} →
         </Link>
       </div>
 
