@@ -1,22 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
+  ChevronRight,
   ExternalLink,
   FileCheck2,
+  LayoutGrid,
+  LayoutList,
+  Mail,
   MapPin,
   RefreshCw,
   Search,
+  ShieldAlert,
   Store,
   UserCheck,
   X,
 } from "lucide-react";
 
-import { Badge, Count, Meter, Row } from "@/components/stageshow/kit";
-import "@/components/stageshow/enku-look.css";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
 import type {
   AdminOverview,
@@ -30,6 +32,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type DecisionType = "APPROVE" | "NEEDS_INFO" | "REJECT" | "SUSPEND" | "REINSTATE" | "REVERIFY";
+type ViewMode = "table" | "grid";
 
 const STATUS_OPTIONS: Array<{ value: SellerStatus | ""; label: string }> = [
   { value: "", label: t("admin.filterAllStatuses") },
@@ -40,21 +43,59 @@ const STATUS_OPTIONS: Array<{ value: SellerStatus | ""; label: string }> = [
   { value: "SUSPENDED", label: "Suspended" },
 ];
 
-function sellerBadgeTone(
-  status: SellerStatus
-): "success" | "warning" | "danger" | "neutral" {
+function statusPillStyles(status: SellerStatus): {
+  pill: string;
+  dot: string;
+  label: string;
+} {
   switch (status) {
     case "APPROVED":
-      return "success";
+      return {
+        pill: "border-[var(--green)]/25 bg-[var(--green)]/12 text-[var(--green-strong)]",
+        dot: "bg-[var(--green-strong)]",
+        label: "Approved",
+      };
     case "PENDING":
+      return {
+        pill: "border-[var(--gold)]/45 bg-[var(--gold)]/18 text-[var(--charcoal)]",
+        dot: "bg-[var(--gold)]",
+        label: "Pending",
+      };
     case "NEEDS_INFO":
-      return "warning";
+      return {
+        pill: "border-[var(--clay)]/35 bg-[var(--clay)]/12 text-[var(--clay-strong)]",
+        dot: "bg-[var(--clay)]",
+        label: "Needs Info",
+      };
     case "REJECTED":
     case "SUSPENDED":
-      return "danger";
+      return {
+        pill: "border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger)]",
+        dot: "bg-[var(--danger)]",
+        label: status === "REJECTED" ? "Rejected" : "Suspended",
+      };
     default:
-      return "neutral";
+      return {
+        pill: "border-[var(--sand-dark)] bg-[var(--sand)] text-[var(--charcoal)]",
+        dot: "bg-[var(--muted)]",
+        label: status,
+      };
   }
+}
+
+function StatusPill({ status }: { status: SellerStatus }) {
+  const styles = statusPillStyles(status);
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
+        styles.pill
+      )}
+    >
+      <span className={cn("h-1.5 w-1.5 rounded-full", styles.dot)} aria-hidden="true" />
+      <span>{styles.label}</span>
+    </span>
+  );
 }
 
 export function SellersReviewQueue() {
@@ -64,9 +105,13 @@ export function SellersReviewQueue() {
   const [reports, setReports] = useState<AdminReportsDto | null>(null);
   const [statusFilter, setStatusFilter] = useState<SellerStatus | "">("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [viewMode, setViewMode] = useState<ViewMode>("table");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadSellers = useCallback(async () => {
@@ -87,6 +132,13 @@ export function SellersReviewQueue() {
       setTotal(sellersData.total);
       if (overviewData) setOverview(overviewData);
       if (reportsData) setReports(reportsData);
+
+      setSelectedId((prev) => {
+        if (prev && sellersData.items.some((item) => item.id === prev)) {
+          return prev;
+        }
+        return sellersData.items[0]?.id ?? null;
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load seller queue.");
     } finally {
@@ -97,6 +149,22 @@ export function SellersReviewQueue() {
   useEffect(() => {
     void loadSellers();
   }, [loadSellers]);
+
+  useEffect(() => {
+    if (!mobileInspectorOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileInspectorOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileInspectorOpen]);
+
+  const selectedSeller = useMemo(
+    () => sellers.find((s) => s.id === selectedId) ?? sellers[0] ?? null,
+    [sellers, selectedId]
+  );
 
   async function openVerificationDocument(sellerId: string, docId: string) {
     setError(null);
@@ -110,24 +178,27 @@ export function SellersReviewQueue() {
     }
   }
 
-  async function decide(sellerId: string, decision: DecisionType) {
-    const reason = (reasons[sellerId] ?? "").trim();
+  async function decide(seller: AdminSellerDto, decision: DecisionType) {
+    const reason = (reasons[seller.id] ?? "").trim();
     if (decision !== "APPROVE" && decision !== "REVERIFY" && decision !== "REINSTATE" && !reason) {
       setError("Enter a note/reason for the seller before submitting this action.");
       return;
     }
-    setBusyId(sellerId);
+    setBusyId(seller.id);
     setError(null);
+    setNotice(null);
     try {
-      await apiFetch<AdminSellerDto>(`/api/v1/admin/sellers/${sellerId}/decision`, {
+      await apiFetch<AdminSellerDto>(`/api/v1/admin/sellers/${seller.id}/decision`, {
         method: "POST",
         body: JSON.stringify({ decision, reason: reason || null }),
       });
       setReasons((prev) => {
         const next = { ...prev };
-        delete next[sellerId];
+        delete next[seller.id];
         return next;
       });
+      setNotice(`Updated ${seller.shopName} (${decision.toLowerCase().replace("_", " ")}).`);
+      setMobileInspectorOpen(false);
       await loadSellers();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to submit seller decision.");
@@ -136,21 +207,280 @@ export function SellersReviewQueue() {
     }
   }
 
+  function selectSeller(sellerId: string, openDrawerOnMobile = false) {
+    setSelectedId(sellerId);
+    if (openDrawerOnMobile) {
+      setMobileInspectorOpen(true);
+    }
+  }
+
   const pendingCount =
     overview?.pendingSellersCount ??
-    sellers.filter((s) => s.status === "PENDING" || s.status === "NEEDS_INFO").length;
+    sellers.filter((s) => s.status === "PENDING").length;
   const approvedCount =
     reports?.approvedSellersCount ?? sellers.filter((s) => s.status === "APPROVED").length;
-  const sellersWithDocs = sellers.filter((s) => s.documents.length > 0).length;
-  const docCoverage = sellers.length > 0 ? sellersWithDocs / sellers.length : 0;
+  const attentionCount = sellers.filter(
+    (s) => s.status === "NEEDS_INFO" || s.status === "SUSPENDED" || s.status === "REJECTED"
+  ).length;
+  const totalStudios = Math.max(total, approvedCount + pendingCount);
+
+  function renderInspectorBody(seller: AdminSellerDto, isMobileSheet = false) {
+    const busy = busyId === seller.id;
+    const initial = (seller.shopName.trim().charAt(0) || "S").toUpperCase();
+
+    return (
+      <div className="flex h-full flex-col">
+        {/* Atelier Header Banner */}
+        <div className="surface-atelier border-b border-[var(--sand-dark)] px-5 py-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--forest-deep)] font-display text-lg font-bold text-white shadow-xs">
+                {initial}
+              </div>
+              <div className="min-w-0">
+                <h2 className="truncate font-display text-lg font-semibold text-[var(--forest)]">
+                  {seller.shopName}
+                </h2>
+                <p className="truncate text-xs text-[var(--muted)]">
+                  @{seller.slug} · {seller.city}
+                  {seller.region ? `, ${seller.region}` : ""}
+                </p>
+              </div>
+            </div>
+
+            {isMobileSheet ? (
+              <button
+                type="button"
+                onClick={() => setMobileInspectorOpen(false)}
+                aria-label="Close seller inspector"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--sand-dark)] bg-white text-[var(--charcoal)] hover:bg-[var(--sand)]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            ) : (
+              <StatusPill status={seller.status} />
+            )}
+          </div>
+
+          {isMobileSheet && (
+            <div className="mt-3">
+              <StatusPill status={seller.status} />
+            </div>
+          )}
+        </div>
+
+        {/* Scrollable Dossier Content */}
+        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+          {/* Owner & Dates */}
+          <dl className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--sand-dark)]/80 bg-[var(--offwhite)]/70 p-3.5 text-xs">
+            <div>
+              <dt className="font-semibold uppercase tracking-wide text-[var(--muted)]">Owner</dt>
+              <dd className="mt-0.5 font-semibold text-[var(--charcoal)]">
+                {seller.applicantName}
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold uppercase tracking-wide text-[var(--muted)]">Applied</dt>
+              <dd className="mt-0.5 font-medium text-[var(--charcoal)] tabular-nums">
+                {formatEatDate(new Date(seller.appliedAt))}
+              </dd>
+            </div>
+            <div className="col-span-2">
+              <dt className="font-semibold uppercase tracking-wide text-[var(--muted)]">Email</dt>
+              <dd className="mt-0.5 flex items-center gap-1.5 text-[var(--charcoal)]">
+                <Mail className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+                <span className="truncate">{seller.applicantEmail}</span>
+              </dd>
+            </div>
+            {seller.contactPreference && (
+              <div className="col-span-2">
+                <dt className="font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  Contact Preference
+                </dt>
+                <dd className="mt-0.5 text-[var(--charcoal)]">{seller.contactPreference}</dd>
+              </div>
+            )}
+          </dl>
+
+          {/* Bio */}
+          {seller.bio && (
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                Workshop Story
+              </p>
+              <p className="text-sm leading-relaxed text-[var(--charcoal)]/90">{seller.bio}</p>
+            </div>
+          )}
+
+          {/* Previous Reason Callout */}
+          {seller.statusReason && (
+            <div className="rounded-xl border border-[var(--gold)]/60 bg-[var(--gold)]/15 p-3.5 text-xs text-[var(--charcoal)]">
+              <p className="font-bold">Previous moderation note</p>
+              <p className="mt-1 leading-relaxed">{seller.statusReason}</p>
+            </div>
+          )}
+
+          {/* Specialties */}
+          {seller.categories.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                Craft Specialties
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {seller.categories.map((cat) => (
+                  <span
+                    key={cat.id}
+                    className="rounded-lg border border-[var(--sand-dark)] bg-[var(--offwhite)] px-2.5 py-1 text-xs font-medium text-[var(--charcoal)]"
+                  >
+                    {cat.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Verification Documents Vault */}
+          <div className="space-y-2 border-t border-[var(--sand-dark)]/70 pt-4">
+            <div className="flex items-center justify-between">
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Verification Documents</span>
+              </p>
+              <span className="text-xs font-semibold text-[var(--muted)] tabular-nums">
+                {seller.documents.length} file(s)
+              </span>
+            </div>
+
+            {seller.documents.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-[var(--sand-dark)] bg-[var(--offwhite)]/60 p-3 text-xs text-[var(--muted)]">
+                No identity or license documents attached.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {seller.documents.map((doc) => (
+                  <li key={doc.id}>
+                    <button
+                      type="button"
+                      onClick={() => void openVerificationDocument(seller.id, doc.id)}
+                      className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--forest)] transition-colors hover:border-[var(--forest)]/40 hover:bg-[var(--offwhite)]"
+                    >
+                      <span className="truncate">View {doc.kind}</span>
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        {/* Sticky Decision Footer */}
+        <div className="space-y-3 border-t border-[var(--sand-dark)] bg-[var(--offwhite)]/80 p-5">
+          <div>
+            <label
+              htmlFor={`seller-note-${seller.id}-${isMobileSheet ? "mobile" : "desktop"}`}
+              className="block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
+            >
+              Moderation Note / Reason
+            </label>
+            <input
+              id={`seller-note-${seller.id}-${isMobileSheet ? "mobile" : "desktop"}`}
+              type="text"
+              aria-label={`Moderation note for ${seller.shopName}`}
+              placeholder={t("admin.reasonPlaceholder")}
+              value={reasons[seller.id] ?? ""}
+              onChange={(e) =>
+                setReasons((prev) => ({ ...prev, [seller.id]: e.target.value }))
+              }
+              className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {seller.status !== "APPROVED" && seller.status !== "SUSPENDED" && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => void decide(seller, "APPROVE")}
+                className="flex-1"
+              >
+                {t("admin.approveSellerBtn")}
+              </Button>
+            )}
+
+            {seller.status === "SUSPENDED" && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => void decide(seller, "REINSTATE")}
+                className="flex-1"
+              >
+                Reinstate shop
+              </Button>
+            )}
+
+            {(seller.status === "PENDING" || seller.status === "REJECTED") && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void decide(seller, "NEEDS_INFO")}
+              >
+                {t("admin.needsInfoBtn")}
+              </Button>
+            )}
+
+            {(seller.status === "PENDING" || seller.status === "NEEDS_INFO") && (
+              <Button
+                type="button"
+                size="sm"
+                variant="danger"
+                disabled={busy}
+                onClick={() => void decide(seller, "REJECT")}
+              >
+                {t("admin.rejectSellerBtn")}
+              </Button>
+            )}
+
+            {seller.status === "APPROVED" && (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => void decide(seller, "REVERIFY")}
+                  className="flex-1"
+                >
+                  {t("admin.reverifySellerBtn")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() => void decide(seller, "SUSPEND")}
+                >
+                  {t("admin.suspendSellerBtn")}
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="enku-stage enku-admin-stage space-y-6">
-      {/* Executive Command Header */}
+    <div className="space-y-6">
+      {/* Editorial Directory Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
-            {t("admin.shellTitle")}
+            Artisan Verification &amp; Studio Directory
           </p>
           <h1 className="font-display mt-1 text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
             {t("admin.sellersTitle")}
@@ -158,10 +488,42 @@ export function SellersReviewQueue() {
           <p className="mt-1 text-sm text-[var(--muted)]">{t("admin.sellersSubtitle")}</p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <Link href="/admin" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-            {t("admin.navOverview")}
-          </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="hidden items-center rounded-full border border-[var(--sand-dark)] bg-white p-1 md:inline-flex"
+            role="group"
+            aria-label="Seller list layout"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              aria-pressed={viewMode === "table"}
+              className={cn(
+                "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors",
+                viewMode === "table"
+                  ? "bg-[var(--forest)] text-white"
+                  : "text-[var(--muted)] hover:text-[var(--charcoal)]"
+              )}
+            >
+              <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Table</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              aria-pressed={viewMode === "grid"}
+              className={cn(
+                "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors",
+                viewMode === "grid"
+                  ? "bg-[var(--forest)] text-white"
+                  : "text-[var(--muted)] hover:text-[var(--charcoal)]"
+              )}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Cards</span>
+            </button>
+          </div>
+
           <Button
             type="button"
             variant="secondary"
@@ -178,164 +540,181 @@ export function SellersReviewQueue() {
         </div>
       </div>
 
-      {/* StageShow Ruled-Bento Telemetry & Filter Window */}
-      <section className="enku-admin-window">
-        <div className="enku-admin-window__chrome">
-          <div className="flex items-center gap-2.5">
-            <span className="enku-admin-window__dots" aria-hidden="true">
-              <span className="enku-admin-window__dot" />
-              <span className="enku-admin-window__dot" />
-              <span className="enku-admin-window__dot" />
-            </span>
+      {/* Lightweight Editorial KPI Strip */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => setStatusFilter("")}
+          className={cn(
+            "rounded-2xl border bg-white p-4 text-left transition-colors hover:border-[var(--forest)]/40",
+            statusFilter === "" ? "border-[var(--forest)]/45 shadow-xs" : "border-[var(--sand-dark)]"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--muted)]">Total Studios</span>
             <Store className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
-            <span className="text-xs font-semibold text-[var(--charcoal)]">
-              Enku Made · Artisan Verification &amp; Studio Directory
-            </span>
           </div>
+          <p className="mt-2 font-display text-2xl font-bold text-[var(--charcoal)] tabular-nums">
+            {totalStudios}
+          </p>
+        </button>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={pendingCount > 0 ? "warning" : "success"}>
-              {pendingCount > 0 ? `${pendingCount} pending review` : "Queue clear"}
-            </Badge>
-            <Badge tone="neutral">{total} matching</Badge>
-          </div>
-        </div>
-
-        <div className="enku-admin-bento rounded-none border-0 sm:grid-cols-2 lg:grid-cols-4">
-          <button
-            type="button"
-            onClick={() => setStatusFilter("PENDING")}
-            className="enku-admin-bento__cell text-left transition-colors hover:bg-[var(--offwhite)]"
-          >
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-              Pending Verification
-            </p>
-            <p className="mt-2 font-display text-2xl font-bold text-[var(--charcoal)] tabular-nums">
-              <Count value={pendingCount} duration={360} />
-            </p>
-            <p className="mt-1 text-xs text-[var(--muted)]">
-              {pendingCount > 0 ? "Click to review pending queue" : "All applications reviewed"}
-            </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setStatusFilter("APPROVED")}
-            className="enku-admin-bento__cell text-left transition-colors hover:bg-[var(--offwhite)]"
-          >
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-              Approved Studios
-            </p>
-            <p className="mt-2 font-display text-2xl font-bold text-[var(--green-strong)] tabular-nums">
-              <Count value={approvedCount} duration={360} />
-            </p>
-            <p className="mt-1 text-xs text-[var(--muted)]">
-              Active verified Ethiopian workshops
-            </p>
-          </button>
-
-          <div className="enku-admin-bento__cell enku-admin-bento__cell--tint">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-              Document Coverage
-            </p>
-            <p className="mt-2 font-display text-2xl font-bold text-[var(--forest)] tabular-nums">
-              {sellersWithDocs}/{sellers.length}
-            </p>
-            <div className="mt-2 flex items-center gap-2">
-              <Meter value={docCoverage} tone="success" className="h-1.5 flex-1" />
-              <span className="text-[11px] font-semibold text-[var(--muted)] tabular-nums">
-                {Math.round(docCoverage * 100)}%
-              </span>
-            </div>
-          </div>
-
-          <div className="enku-admin-bento__cell enku-admin-bento__cell--forest">
-            <p className="text-xs font-semibold uppercase tracking-wide text-white/75">
-              Current View
-            </p>
-            <p className="mt-2 font-display text-2xl font-bold text-white tabular-nums">
-              <Count value={sellers.length} duration={360} />
-            </p>
-            <p className="mt-1 text-xs text-white/75">
-              Filter: {statusFilter || t("admin.filterAllStatuses")}
-            </p>
-          </div>
-        </div>
-
-        {/* Status Pills & Search Toolbar */}
-        <div className="flex flex-col gap-3 border-t border-[var(--sand-dark)] bg-[var(--offwhite)]/70 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
-          <div
-            className="no-scrollbar flex flex-wrap gap-1.5"
-            role="group"
-            aria-label="Seller status filter"
-          >
-            {STATUS_OPTIONS.map((opt) => {
-              const active = statusFilter === opt.value;
-              return (
-                <button
-                  key={opt.value || "ALL"}
-                  type="button"
-                  onClick={() => setStatusFilter(opt.value)}
-                  aria-pressed={active}
-                  className={cn(
-                    "min-h-11 rounded-full px-3.5 text-xs font-semibold transition-colors",
-                    active
-                      ? "bg-[var(--forest)] text-white shadow-xs"
-                      : "border border-[var(--sand-dark)] bg-white text-[var(--charcoal)] hover:bg-[var(--sand)]"
-                  )}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <label htmlFor="seller-status-filter" className="sr-only">
-            {t("admin.filterAllStatuses")}
-          </label>
-          <select
-            id="seller-status-filter"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as SellerStatus | "")}
-            className="sr-only"
-          >
-            <option value="">{t("admin.filterAllStatuses")}</option>
-            <option value="PENDING">PENDING</option>
-            <option value="NEEDS_INFO">NEEDS_INFO</option>
-            <option value="APPROVED">APPROVED</option>
-            <option value="REJECTED">REJECTED</option>
-            <option value="SUSPENDED">SUSPENDED</option>
-          </select>
-
-          <div className="relative w-full lg:max-w-xs">
-            <label htmlFor="seller-search" className="sr-only">
-              Search shops, applicants, or city
-            </label>
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
+        <button
+          type="button"
+          onClick={() => setStatusFilter("PENDING")}
+          className={cn(
+            "rounded-2xl border bg-white p-4 text-left transition-colors hover:border-[var(--forest)]/40",
+            statusFilter === "PENDING"
+              ? "border-[var(--forest)]/45 shadow-xs"
+              : "border-[var(--sand-dark)]"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--muted)]">Pending Review</span>
+            <span
+              className={cn(
+                "h-2.5 w-2.5 rounded-full",
+                pendingCount > 0 ? "bg-[var(--gold)]" : "bg-[var(--green)]"
+              )}
               aria-hidden="true"
             />
-            <input
-              id="seller-search"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search shop, applicant, or city..."
-              className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white pr-11 pl-10 text-sm text-[var(--charcoal)] placeholder:text-[var(--muted)]/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                aria-label="Clear seller search"
-                className="absolute top-1/2 right-0 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-[var(--muted)] hover:bg-[var(--sand)]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            )}
           </div>
+          <p className="mt-2 font-display text-2xl font-bold text-[var(--charcoal)] tabular-nums">
+            {pendingCount}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter("APPROVED")}
+          className={cn(
+            "rounded-2xl border bg-white p-4 text-left transition-colors hover:border-[var(--forest)]/40",
+            statusFilter === "APPROVED"
+              ? "border-[var(--forest)]/45 shadow-xs"
+              : "border-[var(--sand-dark)]"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--muted)]">Approved</span>
+            <CheckCircle2 className="h-4 w-4 text-[var(--green-strong)]" aria-hidden="true" />
+          </div>
+          <p className="mt-2 font-display text-2xl font-bold text-[var(--green-strong)] tabular-nums">
+            {approvedCount}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter("NEEDS_INFO")}
+          className={cn(
+            "rounded-2xl border bg-[var(--forest-deep)] p-4 text-left text-white transition-opacity hover:opacity-95",
+            statusFilter === "NEEDS_INFO" ? "ring-2 ring-[var(--gold)]" : "border-[var(--forest-deep)]"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-white/75">Matching Results</span>
+            <ShieldAlert className="h-4 w-4 text-[var(--gold)]" aria-hidden="true" />
+          </div>
+          <p className="mt-2 font-display text-2xl font-bold text-white tabular-nums">{total}</p>
+          {attentionCount > 0 && (
+            <p className="mt-0.5 text-[11px] text-white/70 tabular-nums">
+              {attentionCount} needing info / halted in view
+            </p>
+          )}
+        </button>
+      </div>
+
+      {/* Unified Filter Tabs + Search Bar */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-[var(--sand-dark)] bg-white p-3 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
+        <div
+          className="no-scrollbar flex flex-wrap gap-1.5"
+          role="group"
+          aria-label="Seller status filter"
+        >
+          {STATUS_OPTIONS.map((opt) => {
+            const active = statusFilter === opt.value;
+            return (
+              <button
+                key={opt.value || "ALL"}
+                type="button"
+                onClick={() => setStatusFilter(opt.value)}
+                aria-pressed={active}
+                className={cn(
+                  "min-h-11 rounded-xl px-3.5 text-xs font-semibold transition-colors",
+                  active
+                    ? "bg-[var(--forest)] text-white shadow-xs"
+                    : "text-[var(--muted)] hover:bg-[var(--offwhite)] hover:text-[var(--charcoal)]"
+                )}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
-      </section>
+
+        <label htmlFor="seller-status-filter" className="sr-only">
+          {t("admin.filterAllStatuses")}
+        </label>
+        <select
+          id="seller-status-filter"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as SellerStatus | "")}
+          className="sr-only"
+        >
+          <option value="">{t("admin.filterAllStatuses")}</option>
+          <option value="PENDING">PENDING</option>
+          <option value="NEEDS_INFO">NEEDS_INFO</option>
+          <option value="APPROVED">APPROVED</option>
+          <option value="REJECTED">REJECTED</option>
+          <option value="SUSPENDED">SUSPENDED</option>
+        </select>
+
+        <div className="relative w-full lg:max-w-sm">
+          <label htmlFor="seller-search" className="sr-only">
+            Search shop, owner, email, or city
+          </label>
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
+            aria-hidden="true"
+          />
+          <input
+            id="seller-search"
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search shop, owner, email, or city..."
+            className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)]/60 pr-11 pl-10 text-sm text-[var(--charcoal)] placeholder:text-[var(--muted)]/80 focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              aria-label="Clear seller search"
+              className="absolute top-1/2 right-0 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-[var(--muted)] hover:bg-[var(--sand)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {notice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--green)]/35 bg-[var(--green)]/12 px-4 py-3 text-sm font-medium text-[var(--green-strong)]"
+        >
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Dismiss notification"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-[var(--green)]/15"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {error && (
         <div
@@ -349,36 +728,27 @@ export function SellersReviewQueue() {
         </div>
       )}
 
+      {/* Main Content Area: Loading / Empty / Master-Detail Directory */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2" aria-busy="true">
-          {[1, 2, 3, 4].map((n) => (
-            <div
-              key={n}
-              className="enku-admin-window h-64 animate-pulse bg-[var(--sand)]/60"
-            />
-          ))}
+        <div className="space-y-3" aria-busy="true">
+          <div className="h-14 animate-pulse rounded-2xl bg-[var(--sand)]/60" />
+          <div className="h-64 animate-pulse rounded-2xl bg-[var(--sand)]/45" />
         </div>
       ) : sellers.length === 0 ? (
-        <section className="enku-admin-window">
-          <div className="enku-admin-window__chrome">
-            <div className="flex items-center gap-2.5">
-              <span className="enku-admin-window__dots" aria-hidden="true">
-                <span className="enku-admin-window__dot" />
-                <span className="enku-admin-window__dot" />
-                <span className="enku-admin-window__dot" />
-              </span>
-              <span className="text-xs font-semibold text-[var(--muted)]">
-                Verification Queue
-              </span>
-            </div>
-            <Badge tone="neutral">0 results</Badge>
-          </div>
-          <div className="flex flex-col items-center justify-center gap-3 p-10 text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--forest)]/10 text-[var(--forest)]">
-              <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
-            </span>
-            <p className="text-sm font-medium text-[var(--charcoal)]">{t("admin.sellersEmpty")}</p>
-            {(statusFilter || searchQuery) && (
+        <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-12 text-center shadow-xs">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--forest)]/10 text-[var(--forest)]">
+            <Store className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <h2 className="mt-4 font-display text-lg font-semibold text-[var(--charcoal)]">
+            {t("admin.sellersEmpty")}
+          </h2>
+          <p className="mx-auto mt-1 max-w-md text-sm text-[var(--muted)]">
+            {statusFilter || searchQuery
+              ? "No artisan studios match your current status filter or search query."
+              : "New artisan applications and verified studios will appear in this directory."}
+          </p>
+          {(statusFilter || searchQuery) && (
+            <div className="mt-5">
               <Button
                 type="button"
                 variant="secondary"
@@ -388,218 +758,271 @@ export function SellersReviewQueue() {
                   setSearchQuery("");
                 }}
               >
-                Show all sellers
+                Reset filters
               </Button>
-            )}
-          </div>
-        </section>
+            </div>
+          )}
+        </div>
       ) : (
-        <ul className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          {sellers.map((s) => {
-            const busy = busyId === s.id;
-            const shopInitial = (s.shopName.trim().charAt(0) || "S").toUpperCase();
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_410px]">
+          {/* Left Master List: Table (md+) / Cards (mobile or Grid mode) */}
+          <div className="min-w-0">
+            {viewMode === "table" && (
+              <div className="hidden overflow-hidden rounded-2xl border border-[var(--sand-dark)] bg-white shadow-xs md:block">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-[var(--sand-dark)] bg-[var(--offwhite)] text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                        <th className="px-4 py-3.5">Artisan Studio</th>
+                        <th className="px-4 py-3.5">Owner</th>
+                        <th className="px-4 py-3.5">Specialties</th>
+                        <th className="px-4 py-3.5">Docs</th>
+                        <th className="px-4 py-3.5">Status</th>
+                        <th className="px-4 py-3.5 text-right">Applied</th>
+                        <th className="px-4 py-3.5 text-right">
+                          <span className="sr-only">Inspect</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--sand-dark)]/60">
+                      {sellers.map((s) => {
+                        const isSelected = selectedSeller?.id === s.id;
+                        const initial = (s.shopName.trim().charAt(0) || "S").toUpperCase();
+                        return (
+                          <tr
+                            key={s.id}
+                            onClick={() => selectSeller(s.id, false)}
+                            className={cn(
+                              "cursor-pointer transition-colors",
+                              isSelected
+                                ? "bg-[var(--sand)]/45"
+                                : "hover:bg-[var(--offwhite)]/90"
+                            )}
+                          >
+                            <td className="relative px-4 py-3.5">
+                              {isSelected && (
+                                <span
+                                  className="absolute inset-y-0 left-0 w-1 bg-[var(--forest)]"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <div className="flex items-center gap-3">
+                                <span className="surface-atelier flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--sand-dark)] font-display text-sm font-bold text-[var(--forest)]">
+                                  {initial}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="truncate font-semibold text-[var(--charcoal)]">
+                                    {s.shopName}
+                                  </p>
+                                  <p className="inline-flex items-center gap-1 text-xs text-[var(--muted)]">
+                                    <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">{s.city}</span>
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
 
-            return (
-              <li
-                key={s.id}
-                className="enku-admin-window flex flex-col justify-between bg-white"
-              >
-                <div>
-                  {/* Unified StageShow Chrome Header */}
-                  <div className="enku-admin-window__chrome">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="enku-admin-window__dots" aria-hidden="true">
-                        <span className="enku-admin-window__dot" />
-                        <span className="enku-admin-window__dot" />
-                        <span className="enku-admin-window__dot" />
-                      </span>
-                      <span className="inline-flex items-center gap-1 truncate text-xs text-[var(--muted)]">
-                        <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">
-                          {s.city}
-                          {s.region ? `, ${s.region}` : ""}
-                        </span>
-                      </span>
-                    </div>
+                            <td className="px-4 py-3.5">
+                              <p className="font-medium text-[var(--charcoal)]">
+                                {s.applicantName}
+                              </p>
+                              <p className="max-w-[180px] truncate text-xs text-[var(--muted)]">
+                                {s.applicantEmail}
+                              </p>
+                            </td>
 
-                    <Badge tone={sellerBadgeTone(s.status)}>{s.status}</Badge>
-                  </div>
+                            <td className="px-4 py-3.5">
+                              <div className="flex flex-wrap gap-1">
+                                {s.categories.slice(0, 2).map((c) => (
+                                  <span
+                                    key={c.id}
+                                    className="rounded-md border border-[var(--sand-dark)] bg-[var(--offwhite)] px-2 py-0.5 text-[11px] font-medium text-[var(--charcoal)]"
+                                  >
+                                    {c.name}
+                                  </span>
+                                ))}
+                                {s.categories.length > 2 && (
+                                  <span className="rounded-md bg-[var(--sand)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--muted)]">
+                                    +{s.categories.length - 2}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
 
-                  {/* Unified Card Body */}
-                  <div className="space-y-4 p-5">
-                    <Row
-                      pad={0}
-                      lead={
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--forest)] text-sm font-bold text-white">
-                          {shopInitial}
-                        </span>
-                      }
-                      title={
-                        <h2 className="truncate font-display text-lg font-semibold text-[var(--forest)]">
-                          {s.shopName}
-                        </h2>
-                      }
-                      subtitle={
-                        <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted)]">
-                          <UserCheck className="h-3.5 w-3.5 text-[var(--forest)]" aria-hidden="true" />
-                          <span className="font-medium text-[var(--charcoal)]">
-                            {s.applicantName}
+                            <td className="px-4 py-3.5">
+                              <span
+                                className={cn(
+                                  "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold tabular-nums",
+                                  s.documents.length > 0
+                                    ? "bg-[var(--forest)]/8 text-[var(--forest)]"
+                                    : "text-[var(--muted)]"
+                                )}
+                              >
+                                <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                {s.documents.length}
+                              </span>
+                            </td>
+
+                            <td className="px-4 py-3.5">
+                              <StatusPill status={s.status} />
+                            </td>
+
+                            <td className="px-4 py-3.5 text-right text-xs text-[var(--muted)] tabular-nums whitespace-nowrap">
+                              {formatEatDate(new Date(s.appliedAt))}
+                            </td>
+
+                            <td className="px-4 py-3.5 text-right">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  selectSeller(s.id, true);
+                                }}
+                                aria-label={`Inspect ${s.shopName}`}
+                                className={cn(
+                                  "inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-xs font-semibold transition-colors",
+                                  isSelected
+                                    ? "bg-[var(--forest)] text-white"
+                                    : "border border-[var(--sand-dark)] bg-white text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                                )}
+                              >
+                                <span>{isSelected ? "Active" : "Review"}</span>
+                                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Editorial Studio Card Grid (Always shown on mobile, or on desktop when Grid mode selected) */}
+            <ul
+              className={cn(
+                "grid gap-4 sm:grid-cols-2",
+                viewMode === "table" ? "md:hidden" : "xl:grid-cols-2"
+              )}
+            >
+              {sellers.map((s) => {
+                const isSelected = selectedSeller?.id === s.id;
+                const initial = (s.shopName.trim().charAt(0) || "S").toUpperCase();
+                return (
+                  <li
+                    key={s.id}
+                    className={cn(
+                      "flex flex-col justify-between overflow-hidden rounded-2xl border bg-white transition-all",
+                      isSelected
+                        ? "border-[var(--forest)] shadow-sm ring-1 ring-[var(--forest)]/25"
+                        : "border-[var(--sand-dark)] hover:border-[var(--forest)]/45"
+                    )}
+                  >
+                    <div>
+                      <div className="surface-atelier flex items-start justify-between gap-2 border-b border-[var(--sand-dark)]/80 px-4 py-3.5">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--forest-deep)] font-display text-sm font-bold text-white">
+                            {initial}
                           </span>
-                          <span className="truncate">({s.applicantEmail})</span>
-                        </span>
-                      }
-                      meta={
-                        <span className="text-[11px] font-medium text-[var(--muted)] tabular-nums">
-                          {formatEatDate(new Date(s.appliedAt))}
-                        </span>
-                      }
-                    />
-
-                    {s.bio && (
-                      <p className="line-clamp-2 text-sm leading-relaxed text-[var(--charcoal)]/85">
-                        {s.bio}
-                      </p>
-                    )}
-
-                    {s.statusReason && (
-                      <div className="rounded-xl border border-[var(--gold)]/60 bg-[var(--gold)]/12 px-3.5 py-2 text-xs text-[var(--charcoal)]">
-                        <span className="font-semibold">Decision note:</span> {s.statusReason}
-                      </div>
-                    )}
-
-                    {s.categories.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {s.categories.map((c) => (
-                          <Badge key={c.id} tone="neutral">
-                            {c.name}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="space-y-2 border-t border-[var(--sand-dark)]/60 pt-3">
-                      <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
-                        <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Verification Documents ({s.documents.length})</span>
-                      </p>
-                      {s.documents.length === 0 ? (
-                        <p className="text-xs text-[var(--muted)]">No documents uploaded.</p>
-                      ) : (
-                        <div className="flex flex-wrap gap-2">
-                          {s.documents.map((doc) => (
-                            <button
-                              key={doc.id}
-                              type="button"
-                              onClick={() => void openVerificationDocument(s.id, doc.id)}
-                              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)] px-3 py-1.5 text-xs font-semibold text-[var(--forest)] transition-colors hover:bg-[var(--sand)]"
-                            >
-                              <span>View {doc.kind}</span>
-                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          ))}
+                          <div className="min-w-0">
+                            <h2 className="truncate font-display text-base font-semibold text-[var(--forest)]">
+                              {s.shopName}
+                            </h2>
+                            <p className="inline-flex items-center gap-1 text-xs text-[var(--muted)]">
+                              <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{s.city}</span>
+                            </p>
+                          </div>
                         </div>
-                      )}
+                        <StatusPill status={s.status} />
+                      </div>
+
+                      <div className="space-y-3 p-4">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-[var(--charcoal)]">
+                            <UserCheck
+                              className="h-3.5 w-3.5 shrink-0 text-[var(--forest)]"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{s.applicantName}</span>
+                          </span>
+                          <span className="shrink-0 text-[var(--muted)] tabular-nums">
+                            {formatEatDate(new Date(s.appliedAt))}
+                          </span>
+                        </div>
+
+                        {s.bio && (
+                          <p className="line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">
+                            {s.bio}
+                          </p>
+                        )}
+
+                        {s.categories.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {s.categories.slice(0, 3).map((c) => (
+                              <span
+                                key={c.id}
+                                className="rounded-md border border-[var(--sand-dark)] bg-[var(--offwhite)] px-2 py-0.5 text-[11px] font-medium text-[var(--charcoal)]"
+                              >
+                                {c.name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </div>
 
-                {/* Unified Card Footer */}
-                <div className="space-y-3 border-t border-[var(--sand-dark)]/60 p-5">
-                  <div>
-                    <label
-                      htmlFor={`seller-note-${s.id}`}
-                      className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
-                    >
-                      Moderation Note / Reason
-                    </label>
-                    <input
-                      id={`seller-note-${s.id}`}
-                      type="text"
-                      aria-label={`Moderation note for ${s.shopName}`}
-                      placeholder={t("admin.reasonPlaceholder")}
-                      value={reasons[s.id] ?? ""}
-                      onChange={(e) =>
-                        setReasons((prev) => ({ ...prev, [s.id]: e.target.value }))
-                      }
-                      className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
-                    />
-                  </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-[var(--sand-dark)]/60 bg-[var(--offwhite)]/50 px-4 py-3">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--muted)] tabular-nums">
+                        <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        {s.documents.length} doc(s)
+                      </span>
 
-                  <div className="flex flex-wrap gap-2">
-                    {s.status !== "APPROVED" && s.status !== "SUSPENDED" && (
                       <Button
                         type="button"
                         size="sm"
-                        disabled={busy}
-                        onClick={() => void decide(s.id, "APPROVE")}
+                        variant={isSelected ? "primary" : "secondary"}
+                        onClick={() => selectSeller(s.id, true)}
                       >
-                        {t("admin.approveSellerBtn")}
+                        Review studio
                       </Button>
-                    )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
 
-                    {s.status === "SUSPENDED" && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => void decide(s.id, "REINSTATE")}
-                      >
-                        Reinstate shop
-                      </Button>
-                    )}
+          {/* Right Sticky Desktop Dossier & Moderation Inspector */}
+          {selectedSeller && (
+            <aside
+              aria-label="Selected seller dossier"
+              className="hidden overflow-hidden rounded-2xl border border-[var(--sand-dark)] bg-white shadow-xs lg:sticky lg:top-24 lg:block"
+            >
+              {renderInspectorBody(selectedSeller, false)}
+            </aside>
+          )}
+        </div>
+      )}
 
-                    {(s.status === "PENDING" || s.status === "REJECTED") && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        disabled={busy}
-                        onClick={() => void decide(s.id, "NEEDS_INFO")}
-                      >
-                        {t("admin.needsInfoBtn")}
-                      </Button>
-                    )}
-
-                    {(s.status === "PENDING" || s.status === "NEEDS_INFO") && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="danger"
-                        disabled={busy}
-                        onClick={() => void decide(s.id, "REJECT")}
-                      >
-                        {t("admin.rejectSellerBtn")}
-                      </Button>
-                    )}
-
-                    {s.status === "APPROVED" && (
-                      <>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() => void decide(s.id, "REVERIFY")}
-                        >
-                          {t("admin.reverifySellerBtn")}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="danger"
-                          disabled={busy}
-                          onClick={() => void decide(s.id, "SUSPEND")}
-                        >
-                          {t("admin.suspendSellerBtn")}
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+      {/* Mobile / Tablet Slide-Over Dossier Sheet */}
+      {mobileInspectorOpen && selectedSeller && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Inspect ${selectedSeller.shopName}`}
+        >
+          <div
+            className="fixed inset-0 bg-[var(--charcoal)]/55 backdrop-blur-xs"
+            onClick={() => setMobileInspectorOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+            {renderInspectorBody(selectedSeller, true)}
+          </div>
+        </div>
       )}
     </div>
   );

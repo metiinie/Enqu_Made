@@ -47,15 +47,15 @@ export function AdminReportsAndPayouts() {
       setSellers(selData.items);
       setAnomalies(anomData);
       const firstSeller = selData.items[0];
-      if (!sellerId && firstSeller) {
-        setSellerId(firstSeller.id);
+      if (firstSeller) {
+        setSellerId((prev) => prev || firstSeller.id);
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load reports.");
     } finally {
       setLoading(false);
     }
-  }, [sellerId]);
+  }, []);
 
   useEffect(() => {
     void loadData();

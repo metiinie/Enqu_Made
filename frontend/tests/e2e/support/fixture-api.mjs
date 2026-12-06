@@ -688,81 +688,246 @@ export function createFixtureApiServer() {
     }
 
     if (path === "/api/v1/admin/sellers") {
+      const statusParam = url.searchParams.get("status") || "";
+      const qParam = (url.searchParams.get("q") || "").trim().toLowerCase();
+      const allSellers = [
+        {
+          id: "seller-1",
+          userId: "u-seller-1",
+          applicantName: "Tigist Bekele",
+          applicantEmail: "tigist@enkumade.test",
+          shopName: "Tigist Pottery Studio",
+          slug: "tigist-pottery",
+          bio: "Third-generation ceramic and highland textile studio in Addis Ababa.",
+          city: "Addis Ababa",
+          region: "Addis Ababa",
+          contactPreference: "+251911000002",
+          status: "APPROVED",
+          statusReason: null,
+          appliedAt: NOW_ISO,
+          approvedAt: NOW_ISO,
+          verifiedAt: NOW_ISO,
+          categories: CATEGORIES.slice(0, 2),
+          documents: [
+            {
+              id: "doc-1",
+              kind: "ID",
+              signedUrl: "https://example.test/doc-1",
+              createdAt: NOW_ISO,
+            },
+          ],
+        },
+        {
+          id: "seller-2",
+          userId: "u-seller-2",
+          applicantName: "Dawit Abebe",
+          applicantEmail: "dawit.loom@enkumade.test",
+          shopName: "Lalibela Basketry Collective",
+          slug: "lalibela-basketry",
+          bio: "Natural highland grass baskets woven with plant dyes in Lalibela.",
+          city: "Lalibela",
+          region: "Amhara",
+          contactPreference: "email",
+          status: "PENDING",
+          statusReason: null,
+          appliedAt: NOW_ISO,
+          approvedAt: null,
+          verifiedAt: null,
+          categories: [CATEGORIES[2]],
+          documents: [
+            {
+              id: "doc-2",
+              kind: "BUSINESS_LICENSE",
+              signedUrl: "https://example.test/doc-2",
+              createdAt: NOW_ISO,
+            },
+          ],
+        },
+      ];
+      const filtered = allSellers.filter((s) => {
+        if (statusParam && s.status !== statusParam) return false;
+        if (
+          qParam &&
+          !`${s.shopName} ${s.applicantName} ${s.applicantEmail} ${s.city}`
+            .toLowerCase()
+            .includes(qParam)
+        ) {
+          return false;
+        }
+        return true;
+      });
       return sendJson(res, 200, {
-        items: [
-          {
-            id: "seller-1",
-            userId: "u-seller-1",
-            applicantName: "Tigist Bekele",
-            applicantEmail: "tigist@enkumade.test",
-            shopName: "Tigist Pottery Studio",
-            slug: "tigist-pottery",
-            bio: "Hand-thrown Ethiopian black and red clay vessels from Merkato.",
-            city: "Addis Ababa",
-            region: "Addis Ababa",
-            contactPreference: "phone",
-            status: "APPROVED",
-            statusReason: null,
-            appliedAt: NOW_ISO,
-            approvedAt: NOW_ISO,
-            verifiedAt: NOW_ISO,
-            categories: [CATEGORIES[0]],
-            documents: [{ id: "doc-1", kind: "ID", signedUrl: "/images/hero-crafts.jpg", createdAt: NOW_ISO }],
-          },
-          {
-            id: "seller-2",
-            userId: "u-seller-2",
-            applicantName: "Dawit Tesfaye",
-            applicantEmail: "dawit@enkumade.test",
-            shopName: "Axum Loom Workshop",
-            slug: "axum-loom",
-            bio: "Traditional hand-spun cotton netela and gabi weaving.",
-            city: "Axum",
-            region: "Tigray",
-            contactPreference: "email",
-            status: "PENDING",
-            statusReason: null,
-            appliedAt: NOW_ISO,
-            approvedAt: null,
-            verifiedAt: null,
-            categories: [CATEGORIES[1]],
-            documents: [{ id: "doc-2", kind: "BUSINESS_LICENSE", signedUrl: "/images/hero-crafts.jpg", createdAt: NOW_ISO }],
-          },
-        ],
-        total: 2,
+        items: filtered,
+        total: filtered.length,
         limit: 100,
         offset: 0,
       });
     }
 
-    if (path === "/api/v1/admin/products") {
+    if (path === "/api/v1/admin/orders") {
+      const statusParam = url.searchParams.get("status") || "";
+      const qParam = (url.searchParams.get("q") || "").trim().toLowerCase();
+      const allOrders = [
+        {
+          id: "ord-1",
+          orderNumber: "EM-2026-1042",
+          customerId: "u-buyer-1",
+          customerName: "Dawit Tesfaye",
+          customerEmail: "dawit@enkumade.test",
+          status: "PAID",
+          paymentStatus: "SUCCESS",
+          subtotalMinor: 290000,
+          deliveryFeeMinor: 12000,
+          totalMinor: 302000,
+          refundedMinor: 0,
+          itemCount: 2,
+          placedAt: NOW_ISO,
+        },
+        {
+          id: "ord-2",
+          orderNumber: "EM-2026-1099",
+          customerId: "u-buyer-1",
+          customerName: "Abeba Mekonnen",
+          customerEmail: "abeba@enkumade.test",
+          status: "COMPLETED",
+          paymentStatus: "SUCCESS",
+          subtotalMinor: 185000,
+          deliveryFeeMinor: 12000,
+          totalMinor: 197000,
+          refundedMinor: 0,
+          itemCount: 1,
+          placedAt: NOW_ISO,
+        },
+      ];
+      const filtered = allOrders.filter((o) => {
+        if (statusParam && o.status !== statusParam) return false;
+        if (
+          qParam &&
+          !`${o.orderNumber} ${o.customerName} ${o.customerEmail}`
+            .toLowerCase()
+            .includes(qParam)
+        ) {
+          return false;
+        }
+        return true;
+      });
       return sendJson(res, 200, {
-        items: PRODUCTS.slice(0, 2).map((p, idx) => ({
-          id: p.id,
-          sellerId: p.sellerId,
-          sellerShopName: p.sellerShopName,
-          sellerSlug: p.sellerSlug,
-          sellerStatus: "APPROVED",
-          categoryId: p.categoryId,
-          categoryName: p.categoryName,
-          title: p.title,
-          slug: p.slug,
-          description: p.description,
-          materials: p.materials,
-          dimensions: p.dimensions,
-          attributes: null,
-          priceMinor: p.priceMinor,
-          currency: "ETB",
-          stock: p.stock,
-          leadTimeDays: p.leadTimeDays,
-          status: idx === 0 ? "PUBLISHED" : "PENDING_REVIEW",
-          statusReason: null,
-          publishedAt: p.publishedAt,
-          createdAt: NOW_ISO,
-          updatedAt: NOW_ISO,
-          images: p.images,
-        })),
-        total: 2,
+        items: filtered,
+        total: filtered.length,
+        limit: 100,
+        offset: 0,
+      });
+    }
+
+    if (path.startsWith("/api/v1/admin/orders/")) {
+      const orderId = path.replace("/api/v1/admin/orders/", "").split("/")[0];
+      return sendJson(res, 200, {
+        id: orderId,
+        orderNumber: orderId === "ord-2" ? "EM-2026-1099" : "EM-2026-1042",
+        customerId: "u-buyer-1",
+        customerName: orderId === "ord-2" ? "Abeba Mekonnen" : "Dawit Tesfaye",
+        customerEmail: orderId === "ord-2" ? "abeba@enkumade.test" : "dawit@enkumade.test",
+        status: orderId === "ord-2" ? "COMPLETED" : "PAID",
+        paymentStatus: "SUCCESS",
+        subtotalMinor: 290000,
+        deliveryFeeMinor: 12000,
+        discountMinor: 0,
+        totalMinor: 302000,
+        currency: "ETB",
+        shippingAddress: {
+          fullName: "Dawit Tesfaye",
+          phone: "+251911000003",
+          city: "Addis Ababa",
+          subCity: "Bole",
+          line1: "Bole Medhanialem St 14",
+          zoneName: "Addis Ababa Metro",
+        },
+        customerNote: "Please wrap carefully for gifting.",
+        placedAt: NOW_ISO,
+        items: [
+          {
+            id: "item-1",
+            productId: "prod-1",
+            sellerId: "seller-1",
+            sellerShopName: "Tigist Pottery Studio",
+            titleSnapshot: "Addis Terracotta Jebena",
+            unitPriceMinor: 145000,
+            quantity: 2,
+            lineTotalMinor: 290000,
+            platformFeeMinor: 29000,
+            refundedMinor: 0,
+            status: orderId === "ord-2" ? "DELIVERED" : "PREPARING",
+            rankExcludedAt: null,
+          },
+        ],
+        shipments: [
+          {
+            id: "ship-1",
+            sellerId: "seller-1",
+            method: "SELLER",
+            status: orderId === "ord-2" ? "DELIVERED" : "PREPARING",
+            trackingRef: "ETH-ADDIS-402",
+            events: [
+              {
+                id: "ev-1",
+                status: "PAID",
+                note: "Chapa escrow verified",
+                createdAt: NOW_ISO,
+              },
+              {
+                id: "ev-2",
+                status: orderId === "ord-2" ? "DELIVERED" : "PREPARING",
+                note: "Packed by studio",
+                createdAt: NOW_ISO,
+              },
+            ],
+          },
+        ],
+        refunds: [],
+      });
+    }
+
+    if (path === "/api/v1/admin/products") {
+      const statusParam = url.searchParams.get("status") || "";
+      const qParam = (url.searchParams.get("q") || "").trim().toLowerCase();
+      const allAdminProducts = PRODUCTS.map((p, idx) => ({
+        id: p.id,
+        sellerId: p.sellerId,
+        sellerShopName: p.sellerShopName,
+        sellerSlug: p.sellerSlug,
+        sellerStatus: "APPROVED",
+        categoryId: p.categoryId,
+        categoryName: p.categoryName,
+        title: p.title,
+        slug: p.slug,
+        description: p.description,
+        materials: p.materials,
+        dimensions: p.dimensions,
+        attributes: null,
+        priceMinor: p.priceMinor,
+        currency: "ETB",
+        stock: p.stock,
+        leadTimeDays: p.leadTimeDays,
+        status: idx === 1 ? "PENDING_REVIEW" : "PUBLISHED",
+        statusReason: null,
+        publishedAt: p.publishedAt,
+        createdAt: NOW_ISO,
+        updatedAt: NOW_ISO,
+        images: p.images,
+      }));
+      const filtered = allAdminProducts.filter((p) => {
+        if (statusParam && p.status !== statusParam) return false;
+        if (
+          qParam &&
+          !`${p.title} ${p.sellerShopName} ${p.categoryName}`.toLowerCase().includes(qParam)
+        ) {
+          return false;
+        }
+        return true;
+      });
+      return sendJson(res, 200, {
+        items: filtered,
+        total: filtered.length,
         limit: 100,
         offset: 0,
       });

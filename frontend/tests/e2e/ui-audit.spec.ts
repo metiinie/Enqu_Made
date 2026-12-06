@@ -392,34 +392,47 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await expect(page.getByText("64 (69%)")).toBeVisible();
     await captureScreen(page, "admin-reports-1280");
 
-    // Check /admin/sellers layout and 2-column StageShow verification console
-    await page.setViewportSize({ width: 1280, height: 800 });
+    // Check /admin/sellers Pinterest-inspired desktop table + inspector & 360px mobile layout
     await page.goto("/admin/sellers");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText("Artisan Verification & Studio Directory")).toBeVisible();
-    const sellerCards = page.locator("ul.md\\:grid-cols-2 > li");
-    await expect(sellerCards).toHaveCount(2);
-    const sellerBox0 = await sellerCards.nth(0).boundingBox();
-    const sellerBox1 = await sellerCards.nth(1).boundingBox();
-    expect((sellerBox1?.x ?? 0) > (sellerBox0?.x ?? 0)).toBe(true);
+    await expect(page.getByRole("table")).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Selected seller dossier" })).toBeVisible();
+    await expect(page.getByText("@tigist-pottery")).toBeVisible();
     await assertNoHorizontalOverflow(page, "/admin/sellers desktop");
     await captureScreen(page, "admin-sellers-1280");
+
+    // Switch to Cards layout and verify on desktop
+    await page.getByRole("button", { name: "Cards" }).click();
+    await expect(page.getByRole("button", { name: "Review studio" }).first()).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin/sellers desktop cards");
+
     await page.setViewportSize({ width: 360, height: 800 });
     await assertNoHorizontalOverflow(page, "/admin/sellers mobile 360px");
 
-    // Check /admin/products layout and 2-column StageShow moderation console
+    // Check /admin/products customer-shop multi-column listing grid
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/admin/products");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByText("Handmade Catalogue & Moderation Console")).toBeVisible();
-    const productCards = page.locator("ul.md\\:grid-cols-2 > li");
-    await expect(productCards).toHaveCount(2);
-    const prodBox0 = await productCards.nth(0).boundingBox();
-    const prodBox1 = await productCards.nth(1).boundingBox();
-    expect((prodBox1?.x ?? 0) > (prodBox0?.x ?? 0)).toBe(true);
+    const productsGrid = page.getByTestId("admin-products-grid");
+    await expect(productsGrid).toBeVisible();
+    await expect(productsGrid).toHaveClass(/lg:grid-cols-3/);
+    await expect(page.getByText("Addis Terracotta Jebena")).toBeVisible();
     await assertNoHorizontalOverflow(page, "/admin/products desktop");
     await page.setViewportSize({ width: 360, height: 800 });
     await assertNoHorizontalOverflow(page, "/admin/products mobile 360px");
+
+    // Check /admin/orders master-detail ledger, lifecycle pipeline & timeline
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/admin/orders");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("table")).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Selected order inspector" })).toBeVisible();
+    await expect(page.getByText("Order Lifecycle Progress")).toBeVisible();
+    await expect(page.getByText("Shipment Event History")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin/orders desktop");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page, "/admin/orders mobile 360px");
 
     await context.close();
   });
