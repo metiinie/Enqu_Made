@@ -933,6 +933,98 @@ export function createFixtureApiServer() {
       });
     }
 
+    if (path === "/api/v1/admin/refunds") {
+      const statusParam = url.searchParams.get("status") || "";
+      const allRefunds = [
+        {
+          id: "ref-1",
+          orderId: "ord-1",
+          orderNumber: "EM-2026-1042",
+          orderItemId: "item-1",
+          itemTitle: "Addis Terracotta Jebena",
+          paymentId: "pay-1",
+          amountMinor: 145000,
+          reason: "Spout chipped during local courier transit.",
+          status: "REQUESTED",
+          decidedById: null,
+          createdAt: NOW_ISO,
+          processedAt: null,
+        },
+        {
+          id: "ref-2",
+          orderId: "ord-2",
+          orderNumber: "EM-2026-1099",
+          orderItemId: "item-2",
+          itemTitle: "Handwoven Dorze Netela",
+          paymentId: "pay-2",
+          amountMinor: 185000,
+          reason: "Duplicate checkout settled manually via CBE.",
+          status: "PENDING_MANUAL",
+          decidedById: "u-admin-1",
+          createdAt: NOW_ISO,
+          processedAt: null,
+        },
+      ];
+      return sendJson(
+        res,
+        200,
+        statusParam ? allRefunds.filter((r) => r.status === statusParam) : allRefunds
+      );
+    }
+
+    if (path === "/api/v1/admin/reviews") {
+      const statusParam = url.searchParams.get("status") || "";
+      const allReviews = [
+        {
+          id: "rev-1",
+          orderItemId: "item-1",
+          productId: "prod-1",
+          productTitle: "Addis Terracotta Jebena",
+          productSlug: "addis-terracotta-jebena",
+          sellerId: "seller-1",
+          sellerShopName: "Tigist Pottery Studio",
+          authorName: "Dawit Tesfaye",
+          authorEmail: "dawit@enkumade.test",
+          productStars: 5,
+          sellerStars: 5,
+          body: "Beautiful kiln finish and holds heat wonderfully for buna.",
+          sellerResponse: "Thank you for supporting our Merkato workshop!",
+          sellerRespondedAt: NOW_ISO,
+          status: "VISIBLE",
+          hiddenReason: null,
+          createdAt: NOW_ISO,
+          updatedAt: NOW_ISO,
+        },
+        {
+          id: "rev-2",
+          orderItemId: "item-2",
+          productId: "prod-2",
+          productTitle: "Handwoven Dorze Netela",
+          productSlug: "handwoven-dorze-netela",
+          sellerId: "seller-1",
+          sellerShopName: "Tigist Pottery Studio",
+          authorName: "Abeba Mekonnen",
+          authorEmail: "abeba@enkumade.test",
+          productStars: 4,
+          sellerStars: 5,
+          body: "Soft highland cotton and neat tibeb border.",
+          sellerResponse: null,
+          sellerRespondedAt: null,
+          status: "VISIBLE",
+          hiddenReason: null,
+          createdAt: NOW_ISO,
+          updatedAt: NOW_ISO,
+        },
+      ];
+      const filtered = statusParam ? allReviews.filter((r) => r.status === statusParam) : allReviews;
+      return sendJson(res, 200, {
+        items: filtered,
+        total: filtered.length,
+        limit: 50,
+        offset: 0,
+      });
+    }
+
     // Cart & Checkout endpoints
     if (path === "/api/v1/cart") {
       return sendJson(res, 200, {

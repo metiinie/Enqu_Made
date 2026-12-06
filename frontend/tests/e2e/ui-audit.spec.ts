@@ -434,6 +434,24 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await page.setViewportSize({ width: 360, height: 800 });
     await assertNoHorizontalOverflow(page, "/admin/orders mobile 360px");
 
+    // Check /admin/refunds master-detail desk & /admin/reviews 2-column grid
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/admin/refunds");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("table")).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Selected refund inspector" })).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin/refunds desktop");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page, "/admin/refunds mobile 360px");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/admin/reviews");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByTestId("admin-reviews-grid")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin/reviews desktop");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page, "/admin/reviews mobile 360px");
+
     await context.close();
   });
 
