@@ -227,5 +227,15 @@ describe("UI improvements and StageShow integration", () => {
     expect(adminPageSource).not.toContain("AdminOperationalQueues");
     expect(adminVisualsSource).not.toContain("AdminOperationalQueues");
     expect(adminVisualsSource).toContain('data-testid="orders-lifecycle-chart"');
+
+    // Sellers and Products admin pages use StageShow kit + 2-column unified cards
+    for (const queueRel of [
+      "features/admin/sellers-review-queue.tsx",
+      "features/admin/products-moderation-queue.tsx",
+    ]) {
+      const source = readFileSync(resolve(SRC_ROOT, queueRel), "utf8");
+      expect(source).toContain("@/components/stageshow/kit");
+      expect(source).toContain("md:grid-cols-2");
+    }
   });
 });

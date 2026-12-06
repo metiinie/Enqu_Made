@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 
-import { Badge, Count, Meter } from "@/components/stageshow/kit";
+import { Badge, Count, Meter, Row } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -146,7 +146,7 @@ export function SellersReviewQueue() {
 
   return (
     <div className="enku-stage enku-admin-stage space-y-6">
-      {/* Executive Command Header (matches Admin Overview) */}
+      {/* Executive Command Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
@@ -159,10 +159,7 @@ export function SellersReviewQueue() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Link
-            href="/admin"
-            className={buttonVariants({ variant: "secondary", size: "sm" })}
-          >
+          <Link href="/admin" className={buttonVariants({ variant: "secondary", size: "sm" })}>
             {t("admin.navOverview")}
           </Link>
           <Button
@@ -181,7 +178,7 @@ export function SellersReviewQueue() {
         </div>
       </div>
 
-      {/* StageShow Ruled-Bento Seller Telemetry & Filter Window */}
+      {/* StageShow Ruled-Bento Telemetry & Filter Window */}
       <section className="enku-admin-window">
         <div className="enku-admin-window__chrome">
           <div className="flex items-center gap-2.5">
@@ -324,7 +321,7 @@ export function SellersReviewQueue() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search shop, applicant, or city..."
-              className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white pr-9 pl-10 text-sm text-[var(--charcoal)] placeholder:text-[var(--muted)]/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+              className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white pr-11 pl-10 text-sm text-[var(--charcoal)] placeholder:text-[var(--muted)]/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
             />
             {searchQuery && (
               <button
@@ -353,11 +350,11 @@ export function SellersReviewQueue() {
       )}
 
       {loading ? (
-        <div className="space-y-4" aria-busy="true">
-          {[1, 2, 3].map((n) => (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2" aria-busy="true">
+          {[1, 2, 3, 4].map((n) => (
             <div
               key={n}
-              className="enku-admin-window h-44 animate-pulse bg-[var(--sand)]/60"
+              className="enku-admin-window h-64 animate-pulse bg-[var(--sand)]/60"
             />
           ))}
         </div>
@@ -397,83 +394,89 @@ export function SellersReviewQueue() {
           </div>
         </section>
       ) : (
-        <ul className="space-y-5">
+        <ul className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {sellers.map((s) => {
             const busy = busyId === s.id;
             const shopInitial = (s.shopName.trim().charAt(0) || "S").toUpperCase();
 
             return (
-              <li key={s.id} className="enku-admin-window">
-                {/* StageShow Window Chrome Header */}
-                <div className="enku-admin-window__chrome">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="enku-admin-window__dots" aria-hidden="true">
-                      <span className="enku-admin-window__dot" />
-                      <span className="enku-admin-window__dot" />
-                      <span className="enku-admin-window__dot" />
-                    </span>
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--forest)] text-xs font-bold text-white">
-                      {shopInitial}
-                    </span>
-                    <div className="min-w-0">
-                      <h2 className="truncate font-display text-base font-semibold text-[var(--forest)]">
-                        {s.shopName}
-                      </h2>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 text-xs text-[var(--muted)]">
-                      <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
-                        {s.city}
-                        {s.region ? `, ${s.region}` : ""}
+              <li
+                key={s.id}
+                className="enku-admin-window flex flex-col justify-between bg-white"
+              >
+                <div>
+                  {/* Unified StageShow Chrome Header */}
+                  <div className="enku-admin-window__chrome">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="enku-admin-window__dots" aria-hidden="true">
+                        <span className="enku-admin-window__dot" />
+                        <span className="enku-admin-window__dot" />
+                        <span className="enku-admin-window__dot" />
                       </span>
-                    </span>
+                      <span className="inline-flex items-center gap-1 truncate text-xs text-[var(--muted)]">
+                        <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                          {s.city}
+                          {s.region ? `, ${s.region}` : ""}
+                        </span>
+                      </span>
+                    </div>
+
                     <Badge tone={sellerBadgeTone(s.status)}>{s.status}</Badge>
                   </div>
-                </div>
 
-                {/* Ruled 2-Column Content & Decision Body */}
-                <div className="grid divide-y divide-[var(--sand-dark)] lg:grid-cols-[1.25fr_minmax(0,1fr)] lg:divide-x lg:divide-y-0">
-                  {/* Left: Applicant Metadata, Bio, Categories & Docs */}
+                  {/* Unified Card Body */}
                   <div className="space-y-4 p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
-                      <span className="inline-flex items-center gap-1.5 font-medium text-[var(--charcoal)]">
-                        <UserCheck className="h-3.5 w-3.5 text-[var(--forest)]" aria-hidden="true" />
-                        <span>{s.applicantName}</span>
-                        <span className="text-[var(--muted)]">({s.applicantEmail})</span>
-                      </span>
-                      <span className="tabular-nums">
-                        Applied {formatEatDate(new Date(s.appliedAt))}
-                      </span>
-                    </div>
+                    <Row
+                      pad={0}
+                      lead={
+                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--forest)] text-sm font-bold text-white">
+                          {shopInitial}
+                        </span>
+                      }
+                      title={
+                        <h2 className="truncate font-display text-lg font-semibold text-[var(--forest)]">
+                          {s.shopName}
+                        </h2>
+                      }
+                      subtitle={
+                        <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted)]">
+                          <UserCheck className="h-3.5 w-3.5 text-[var(--forest)]" aria-hidden="true" />
+                          <span className="font-medium text-[var(--charcoal)]">
+                            {s.applicantName}
+                          </span>
+                          <span className="truncate">({s.applicantEmail})</span>
+                        </span>
+                      }
+                      meta={
+                        <span className="text-[11px] font-medium text-[var(--muted)] tabular-nums">
+                          {formatEatDate(new Date(s.appliedAt))}
+                        </span>
+                      }
+                    />
 
                     {s.bio && (
-                      <p className="text-sm leading-relaxed text-[var(--charcoal)]/85">{s.bio}</p>
+                      <p className="line-clamp-2 text-sm leading-relaxed text-[var(--charcoal)]/85">
+                        {s.bio}
+                      </p>
                     )}
 
                     {s.statusReason && (
-                      <div className="rounded-xl border border-[var(--gold)]/60 bg-[var(--gold)]/12 px-3.5 py-2.5 text-xs text-[var(--charcoal)]">
-                        <span className="font-semibold">Previous decision note:</span>{" "}
-                        {s.statusReason}
+                      <div className="rounded-xl border border-[var(--gold)]/60 bg-[var(--gold)]/12 px-3.5 py-2 text-xs text-[var(--charcoal)]">
+                        <span className="font-semibold">Decision note:</span> {s.statusReason}
                       </div>
                     )}
 
                     {s.categories.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
                         {s.categories.map((c) => (
-                          <span
-                            key={c.id}
-                            className="rounded-full border border-[var(--sand-dark)] bg-[var(--offwhite)] px-2.5 py-0.5 text-xs font-medium text-[var(--charcoal)]"
-                          >
+                          <Badge key={c.id} tone="neutral">
                             {c.name}
-                          </span>
+                          </Badge>
                         ))}
                       </div>
                     )}
 
-                    {/* Private verification documents (audited short-lived signed URLs) */}
                     <div className="space-y-2 border-t border-[var(--sand-dark)]/60 pt-3">
                       <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
                         <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -488,7 +491,7 @@ export function SellersReviewQueue() {
                               key={doc.id}
                               type="button"
                               onClick={() => void openVerificationDocument(s.id, doc.id)}
-                              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)] px-3.5 py-1.5 text-xs font-semibold text-[var(--forest)] transition-colors hover:bg-[var(--sand)]"
+                              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)] px-3 py-1.5 text-xs font-semibold text-[var(--forest)] transition-colors hover:bg-[var(--sand)]"
                             >
                               <span>View {doc.kind}</span>
                               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -498,99 +501,99 @@ export function SellersReviewQueue() {
                       )}
                     </div>
                   </div>
+                </div>
 
-                  {/* Right: Decision Console */}
-                  <div className="flex flex-col justify-between gap-4 bg-[var(--offwhite)]/55 p-5">
-                    <div className="space-y-2">
-                      <label
-                        htmlFor={`seller-note-${s.id}`}
-                        className="block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
+                {/* Unified Card Footer */}
+                <div className="space-y-3 border-t border-[var(--sand-dark)]/60 p-5">
+                  <div>
+                    <label
+                      htmlFor={`seller-note-${s.id}`}
+                      className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
+                    >
+                      Moderation Note / Reason
+                    </label>
+                    <input
+                      id={`seller-note-${s.id}`}
+                      type="text"
+                      aria-label={`Moderation note for ${s.shopName}`}
+                      placeholder={t("admin.reasonPlaceholder")}
+                      value={reasons[s.id] ?? ""}
+                      onChange={(e) =>
+                        setReasons((prev) => ({ ...prev, [s.id]: e.target.value }))
+                      }
+                      className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {s.status !== "APPROVED" && s.status !== "SUSPENDED" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void decide(s.id, "APPROVE")}
                       >
-                        Moderation Note / Reason
-                      </label>
-                      <input
-                        id={`seller-note-${s.id}`}
-                        type="text"
-                        aria-label={`Moderation note for ${s.shopName}`}
-                        placeholder={t("admin.reasonPlaceholder")}
-                        value={reasons[s.id] ?? ""}
-                        onChange={(e) =>
-                          setReasons((prev) => ({ ...prev, [s.id]: e.target.value }))
-                        }
-                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
-                      />
-                    </div>
+                        {t("admin.approveSellerBtn")}
+                      </Button>
+                    )}
 
-                    <div className="flex flex-wrap gap-2">
-                      {s.status !== "APPROVED" && s.status !== "SUSPENDED" && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => void decide(s.id, "APPROVE")}
-                        >
-                          {t("admin.approveSellerBtn")}
-                        </Button>
-                      )}
+                    {s.status === "SUSPENDED" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void decide(s.id, "REINSTATE")}
+                      >
+                        Reinstate shop
+                      </Button>
+                    )}
 
-                      {s.status === "SUSPENDED" && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => void decide(s.id, "REINSTATE")}
-                        >
-                          Reinstate shop
-                        </Button>
-                      )}
+                    {(s.status === "PENDING" || s.status === "REJECTED") && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={busy}
+                        onClick={() => void decide(s.id, "NEEDS_INFO")}
+                      >
+                        {t("admin.needsInfoBtn")}
+                      </Button>
+                    )}
 
-                      {(s.status === "PENDING" || s.status === "REJECTED") && (
+                    {(s.status === "PENDING" || s.status === "NEEDS_INFO") && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="danger"
+                        disabled={busy}
+                        onClick={() => void decide(s.id, "REJECT")}
+                      >
+                        {t("admin.rejectSellerBtn")}
+                      </Button>
+                    )}
+
+                    {s.status === "APPROVED" && (
+                      <>
                         <Button
                           type="button"
                           size="sm"
                           variant="secondary"
                           disabled={busy}
-                          onClick={() => void decide(s.id, "NEEDS_INFO")}
+                          onClick={() => void decide(s.id, "REVERIFY")}
                         >
-                          {t("admin.needsInfoBtn")}
+                          {t("admin.reverifySellerBtn")}
                         </Button>
-                      )}
-
-                      {(s.status === "PENDING" || s.status === "NEEDS_INFO") && (
                         <Button
                           type="button"
                           size="sm"
                           variant="danger"
                           disabled={busy}
-                          onClick={() => void decide(s.id, "REJECT")}
+                          onClick={() => void decide(s.id, "SUSPEND")}
                         >
-                          {t("admin.rejectSellerBtn")}
+                          {t("admin.suspendSellerBtn")}
                         </Button>
-                      )}
-
-                      {s.status === "APPROVED" && (
-                        <>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            disabled={busy}
-                            onClick={() => void decide(s.id, "REVERIFY")}
-                          >
-                            {t("admin.reverifySellerBtn")}
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="danger"
-                            disabled={busy}
-                            onClick={() => void decide(s.id, "SUSPEND")}
-                          >
-                            {t("admin.suspendSellerBtn")}
-                          </Button>
-                        </>
-                      )}
-                    </div>
+                      </>
+                    )}
                   </div>
                 </div>
               </li>

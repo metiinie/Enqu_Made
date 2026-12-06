@@ -688,7 +688,84 @@ export function createFixtureApiServer() {
     }
 
     if (path === "/api/v1/admin/sellers") {
-      return sendJson(res, 200, { items: [], total: 0, limit: 100, offset: 0 });
+      return sendJson(res, 200, {
+        items: [
+          {
+            id: "seller-1",
+            userId: "u-seller-1",
+            applicantName: "Tigist Bekele",
+            applicantEmail: "tigist@enkumade.test",
+            shopName: "Tigist Pottery Studio",
+            slug: "tigist-pottery",
+            bio: "Hand-thrown Ethiopian black and red clay vessels from Merkato.",
+            city: "Addis Ababa",
+            region: "Addis Ababa",
+            contactPreference: "phone",
+            status: "APPROVED",
+            statusReason: null,
+            appliedAt: NOW_ISO,
+            approvedAt: NOW_ISO,
+            verifiedAt: NOW_ISO,
+            categories: [CATEGORIES[0]],
+            documents: [{ id: "doc-1", kind: "ID", signedUrl: "/images/hero-crafts.jpg", createdAt: NOW_ISO }],
+          },
+          {
+            id: "seller-2",
+            userId: "u-seller-2",
+            applicantName: "Dawit Tesfaye",
+            applicantEmail: "dawit@enkumade.test",
+            shopName: "Axum Loom Workshop",
+            slug: "axum-loom",
+            bio: "Traditional hand-spun cotton netela and gabi weaving.",
+            city: "Axum",
+            region: "Tigray",
+            contactPreference: "email",
+            status: "PENDING",
+            statusReason: null,
+            appliedAt: NOW_ISO,
+            approvedAt: null,
+            verifiedAt: null,
+            categories: [CATEGORIES[1]],
+            documents: [{ id: "doc-2", kind: "BUSINESS_LICENSE", signedUrl: "/images/hero-crafts.jpg", createdAt: NOW_ISO }],
+          },
+        ],
+        total: 2,
+        limit: 100,
+        offset: 0,
+      });
+    }
+
+    if (path === "/api/v1/admin/products") {
+      return sendJson(res, 200, {
+        items: PRODUCTS.slice(0, 2).map((p, idx) => ({
+          id: p.id,
+          sellerId: p.sellerId,
+          sellerShopName: p.sellerShopName,
+          sellerSlug: p.sellerSlug,
+          sellerStatus: "APPROVED",
+          categoryId: p.categoryId,
+          categoryName: p.categoryName,
+          title: p.title,
+          slug: p.slug,
+          description: p.description,
+          materials: p.materials,
+          dimensions: p.dimensions,
+          attributes: null,
+          priceMinor: p.priceMinor,
+          currency: "ETB",
+          stock: p.stock,
+          leadTimeDays: p.leadTimeDays,
+          status: idx === 0 ? "PUBLISHED" : "PENDING_REVIEW",
+          statusReason: null,
+          publishedAt: p.publishedAt,
+          createdAt: NOW_ISO,
+          updatedAt: NOW_ISO,
+          images: p.images,
+        })),
+        total: 2,
+        limit: 100,
+        offset: 0,
+      });
     }
 
     // Cart & Checkout endpoints
