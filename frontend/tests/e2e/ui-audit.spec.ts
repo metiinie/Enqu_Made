@@ -319,10 +319,15 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     const page = await context.newPage();
 
     await page.goto("/admin");
-    await expect(page.getByText("Operational Queues Requiring Action")).toBeVisible();
+    await expect(page.getByText("Operational Queues Requiring Action")).toBeHidden();
     await expect(page.getByText("Orders by Lifecycle Status")).toBeVisible();
+    await expect(page.getByTestId("orders-lifecycle-chart")).toBeVisible();
     await expect(page.getByText("Best-Selling Categories Share")).toBeVisible();
+    await expect(page.getByText("Marketplace Management")).toBeVisible();
     await expect(page.getByText("Axum Loom Workshop")).toBeVisible();
+    // Admin shell is completely detached from customer header/footer
+    await expect(page.getByRole("navigation", { name: "Primary" })).toBeHidden();
+    await expect(page.getByText("Policies & Help")).toBeHidden();
     await assertNoHorizontalOverflow(page, "/admin desktop");
     await captureScreen(page, "admin-1280");
 
@@ -468,6 +473,12 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await expect(page.getByText("Step 4 of 4")).toBeVisible();
     await assertNoHorizontalOverflow(page, "/checkout/result mobile 390px");
     await captureScreen(page, "checkout-result-390");
+
+    // Verify customer pages expose no admin links and role-based guard blocks /admin
+    await page.goto("/account");
+    await expect(page.locator('a[href^="/admin"]')).toHaveCount(0);
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/account\?forbidden=admin/);
 
     await context.close();
   });

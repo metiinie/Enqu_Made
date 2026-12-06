@@ -177,6 +177,7 @@ describe("UI improvements and StageShow integration", () => {
       "app/admin/page.tsx",
       "app/admin/error.tsx",
       "features/admin/admin-nav.tsx",
+      "features/admin/admin-shell.tsx",
       "features/admin/admin-operations-visuals.tsx",
       "features/admin/sellers-review-queue.tsx",
       "features/admin/products-moderation-queue.tsx",
@@ -195,5 +196,32 @@ describe("UI improvements and StageShow integration", () => {
       const source = readFileSync(resolve(SRC_ROOT, rel), "utf8");
       expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     }
+
+    // Customer pages and navigation must not expose /admin links
+    for (const customerRel of [
+      "components/layout/site-header.tsx",
+      "components/layout/mobile-bottom-nav.tsx",
+      "app/account/page.tsx",
+    ]) {
+      const source = readFileSync(resolve(SRC_ROOT, customerRel), "utf8");
+      expect(source).not.toContain('"/admin"');
+    }
+
+    // StorefrontChrome strips SiteHeader/SiteFooter/MobileBottomNav from /admin routes
+    const chromeSource = readFileSync(
+      resolve(SRC_ROOT, "components/layout/storefront-chrome.tsx"),
+      "utf8"
+    );
+    expect(chromeSource).toContain('pathname.startsWith("/admin/")');
+
+    // Operational Queues Requiring Action is removed from the admin overview
+    const adminPageSource = readFileSync(resolve(SRC_ROOT, "app/admin/page.tsx"), "utf8");
+    const adminVisualsSource = readFileSync(
+      resolve(SRC_ROOT, "features/admin/admin-operations-visuals.tsx"),
+      "utf8"
+    );
+    expect(adminPageSource).not.toContain("AdminOperationalQueues");
+    expect(adminVisualsSource).not.toContain("AdminOperationalQueues");
+    expect(adminVisualsSource).toContain('data-testid="orders-lifecycle-chart"');
   });
 });

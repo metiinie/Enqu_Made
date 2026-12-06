@@ -42,6 +42,13 @@ export function evaluateRouteAccess(
     };
   }
 
+  if ((isAccount || isCheckout) && user.role === "ADMIN") {
+    return {
+      allowed: false,
+      redirectTo: "/admin",
+    };
+  }
+
   if (isSeller && user.role !== "SELLER") {
     return {
       allowed: false,

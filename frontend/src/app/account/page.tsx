@@ -18,6 +18,9 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
   if (!user) {
     redirect("/login?next=%2Faccount");
   }
+  if (user.role === "ADMIN") {
+    redirect("/admin");
+  }
 
   const params = await searchParams;
   const forbiddenNotice =
@@ -102,16 +105,11 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
                 {t("nav.sellerDashboard")}
               </Link>
             )}
-            {user.role === "ADMIN" && (
-              <Link href="/admin" className={cn(buttonVariants({ variant: "primary" }))}>
-                {t("nav.adminDashboard")}
-              </Link>
-            )}
           </div>
         </div>
       </div>
 
-      {user.role !== "ADMIN" && <DeleteAccountPanel />}
+      <DeleteAccountPanel />
     </div>
   );
 }

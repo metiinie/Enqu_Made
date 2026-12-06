@@ -324,3 +324,80 @@
     inset 0 0 0 1px var(--eb-panel-edge),
     var(--ss-shadow-ground);
 }
+
+/* ---------------- StageShow Admin Operations Console ---------------- */
+
+.enku-admin-stage .ss-stage {
+  --ss-accent: var(--forest);
+  --ss-accent-text: var(--forest);
+  --ss-accent-soft: color-mix(in srgb, var(--forest) 11%, transparent);
+  --ss-canvas: var(--offwhite);
+  --ss-surface: white;
+  --ss-chrome: color-mix(in srgb, var(--sand) 60%, white);
+  overflow: hidden;
+  background: transparent;
+}
+
+.enku-admin-bento {
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--sand-dark);
+  border-radius: 18px;
+  background: var(--sand-dark);
+}
+
+.enku-admin-bento__cell {
+  background: white;
+  padding: 20px;
+}
+
+.enku-admin-bento__cell--tint {
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--sand) 50%, white) 0%,
+    var(--offwhite) 100%
+  );
+}
+
+.enku-admin-bento__cell--forest {
+  background: linear-gradient(
+    155deg,
+    var(--forest-deep) 0%,
+    var(--forest) 100%
+  );
+  color: white;
+}
+
+.enku-admin-window {
+  overflow: hidden;
+  border: 1px solid var(--sand-dark);
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--charcoal) 6%, transparent);
+}
+
+.enku-admin-window__chrome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 18px;
+  border-bottom: 1px solid var(--sand-dark);
+  background: color-mix(in srgb, var(--sand) 42%, white);
+}
+
+.enku-admin-window__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.enku-admin-window__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--charcoal) 18%, transparent);
+}
+

@@ -1,21 +1,12 @@
 import Link from "next/link";
-import {
-  AlertTriangle,
-  ArrowRight,
-  Clock,
-  RotateCcw,
-  SlidersHorizontal,
-  Store,
-  Tags,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { AlertTriangle, ArrowRight, Store, Wallet } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import {
   AdminAnalyticsCharts,
   AdminAnomaliesSummaryCard,
-  AdminOperationalQueues,
+  AdminFinancialLedgerWindow,
+  AdminManagementHub,
 } from "@/features/admin/admin-operations-visuals";
 import type {
   AdminAnomalyReportDto,
@@ -23,7 +14,6 @@ import type {
   AdminReportsDto,
 } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
-import { etb } from "@/lib/money";
 import { serverApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
@@ -34,73 +24,22 @@ export default async function AdminOverviewPage() {
     serverApiFetch<AdminAnomalyReportDto>("/api/v1/admin/reports/anomalies").catch(() => null),
   ]);
 
-  const kpiCards = [
-    {
-      label: t("admin.statUsers"),
-      value: overview.totalUsers,
-      sub: "Manage accounts & roles",
-      href: "/admin/users",
-      icon: Users,
-      tone: "forest" as const,
-    },
-    {
-      label: t("admin.statActiveCategories"),
-      value: `${overview.activeCategories}`,
-      suffix: `/ ${overview.totalCategories}`,
-      sub: "Craft catalogue taxonomy",
-      href: "/admin/categories",
-      icon: Tags,
-      tone: "forest" as const,
-    },
-    {
-      label: t("admin.statUnconfirmedSettings"),
-      value: overview.unconfirmedSettingsCount,
-      sub: "Rules awaiting owner confirmation",
-      href: "/admin/settings",
-      icon: SlidersHorizontal,
-      tone: overview.unconfirmedSettingsCount > 0 ? ("gold" as const) : ("forest" as const),
-    },
-    {
-      label: "Pending Seller Verifications",
-      value: overview.pendingSellersCount ?? 0,
-      sub: "Artisan applications in queue",
-      href: "/admin/sellers",
-      icon: Store,
-      tone: (overview.pendingSellersCount ?? 0) > 0 ? ("gold" as const) : ("forest" as const),
-    },
-    {
-      label: "Open / Manual Refunds",
-      value: (overview.pendingRefundsCount ?? 0) + (overview.pendingManualRefundsCount ?? 0),
-      sub: "Dispute & manual settlement queue",
-      href: "/admin/refunds",
-      icon: RotateCcw,
-      tone:
-        (overview.pendingRefundsCount ?? 0) + (overview.pendingManualRefundsCount ?? 0) > 0
-          ? ("gold" as const)
-          : ("forest" as const),
-    },
-    {
-      label: "Stale Unaccepted Shipments",
-      value: overview.staleUnacceptedShipmentsCount ?? 0,
-      sub: "Paid orders exceeding acceptance SLA",
-      href: "/admin/orders",
-      icon: Clock,
-      tone:
-        (overview.staleUnacceptedShipmentsCount ?? 0) > 0 ? ("gold" as const) : ("forest" as const),
-    },
-  ];
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {/* Executive Command Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
+          <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+            {t("admin.shellTitle")}
+          </p>
+          <h1 className="font-display mt-1 text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
             {t("admin.overviewTitle")}
           </h1>
           <p className="mt-1 text-sm text-[var(--muted)]">
-            Live marketplace health, verification queues, financial totals, and integrity checks.
+            Live marketplace financial ledger, order lifecycle analytics, and operational management.
           </p>
         </div>
+
         <div className="flex flex-wrap gap-2">
           <Link
             href="/admin/reports"
@@ -119,6 +58,7 @@ export default async function AdminOverviewPage() {
         </div>
       </div>
 
+      {/* Mandatory [CONFIRM] & Commission Warnings */}
       {!overview.commissionConfigured && (
         <div
           role="alert"
@@ -159,94 +99,16 @@ export default async function AdminOverviewPage() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {kpiCards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <Link
-              key={card.label}
-              href={card.href}
-              className="group surface-atelier rounded-2xl border border-[var(--sand-dark)] p-5 transition-colors hover:border-[var(--forest)]/40"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-                  {card.label}
-                </p>
-                <span
-                  className={cn(
-                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors",
-                    card.tone === "gold"
-                      ? "bg-[var(--gold)]/20 text-[var(--charcoal)]"
-                      : "bg-[var(--forest)]/10 text-[var(--forest)]"
-                  )}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </span>
-              </div>
-              <p className="mt-2 font-display text-3xl font-bold text-[var(--forest)] tabular-nums">
-                {card.value}{" "}
-                {card.suffix ? (
-                  <span className="font-sans text-sm font-normal text-[var(--muted)]">
-                    {card.suffix}
-                  </span>
-                ) : null}
-              </p>
-              <div className="mt-2 flex items-center justify-between text-xs text-[var(--muted)]">
-                <span>{card.sub}</span>
-                <ArrowRight
-                  className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
-              </div>
-            </Link>
-          );
-        })}
-      </div>
+      {/* StageShow Ruled-Bento Financial Ledger Window */}
+      <AdminFinancialLedgerWindow overview={overview} reports={reports} />
 
-      <AdminOperationalQueues overview={overview} />
+      {/* Orders by Lifecycle Status Chart & Category Share Chart */}
+      {reports && <AdminAnalyticsCharts reports={reports} />}
 
-      {reports && (
-        <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-                Gross Paid Merchandise
-              </p>
-              <p className="mt-2 font-display text-2xl font-bold text-[var(--charcoal)] tabular-nums">
-                {etb(reports.grossPaidMerchandiseMinor)}
-              </p>
-              <p className="mt-1 text-xs text-[var(--muted)]">
-                Delivery fees: {etb(reports.deliveryFeesCollectedMinor)}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-                Net Delivered Merchandise
-              </p>
-              <p className="mt-2 font-display text-2xl font-bold text-[var(--green-strong)] tabular-nums">
-                {etb(reports.netDeliveredMerchandiseMinor)}
-              </p>
-              <p className="mt-1 text-xs text-[var(--muted)]">
-                Refunds processed: {etb(reports.processedRefundsMinor)}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-[var(--sand-dark)] bg-[var(--forest-deep)] p-5 text-white">
-              <p className="text-xs font-semibold uppercase tracking-wide text-white/75">
-                Platform Commission Earned
-              </p>
-              <p className="mt-2 font-display text-2xl font-bold tabular-nums">
-                {etb(reports.platformFeesEarnedMinor)}
-              </p>
-              <p className="mt-1 text-xs text-white/75">
-                Payouts settled: {etb(reports.payoutsPaidMinor)}
-              </p>
-            </div>
-          </div>
+      {/* StageShow Ruled-Bento Management Console (All 12 Admin UIs) */}
+      <AdminManagementHub overview={overview} reports={reports} />
 
-          <AdminAnalyticsCharts reports={reports} />
-        </div>
-      )}
-
+      {/* Integrity & Anomaly Monitor */}
       {anomalies && <AdminAnomaliesSummaryCard anomalies={anomalies} />}
     </div>
   );

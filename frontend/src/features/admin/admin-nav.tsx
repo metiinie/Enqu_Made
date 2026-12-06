@@ -22,23 +22,97 @@ import {
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-const adminLinks = [
-  { href: "/admin", labelKey: "admin.navOverview" as const, exact: true, icon: LayoutDashboard },
-  { href: "/admin/orders", labelKey: "admin.navOrders" as const, exact: false, icon: PackageCheck },
-  { href: "/admin/refunds", labelKey: "admin.navRefunds" as const, exact: false, icon: RotateCcw },
-  { href: "/admin/reports", labelKey: "admin.navReports" as const, exact: false, icon: BarChart3 },
-  { href: "/admin/sellers", labelKey: "admin.navSellers" as const, exact: false, icon: Store },
-  { href: "/admin/products", labelKey: "admin.navProducts" as const, exact: false, icon: ShoppingBag },
-  { href: "/admin/reviews", labelKey: "admin.navReviews" as const, exact: false, icon: Star },
-  { href: "/admin/homepage", labelKey: "admin.navHomepage" as const, exact: false, icon: Sparkles },
-  { href: "/admin/content", labelKey: "admin.navContent" as const, exact: false, icon: FileText },
-  { href: "/admin/users", labelKey: "admin.navUsers" as const, exact: false, icon: Users },
-  { href: "/admin/categories", labelKey: "admin.navCategories" as const, exact: false, icon: Tags },
-  { href: "/admin/settings", labelKey: "admin.navSettings" as const, exact: false, icon: SlidersHorizontal },
-  { href: "/admin/audit-log", labelKey: "admin.navAuditLog" as const, exact: false, icon: History },
-];
+export const ADMIN_NAV_GROUPS = [
+  {
+    id: "command",
+    label: "Command",
+    items: [
+      {
+        href: "/admin",
+        labelKey: "admin.navOverview" as const,
+        exact: true,
+        icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
+    id: "operations",
+    label: "Marketplace Operations",
+    items: [
+      { href: "/admin/sellers", labelKey: "admin.navSellers" as const, exact: false, icon: Store },
+      {
+        href: "/admin/products",
+        labelKey: "admin.navProducts" as const,
+        exact: false,
+        icon: ShoppingBag,
+      },
+      {
+        href: "/admin/orders",
+        labelKey: "admin.navOrders" as const,
+        exact: false,
+        icon: PackageCheck,
+      },
+      {
+        href: "/admin/refunds",
+        labelKey: "admin.navRefunds" as const,
+        exact: false,
+        icon: RotateCcw,
+      },
+      { href: "/admin/reviews", labelKey: "admin.navReviews" as const, exact: false, icon: Star },
+    ],
+  },
+  {
+    id: "finance",
+    label: "Finance & Directory",
+    items: [
+      {
+        href: "/admin/reports",
+        labelKey: "admin.navReports" as const,
+        exact: false,
+        icon: BarChart3,
+      },
+      {
+        href: "/admin/categories",
+        labelKey: "admin.navCategories" as const,
+        exact: false,
+        icon: Tags,
+      },
+      { href: "/admin/users", labelKey: "admin.navUsers" as const, exact: false, icon: Users },
+    ],
+  },
+  {
+    id: "governance",
+    label: "Storefront & Governance",
+    items: [
+      {
+        href: "/admin/homepage",
+        labelKey: "admin.navHomepage" as const,
+        exact: false,
+        icon: Sparkles,
+      },
+      {
+        href: "/admin/content",
+        labelKey: "admin.navContent" as const,
+        exact: false,
+        icon: FileText,
+      },
+      {
+        href: "/admin/settings",
+        labelKey: "admin.navSettings" as const,
+        exact: false,
+        icon: SlidersHorizontal,
+      },
+      {
+        href: "/admin/audit-log",
+        labelKey: "admin.navAuditLog" as const,
+        exact: false,
+        icon: History,
+      },
+    ],
+  },
+] as const;
 
-export function AdminNav() {
+export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const [optimisticHref, setOptimisticHref] = useState<string | null>(null);
 
@@ -49,33 +123,55 @@ export function AdminNav() {
   const effectivePath = optimisticHref ?? pathname;
 
   return (
-    <nav aria-label="Admin sections">
-      <ul className="no-scrollbar -mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-        {adminLinks.map((item) => {
-          const isActive = item.exact
-            ? effectivePath === item.href
-            : effectivePath === item.href || effectivePath.startsWith(`${item.href}/`);
-          const Icon = item.icon;
-          return (
-            <li key={item.href} className="shrink-0">
-              <Link
-                href={item.href}
-                onClick={() => setOptimisticHref(item.href)}
-                aria-current={isActive ? "page" : undefined}
-                className={cn(
-                  "inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold transition-colors",
-                  isActive
-                    ? "bg-[var(--forest)] text-white shadow-sm"
-                    : "border border-[var(--sand-dark)] bg-white text-[var(--charcoal)] hover:bg-[var(--sand)]"
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t(item.labelKey)}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+    <nav aria-label="Admin sections" className="space-y-5">
+      {ADMIN_NAV_GROUPS.map((group) => (
+        <div key={group.id} className="space-y-1.5">
+          <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-white/55">
+            {group.label}
+          </p>
+          <ul className="space-y-1">
+            {group.items.map((item) => {
+              const isActive = item.exact
+                ? effectivePath === item.href
+                : effectivePath === item.href || effectivePath.startsWith(`${item.href}/`);
+              const Icon = item.icon;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={() => {
+                      setOptimisticHref(item.href);
+                      onNavigate?.();
+                    }}
+                    aria-current={isActive ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
+                      isActive
+                        ? "bg-white/14 font-semibold text-white shadow-xs ring-1 ring-white/15"
+                        : "text-white/80 hover:bg-white/8 hover:text-white"
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        "h-4 w-4 shrink-0",
+                        isActive ? "text-[var(--gold)]" : "text-white/65"
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 truncate">{t(item.labelKey)}</span>
+                    {isActive && (
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--gold)]"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </nav>
   );
 }

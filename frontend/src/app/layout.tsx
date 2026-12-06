@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
-import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
+import { StorefrontChrome } from "@/components/layout/storefront-chrome";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { t } from "@/lib/i18n";
 
@@ -54,7 +52,7 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&display=swap"
         />
       </head>
-      <body className="flex min-h-screen flex-col pb-16 antialiased md:pb-0">
+      <body className="flex min-h-screen flex-col antialiased">
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-[var(--clay)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
@@ -62,12 +60,7 @@ export default function RootLayout({
           {t("nav.skipToContent")}
         </a>
         <PwaProvider />
-        <SiteHeader />
-        <main id="main-content" className="flex-1">
-          {children}
-        </main>
-        <SiteFooter />
-        <MobileBottomNav />
+        <StorefrontChrome>{children}</StorefrontChrome>
       </body>
     </html>
   );

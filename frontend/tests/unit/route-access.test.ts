@@ -36,6 +36,21 @@ describe("route access guards", () => {
     expect(evaluateRouteAccess("/account", { role: "SELLER" })).toEqual({ allowed: true });
   });
 
+  it("keeps admin users isolated from customer account and checkout routes", () => {
+    expect(evaluateRouteAccess("/account", { role: "ADMIN" })).toEqual({
+      allowed: false,
+      redirectTo: "/admin",
+    });
+    expect(evaluateRouteAccess("/account/orders", { role: "ADMIN" })).toEqual({
+      allowed: false,
+      redirectTo: "/admin",
+    });
+    expect(evaluateRouteAccess("/checkout", { role: "ADMIN" })).toEqual({
+      allowed: false,
+      redirectTo: "/admin",
+    });
+  });
+
   it("blocks open-redirect URLs in sanitizeNextPath", () => {
     expect(sanitizeNextPath("/account/orders", "/account")).toBe("/account/orders");
     expect(sanitizeNextPath("https://evil.example", "/account")).toBe("/account");

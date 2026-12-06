@@ -158,14 +158,6 @@ export function SiteHeader() {
                 {t("nav.sellerDashboard")}
               </Link>
             )}
-            {user?.role === "ADMIN" && (
-              <Link
-                href="/admin"
-                className="hidden h-10 items-center rounded-full bg-[var(--sand)] px-3 text-xs font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand-dark)] lg:inline-flex"
-              >
-                {t("nav.adminDashboard")}
-              </Link>
-            )}
 
             <Link
               href="/account/wishlist"
@@ -302,17 +294,6 @@ export function SiteHeader() {
                   className="flex min-h-11 items-center rounded-lg px-3 text-base font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand)]"
                 >
                   {t("nav.sellerDashboard")}
-                </Link>
-              </li>
-            )}
-            {user?.role === "ADMIN" && (
-              <li>
-                <Link
-                  href="/admin"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex min-h-11 items-center rounded-lg px-3 text-base font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand)]"
-                >
-                  {t("nav.adminDashboard")}
                 </Link>
               </li>
             )}

@@ -18,22 +18,18 @@ export function MobileBottomNav() {
   }
 
   const profileHref =
-    user?.role === "ADMIN"
-      ? "/admin"
-      : user?.role === "SELLER"
-        ? "/seller"
-        : !ready || isAuthenticated
-          ? "/account"
-          : "/login";
+    user?.role === "SELLER"
+      ? "/seller"
+      : !ready || isAuthenticated
+        ? "/account"
+        : "/login";
 
   const profileLabel =
-    user?.role === "ADMIN"
-      ? t("nav.adminDashboard")
-      : user?.role === "SELLER"
-        ? t("nav.sellerDashboard")
-        : !ready || isAuthenticated
-          ? t("nav.account")
-          : t("nav.signIn");
+    user?.role === "SELLER"
+      ? t("nav.sellerDashboard")
+      : !ready || isAuthenticated
+        ? t("nav.account")
+        : t("nav.signIn");
 
   const items = [
     { href: "/", label: t("nav.home"), icon: Home, exact: true },
