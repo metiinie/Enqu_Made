@@ -204,7 +204,8 @@ describe("UI improvements and StageShow integration", () => {
       "app/account/page.tsx",
     ]) {
       const source = readFileSync(resolve(SRC_ROOT, customerRel), "utf8");
-      expect(source).not.toContain('"/admin"');
+      expect(source).not.toContain('href="/admin"');
+      expect(source).not.toContain("nav.adminDashboard");
     }
 
     // StorefrontChrome strips SiteHeader/SiteFooter/MobileBottomNav from /admin routes

@@ -23,6 +23,7 @@ const nextBin = resolve(frontendDir, "node_modules/next/dist/bin/next");
 const sharedEnv = {
   ...process.env,
   NODE_ENV: "production",
+  HOSTNAME: "127.0.0.1",
   NEXT_DIST_DIR: distDir,
   API_INTERNAL_URL: apiOrigin,
   NEXT_PUBLIC_API_URL: apiOrigin,

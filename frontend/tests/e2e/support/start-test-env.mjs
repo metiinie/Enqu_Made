@@ -30,6 +30,7 @@ const nextProc = spawn(
     shell: false,
     env: {
       ...process.env,
+      HOSTNAME: "127.0.0.1",
       API_INTERNAL_URL: apiOrigin,
       NEXT_PUBLIC_API_URL: apiOrigin,
     },

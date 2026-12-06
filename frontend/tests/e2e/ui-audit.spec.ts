@@ -34,20 +34,23 @@ async function setRoleSession(
   roleToken: "seller-e2e" | "admin-e2e" | "buyer-e2e"
 ) {
   const host = new URL(baseUrl).hostname;
-  await context.addCookies([
-    {
-      name: "enku_session",
-      value: roleToken,
-      domain: host,
-      path: "/",
-    },
-    {
-      name: "enku_csrf",
-      value: "e2e-csrf-token",
-      domain: host,
-      path: "/",
-    },
-  ]);
+  const cookieDomains = host === "127.0.0.1" ? ["127.0.0.1", "localhost"] : [host];
+  await context.addCookies(
+    cookieDomains.flatMap((domain) => [
+      {
+        name: "enku_session",
+        value: roleToken,
+        domain,
+        path: "/",
+      },
+      {
+        name: "enku_csrf",
+        value: "e2e-csrf-token",
+        domain,
+        path: "/",
+      },
+    ])
+  );
 
   const apiPort = Number(process.env.E2E_API_PORT || 18080);
   await context.route("**/api/v1/**", async (route) => {
