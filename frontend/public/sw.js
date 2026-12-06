@@ -5,7 +5,7 @@
  * - Use network-first for public storefront pages and serve /offline when disconnected.
  */
 
-const CACHE_NAME = "enku-made-pwa-v2";
+const CACHE_NAME = "enku-made-pwa-v3";
 const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = [
   OFFLINE_URL,
@@ -35,9 +35,17 @@ function shouldBypassCache(pathname) {
   );
 }
 
+function isHashedNextAsset(pathname) {
+  if (!pathname.startsWith("/_next/static/")) return false;
+  if (pathname.startsWith("/_next/static/development/") || pathname.includes("webpack-hmr")) {
+    return false;
+  }
+  return /[.-][0-9a-f]{8,}\./i.test(pathname);
+}
+
 function isStaticAsset(pathname) {
   return (
-    pathname.startsWith("/_next/static/") ||
+    isHashedNextAsset(pathname) ||
     pathname.startsWith("/icons/") ||
     pathname.startsWith("/images/") ||
     pathname === "/manifest.webmanifest"

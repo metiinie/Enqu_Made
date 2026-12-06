@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { t } from "@/lib/i18n";
 
@@ -22,10 +25,15 @@ const policyLinks = [
 ];
 
 export function SiteFooter() {
+  const pathname = usePathname() ?? "/";
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return null;
+  }
+
   const year = new Date().getFullYear();
 
   return (
-    <footer className="mt-20 bg-[var(--forest-deep)] text-white">
+    <footer className="mt-20 bg-[var(--forest-deep)] pb-16 text-white md:pb-0">
       <div className="tibeb-rule" aria-hidden="true" />
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-12">
         <div className="lg:col-span-5">

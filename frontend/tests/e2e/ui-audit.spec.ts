@@ -392,11 +392,14 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await expect(page.getByText("64 (69%)")).toBeVisible();
     await captureScreen(page, "admin-reports-1280");
 
-    // Check /admin/sellers layout and quick status tabs
+    // Check /admin/sellers layout and StageShow verification console
     await page.goto("/admin/sellers");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("Artisan Verification & Studio Directory")).toBeVisible();
     await assertNoHorizontalOverflow(page, "/admin/sellers desktop");
     await captureScreen(page, "admin-sellers-1280");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page, "/admin/sellers mobile 360px");
 
     await context.close();
   });

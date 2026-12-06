@@ -260,3 +260,22 @@
 [1206/210202.192:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
 [1206/210202.802:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
 [1206/210202.833:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/212208.847:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/212213.901:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/212224.003:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/212244.021:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/212512.365:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/212517.379:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/212527.387:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/212547.399:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/220501.926:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/220501.949:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/220502.741:ERROR:gpu\ipc\client\command_buffer_proxy_impl.cc:287] ContextResult::kTransientFailure: Failed to send GpuControl.CreateCommandBuffer.
+[1206/220506.949:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/220506.970:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/221437.815:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/221441.121:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/221443.953:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/221449.014:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/221459.037:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1206/221519.108:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 
-import { StorefrontChrome } from "@/components/layout/storefront-chrome";
+import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { SiteHeader } from "@/components/layout/site-header";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { t } from "@/lib/i18n";
 
@@ -60,7 +62,12 @@ export default function RootLayout({
           {t("nav.skipToContent")}
         </a>
         <PwaProvider />
-        <StorefrontChrome>{children}</StorefrontChrome>
+        <SiteHeader />
+        <main id="main-content" className="flex-1">
+          {children}
+        </main>
+        <SiteFooter />
+        <MobileBottomNav />
       </body>
     </html>
   );

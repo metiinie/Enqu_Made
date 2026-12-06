@@ -55,9 +55,28 @@ export function PwaProvider() {
     window.addEventListener("offline", handleOffline);
 
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
-        // Registration can fail in insecure dev contexts; keep app fully functional
-      });
+      if (process.env.NODE_ENV === "production") {
+        navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
+          // Registration can fail in insecure contexts; keep app fully functional
+        });
+      } else {
+        // In development (`next dev`), unhashed webpack chunks change between edits;
+        // unregister any previously cached SW so stale /_next/static/chunks never shadow HMR.
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((registrations) => Promise.all(registrations.map((reg) => reg.unregister())))
+          .catch(() => undefined);
+        if ("caches" in window) {
+          window.caches
+            .keys()
+            .then((keys) =>
+              Promise.all(
+                keys.filter((k) => k.startsWith("enku-made-")).map((k) => window.caches.delete(k))
+              )
+            )
+            .catch(() => undefined);
+        }
+      }
     }
 
     const handleBeforeInstallPrompt = (event: Event) => {
@@ -110,9 +129,10 @@ export function PwaProvider() {
     setShowIosHint(false);
   }
 
-  // Keep checkout & auth flows distraction-free
+  // Keep admin, checkout & auth flows distraction-free
   const hideInstallBanner =
     dismissed ||
+    pathname.startsWith("/admin") ||
     pathname.startsWith("/checkout") ||
     pathname.startsWith("/login") ||
     pathname.startsWith("/register");

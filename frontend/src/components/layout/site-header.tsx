@@ -64,6 +64,10 @@ export function SiteHeader() {
   const accountHref = !ready || isAuthenticated ? "/account" : "/login";
   const accountLabel = !ready || isAuthenticated ? t("nav.account") : t("nav.signIn");
 
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return null;
+  }
+
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--sand-dark)]/85 bg-[var(--offwhite)]/95 backdrop-blur-md">
       {/* Truthful marketplace trust bar + Ethiopian tibeb hairline */}

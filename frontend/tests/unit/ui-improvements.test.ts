@@ -208,12 +208,15 @@ describe("UI improvements and StageShow integration", () => {
       expect(source).not.toContain("nav.adminDashboard");
     }
 
-    // StorefrontChrome strips SiteHeader/SiteFooter/MobileBottomNav from /admin routes
-    const chromeSource = readFileSync(
-      resolve(SRC_ROOT, "components/layout/storefront-chrome.tsx"),
-      "utf8"
-    );
-    expect(chromeSource).toContain('pathname.startsWith("/admin/")');
+    // Storefront header/footer/mobile-nav exclude /admin routes so AdminShell renders standalone
+    for (const storefrontRel of [
+      "components/layout/site-header.tsx",
+      "components/layout/site-footer.tsx",
+      "components/layout/mobile-bottom-nav.tsx",
+    ]) {
+      const source = readFileSync(resolve(SRC_ROOT, storefrontRel), "utf8");
+      expect(source).toContain('pathname.startsWith("/admin/")');
+    }
 
     // Operational Queues Requiring Action is removed from the admin overview
     const adminPageSource = readFileSync(resolve(SRC_ROOT, "app/admin/page.tsx"), "utf8");
