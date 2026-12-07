@@ -271,7 +271,7 @@ export function HeroMarketplaceStage() {
                   </div>
                 </Window>
 
-                {/* Chromeless Chapa Escrow Satellite */}
+                {/* Chromeless Verified Payment Satellite */}
                 <div
                   className="enku-hero-satellite"
                   style={{
@@ -575,7 +575,7 @@ export function HeroMarketplaceStage() {
                 </div>
               </Window>
 
-              {/* Overlapping Chapa Escrow Satellite straddling the window's left edge over sidebar filler */}
+              {/* Overlapping Verified Payment Satellite straddling the window's left edge over sidebar filler */}
               <div
                 className="enku-hero-satellite"
                 style={{

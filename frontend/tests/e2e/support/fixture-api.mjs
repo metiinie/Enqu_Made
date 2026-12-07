@@ -726,7 +726,67 @@ export function createFixtureApiServer() {
     }
 
     if (path === "/api/v1/admin/payouts") {
-      return sendJson(res, 200, []);
+      return sendJson(res, 200, [
+        {
+          id: "pay-out-1",
+          sellerId: "seller-1",
+          sellerShopName: "Tigist Pottery Studio",
+          amountMinor: 261000,
+          method: "CBE Bank Transfer",
+          reference: "CBE-TX-44210",
+          status: "PAID",
+          periodStart: null,
+          periodEnd: null,
+          createdById: "u-admin-1",
+          paidAt: NOW_ISO,
+          createdAt: NOW_ISO,
+        },
+      ]);
+    }
+
+    if (path === "/api/v1/admin/enquiries") {
+      const statusParam = url.searchParams.get("status") || "";
+      const allEnquiries = [
+        {
+          id: "enq-1",
+          sellerId: "seller-1",
+          sellerShopName: "Tigist Pottery Studio",
+          sellerSlug: "tigist-pottery",
+          productId: "prod-1",
+          productTitle: "Addis Terracotta Jebena",
+          name: "Dawit Tesfaye",
+          email: "dawit@enkumade.test",
+          message: "Can this jebena be used directly over a charcoal brazier?",
+          reply: "Yes, every vessel is kiln-fired and seasoned for charcoal buna.",
+          status: "ANSWERED",
+          createdAt: NOW_ISO,
+        },
+        {
+          id: "enq-2",
+          sellerId: "seller-2",
+          sellerShopName: "Lalibela Basketry Collective",
+          sellerSlug: "lalibela-basketry",
+          productId: null,
+          productTitle: null,
+          name: "Abeba Mekonnen",
+          email: "abeba@enkumade.test",
+          message: "Do you weave custom wedding mesob sizes?",
+          reply: null,
+          status: "OPEN",
+          createdAt: NOW_ISO,
+        },
+      ];
+      const filtered = statusParam
+        ? allEnquiries.filter((e) => e.status === statusParam)
+        : allEnquiries;
+      return sendJson(res, 200, {
+        items: filtered,
+        total: filtered.length,
+        limit: 100,
+        offset: 0,
+        page: 1,
+        pageSize: 100,
+      });
     }
 
     if (path === "/api/v1/admin/sellers") {
@@ -913,7 +973,7 @@ export function createFixtureApiServer() {
               {
                 id: "ev-1",
                 status: "PAID",
-                note: "Chapa escrow verified",
+                note: "Payment verified server-side",
                 createdAt: NOW_ISO,
               },
               {
@@ -1168,7 +1228,7 @@ export function createFixtureApiServer() {
         {
           slug: "returns",
           title: "Returns & Refunds Policy",
-          bodyMarkdown: "# Returns\n\n- 7-day inspection window\n- Chapa escrow verified",
+          bodyMarkdown: "# Returns\n\n- 7-day inspection window\n- Server-verified payment & refund ledger",
           status: "DRAFT",
           isDraft: true,
           updatedAt: NOW_ISO,
@@ -1346,6 +1406,135 @@ export function createFixtureApiServer() {
         zoneName: "Addis Ababa Metro",
         warnings: [],
       });
+    }
+
+    if (path === "/api/v1/account/orders") {
+      return sendJson(res, 200, [
+        {
+          id: "ord-multi-1",
+          orderNumber: "EM-2026-2055",
+          status: "PAID",
+          paymentStatus: "SUCCESS",
+          subtotalMinor: 330000,
+          deliveryFeeMinor: 30000,
+          discountMinor: 0,
+          totalMinor: 360000,
+          currency: "ETB",
+          itemCount: 2,
+          placedAt: NOW_ISO,
+          reservedUntil: null,
+        },
+      ]);
+    }
+
+    if (path === "/api/v1/account/orders/ord-multi-1") {
+      return sendJson(res, 200, {
+        id: "ord-multi-1",
+        orderNumber: "EM-2026-2055",
+        customerId: user ? user.id : "u-buyer-1",
+        status: "PAID",
+        paymentStatus: "SUCCESS",
+        subtotalMinor: 330000,
+        deliveryFeeMinor: 30000,
+        discountMinor: 0,
+        totalMinor: 360000,
+        currency: "ETB",
+        shippingAddress: {
+          fullName: "Dawit Tesfaye",
+          phone: "+251911000003",
+          city: "Addis Ababa",
+          subCity: "Bole",
+          line1: "Bole Medhanialem Street 14",
+          zoneName: "Addis Ababa Metro",
+        },
+        customerNote: null,
+        reservedUntil: null,
+        placedAt: NOW_ISO,
+        txRef: "tx-e2e-multi-1",
+        items: [
+          {
+            id: "item-m1",
+            shipmentId: "ship-m1",
+            productId: "prod-1",
+            sellerId: "seller-1",
+            sellerShopName: "Tigist Pottery Studio",
+            sellerSlug: "tigist-pottery",
+            titleSnapshot: "Addis Terracotta Jebena",
+            unitPriceMinor: 145000,
+            quantity: 1,
+            lineTotalMinor: 145000,
+            status: "DELIVERED",
+            platformFeeMinor: 14500,
+            refundedQuantity: 0,
+            refundedMinor: 0,
+            deliveredAt: NOW_ISO,
+            hasReview: false,
+          },
+          {
+            id: "item-m2",
+            shipmentId: "ship-m2",
+            productId: "prod-2",
+            sellerId: "seller-2",
+            sellerShopName: "Axum Loom Workshop",
+            sellerSlug: "axum-loom",
+            titleSnapshot: "Handwoven Dorze Netela",
+            unitPriceMinor: 185000,
+            quantity: 1,
+            lineTotalMinor: 185000,
+            status: "PENDING",
+            platformFeeMinor: 18500,
+            refundedQuantity: 0,
+            refundedMinor: 0,
+            deliveredAt: null,
+            hasReview: false,
+          },
+        ],
+        shipments: [
+          {
+            id: "ship-m1",
+            sellerId: "seller-1",
+            method: "ADMIN",
+            feeMinor: 15000,
+            trackingRef: "ETH-ADDIS-501",
+            status: "DELIVERED",
+            events: [
+              {
+                id: "sev-1",
+                status: "DELIVERED",
+                note: "Delivered to Bole",
+                actorId: "u-seller-1",
+                createdAt: NOW_ISO,
+              },
+            ],
+          },
+          {
+            id: "ship-m2",
+            sellerId: "seller-2",
+            method: "ADMIN",
+            feeMinor: 15000,
+            trackingRef: null,
+            status: "PENDING",
+            events: [],
+          },
+        ],
+        events: [
+          {
+            id: "oev-1",
+            type: "PAYMENT_CONFIRMED",
+            fromStatus: "PENDING_PAYMENT",
+            toStatus: "PAID",
+            actorId: null,
+            actorRole: "SYSTEM",
+            note: "Payment verified server-side",
+            createdAt: NOW_ISO,
+          },
+        ],
+        refunds: [],
+      });
+    }
+
+    if (path === "/api/v1/account/wishlist") {
+      return sendJson(res, 200, []);
     }
 
     if (path === "/api/v1/checkout/verify" && method === "POST") {

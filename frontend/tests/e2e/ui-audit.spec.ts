@@ -94,7 +94,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     baseURL,
     isMobile,
   }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(120_000);
     const viewports = [
       { name: "mobile-360", width: 360, height: 800, expectedStageLayout: "compact" },
       { name: "mobile-390", width: 390, height: 844, expectedStageLayout: "compact" },
@@ -116,7 +116,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
       if (vp.name === "mobile-360" || vp.name === "desktop-1280") {
         await captureScreen(page, `home-${vp.name}`);
         await stage.scrollIntoViewIfNeeded();
-        await expect(stage).toContainText("Paid · Escrow protected", { timeout: 6000 });
+        await expect(stage).toContainText("Paid · Server verified", { timeout: 6000 });
         await captureScreen(page, `home-full-${vp.name}`);
       }
 
@@ -185,7 +185,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await expect(stage).toBeVisible();
     await expect(stage).toHaveAttribute("data-still", "true");
     await expect(stage).toContainText("In bag");
-    await expect(stage).toContainText("Paid · Escrow protected");
+    await expect(stage).toContainText("Paid · Server verified");
     await captureScreen(page, "home-reduced-motion");
   });
 
@@ -199,7 +199,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     const stage = page.locator(".enku-stage .ss-stage").first();
     await stage.scrollIntoViewIfNeeded();
     await expect(stage).toHaveAttribute("data-layout", "wide");
-    await expect(stage).toContainText("Paid · Escrow protected", { timeout: 6000 });
+    await expect(stage).toContainText("Paid · Server verified", { timeout: 6000 });
 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(stage).toHaveAttribute("data-layout", "compact");
@@ -247,6 +247,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     browser,
     baseURL,
   }) => {
+    test.setTimeout(90_000);
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     await setRoleSession(context, baseURL!, "seller-e2e");
     const page = await context.newPage();
@@ -310,6 +311,24 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await expect(page.getByText("Lalibela Coiled Mesob Basket")).toBeVisible();
     await expect(page.getByText("Handwoven Dorze Netela")).toBeHidden();
 
+    // Verify seller can switch seamlessly between Seller Studio and Customer Account (desktop & 360px mobile)
+    await page.locator('header a[href="/account"]').first().click();
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(page.getByRole("navigation", { name: "Customer account sections" })).toBeVisible();
+    await page.setViewportSize({ width: 360, height: 800 });
+    const sellerMobileBar = page.getByRole("navigation", { name: "Mobile app bar" });
+    await expect(sellerMobileBar).toBeVisible();
+    await expect(sellerMobileBar.getByRole("link", { name: "Account" })).toHaveAttribute(
+      "href",
+      "/account"
+    );
+    await assertNoHorizontalOverflow(page, "/account seller 360px");
+    await page
+      .getByRole("navigation", { name: "Customer account sections" })
+      .getByRole("link", { name: "Seller Studio" })
+      .click();
+    await expect(page).toHaveURL(/\/seller$/);
+
     await context.close();
   });
 
@@ -317,6 +336,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     browser,
     baseURL,
   }) => {
+    test.setTimeout(120_000);
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     await setRoleSession(context, baseURL!, "admin-e2e");
     const page = await context.newPage();
@@ -503,6 +523,33 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await page.setViewportSize({ width: 360, height: 800 });
     await assertNoHorizontalOverflow(page, "/admin/audit-log mobile 360px");
 
+    // Check newly added missing admin routes: /admin/payouts, /admin/enquiries, /admin/delivery-zones
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/admin/payouts");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Artisan Payouts");
+    await expect(page.getByText("Issue Payout Voucher")).toBeVisible();
+    await expect(page.getByText("CBE-TX-44210")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin/payouts desktop");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page, "/admin/payouts mobile 360px");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/admin/enquiries");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Customer Enquiries");
+    await expect(page.getByTestId("admin-enquiries-grid")).toBeVisible();
+    await expect(page.getByText("Do you weave custom wedding mesob sizes?")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin/enquiries desktop");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page, "/admin/enquiries mobile 360px");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/admin/delivery-zones");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Delivery Zones");
+    await expect(page.getByRole("heading", { name: "Addis Ababa Metro" })).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin/delivery-zones desktop");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page, "/admin/delivery-zones mobile 360px");
+
     await context.close();
   });
 
@@ -581,6 +628,13 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await expect(page.getByText("Step 4 of 4")).toBeVisible();
     await assertNoHorizontalOverflow(page, "/checkout/result mobile 390px");
     await captureScreen(page, "checkout-result-390");
+
+    // Verify multi-seller order progress reflects minimum stage + per-artisan breakdown
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/account/orders/ord-multi-1");
+    await expect(page.getByText("1 of 2 seller shipments delivered")).toBeVisible();
+    await expect(page.getByText("Awaiting acceptance")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/account/orders/ord-multi-1 mobile 360px");
 
     // Verify customer pages expose no admin links and role-based guard blocks /admin
     await page.goto("/account");

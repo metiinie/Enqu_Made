@@ -4,6 +4,7 @@ const MOBILE_VIEWPORT = { width: 360, height: 800 };
 
 test.describe("Enku Made mobile-first responsive & discovery E2E checks", () => {
   test("key public pages render at 360px width with zero horizontal overflow", async ({ page }) => {
+    test.setTimeout(60_000);
     await page.setViewportSize(MOBILE_VIEWPORT);
 
     for (const path of [

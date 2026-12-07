@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { AccountNav } from "@/features/auth/account-nav";
 import { getServerSessionUser } from "@/lib/server-api";
 
 export default async function AccountLayout({
@@ -11,5 +12,10 @@ export default async function AccountLayout({
   if (user?.role === "ADMIN") {
     redirect("/admin");
   }
-  return children;
+  return (
+    <>
+      {user && <AccountNav isSeller={user.role === "SELLER"} />}
+      {children}
+    </>
+  );
 }

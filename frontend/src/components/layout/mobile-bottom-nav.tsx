@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 export function MobileBottomNav() {
   const pathname = usePathname();
-  const { ready, isAuthenticated, user, totalUnits } = useCartSnapshot();
+  const { ready, isAuthenticated, totalUnits } = useCartSnapshot();
 
   // Hide on admin/seller workspaces and pages that already own a dedicated sticky mobile bottom action bar
   if (
@@ -24,19 +24,9 @@ export function MobileBottomNav() {
     return null;
   }
 
-  const profileHref =
-    user?.role === "SELLER"
-      ? "/seller"
-      : !ready || isAuthenticated
-        ? "/account"
-        : "/login";
+  const profileHref = !ready || isAuthenticated ? "/account" : "/login";
 
-  const profileLabel =
-    user?.role === "SELLER"
-      ? t("nav.sellerDashboard")
-      : !ready || isAuthenticated
-        ? t("nav.account")
-        : t("nav.signIn");
+  const profileLabel = !ready || isAuthenticated ? t("nav.account") : t("nav.signIn");
 
   const items = [
     { href: "/", label: t("nav.home"), icon: Home, exact: true },

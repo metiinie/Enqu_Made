@@ -70,7 +70,7 @@ function BentoTile({
   );
 }
 
-/* ---------------- 1. Escrow Quote Window (2x1 Pinned Bottom-Bleed Cell) ---------------- */
+/* ---------------- 1. Verified Server Quote Window (2x1 Pinned Bottom-Bleed Cell) ---------------- */
 
 function EscrowTile() {
   const [ref, width] = usePictureWidth();

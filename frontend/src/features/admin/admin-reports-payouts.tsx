@@ -52,7 +52,11 @@ function payoutBadgeTone(status: PayoutStatus): "warning" | "success" | "danger"
   }
 }
 
-export function AdminReportsAndPayouts() {
+export function AdminReportsAndPayouts({
+  mode = "combined",
+}: {
+  mode?: "combined" | "reports" | "payouts";
+} = {}) {
   const [reports, setReports] = useState<AdminReportsDto | null>(null);
   const [anomalies, setAnomalies] = useState<AdminAnomalyReportDto | null>(null);
   const [payouts, setPayouts] = useState<PayoutDto[]>([]);
@@ -208,7 +212,7 @@ export function AdminReportsAndPayouts() {
         </div>
       )}
 
-      {reports && (
+      {reports && mode !== "payouts" && (
         <>
           {/* 1. Executive Treasury & ETB Waterfall Window */}
           <section
@@ -314,7 +318,50 @@ export function AdminReportsAndPayouts() {
         </>
       )}
 
+      {reports && mode === "payouts" && (
+        <section
+          aria-label="Payable settlement summary"
+          className="enku-admin-window enku-stage enku-admin-stage"
+        >
+          <div className="enku-admin-bento rounded-none border-0 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="enku-admin-bento__cell">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                Net Delivered Merchandise
+              </p>
+              <p className="mt-1.5 font-display text-xl font-bold text-[var(--charcoal)] tabular-nums">
+                {etb(netMinor)}
+              </p>
+            </div>
+            <div className="enku-admin-bento__cell">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                Platform Commission
+              </p>
+              <p className="mt-1.5 font-display text-xl font-bold text-[var(--charcoal)] tabular-nums">
+                {etb(feesMinor)}
+              </p>
+            </div>
+            <div className="enku-admin-bento__cell enku-admin-bento__cell--tint">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                Settled Payouts (Paid)
+              </p>
+              <p className="mt-1.5 font-display text-xl font-bold text-[var(--green-strong)] tabular-nums">
+                {etb(payoutsPaidMinor)}
+              </p>
+            </div>
+            <div className="enku-admin-bento__cell enku-admin-bento__cell--forest">
+              <p className="text-xs font-semibold uppercase tracking-wide text-white/75">
+                Estimated Payable Pool
+              </p>
+              <p className="mt-1.5 font-display text-xl font-bold text-white tabular-nums">
+                {etb(estimatedPayableMinor)}
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* 3. Settlement Workbench: Left Receipt Voucher + Right Ledger & Integrity */}
+      {mode !== "reports" && (
       <div className="grid items-start gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
         {/* Left: Receipt-style Payout Slip */}
         <section
@@ -565,7 +612,7 @@ export function AdminReportsAndPayouts() {
           </section>
 
           {/* Ranking Integrity & Anomaly Watch */}
-          {anomalies && (
+          {anomalies && mode !== "payouts" && (
             <section className="enku-admin-window enku-stage enku-admin-stage">
               <div className="enku-admin-window__chrome">
                 <div className="flex items-center gap-2">
@@ -615,6 +662,54 @@ export function AdminReportsAndPayouts() {
           )}
         </div>
       </div>
+      )}
+
+      {mode === "reports" && anomalies && (
+        <section className="enku-admin-window enku-stage enku-admin-stage">
+          <div className="enku-admin-window__chrome">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
+              <h2 className="font-display text-base font-semibold text-[var(--forest)]">
+                {t("admin.anomaliesHeading")}
+              </h2>
+            </div>
+            <Badge tone={anomalies.items.length === 0 ? "success" : "warning"}>
+              {anomalies.items.length === 0 ? "Clean" : `${anomalies.items.length} flagged`}
+            </Badge>
+          </div>
+          <div className="p-4 sm:p-5">
+            {anomalies.items.length === 0 ? (
+              <div className="flex items-center gap-2 text-sm text-[var(--green-strong)]">
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <p>{t("admin.anomaliesEmpty")}</p>
+              </div>
+            ) : (
+              <ul className="space-y-2.5 text-sm">
+                {anomalies.items.map((anom, idx) => (
+                  <li
+                    key={`${anom.sellerId}-${anom.kind}-${idx}`}
+                    className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-[var(--gold)]/70 bg-[var(--gold)]/15 p-3.5 text-[var(--charcoal)]"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <AlertTriangle
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--charcoal)]"
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <p className="font-semibold">{anom.shopName}</p>
+                        <p className="text-xs text-[var(--charcoal)]/85">{anom.detail}</p>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-white/80 px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase text-[var(--charcoal)]">
+                      {anom.kind}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   ClipboardList,
   FileText,
   History,
+  MessageSquare,
   PackageCheck,
   RotateCcw,
   ShieldAlert,
@@ -18,7 +19,9 @@ import {
   Star,
   Store,
   Tags,
+  Truck,
   Users,
+  Wallet,
 } from "lucide-react";
 
 import { Badge, Count, Meter } from "@/components/stageshow/kit";
@@ -275,15 +278,37 @@ export function AdminManagementHub({
       metric: "Dispute resolution",
     },
     {
+      title: t("admin.navEnquiries"),
+      description:
+        "Inspect buyer questions sent to artisan studios and verify maker response status.",
+      href: "/admin/enquiries",
+      cta: "View enquiries",
+      icon: MessageSquare,
+      badge: "Support",
+      badgeTone: "neutral" as const,
+      metric: "Buyer-artisan Q&A",
+    },
+    {
+      title: t("admin.navPayouts"),
+      description:
+        "Issue manual ETB payout vouchers to approved studios and mark transfers paid.",
+      href: "/admin/payouts",
+      cta: "Open payouts",
+      icon: Wallet,
+      badge: "Settlement",
+      badgeTone: "accent" as const,
+      metric: reports ? etb(reports.payoutsPaidMinor) : "Payout ledger",
+    },
+    {
       title: t("admin.navReports"),
       description:
-        "Audit marketplace ETB totals, inspect anomalies, and settle artisan payouts.",
+        "Audit marketplace ETB totals, order lifecycle distribution, and ranking anomalies.",
       href: "/admin/reports",
-      cta: "Open payouts",
+      cta: "View reports",
       icon: BarChart3,
       badge: "ETB Ledger",
       badgeTone: "accent" as const,
-      metric: reports ? etb(reports.payoutsPaidMinor) : "Financial ledger",
+      metric: reports ? etb(reports.netDeliveredMerchandiseMinor) : "Financial ledger",
     },
     {
       title: t("admin.navUsers"),
@@ -341,6 +366,17 @@ export function AdminManagementHub({
       metric: "Policy & help pages",
     },
     {
+      title: t("admin.navDeliveryZones"),
+      description:
+        "Configure active Ethiopian delivery cities and per-shipment ETB delivery fees.",
+      href: "/admin/delivery-zones",
+      cta: "Manage zones",
+      icon: Truck,
+      badge: "Logistics",
+      badgeTone: "neutral" as const,
+      metric: "Service cities & fees",
+    },
+    {
       title: t("admin.navSettings"),
       description:
         "Configure commission rates, SLA thresholds, rankings, and delivery zones.",
@@ -379,7 +415,7 @@ export function AdminManagementHub({
             Direct administration consoles for every marketplace operation, rule, and ledger.
           </p>
         </div>
-        <Badge tone="neutral">12 management modules</Badge>
+        <Badge tone="neutral">{managementModules.length} management modules</Badge>
       </div>
 
       <div className="enku-admin-bento sm:grid-cols-2 lg:grid-cols-3">

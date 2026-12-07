@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { computeOrderProgress } from "@/features/orders/order-progress";
 import { SellerOrderItemControls } from "@/features/seller/seller-order-item-controls";
 import { ApiError, apiFetch } from "@/lib/api";
 import type {
@@ -106,28 +107,43 @@ function OrderStatusPill({ status }: { status: OrderStatus }) {
 function LifecyclePipeline({ order }: { order: AdminOrderDetailDto }) {
   const isTerminalNegative =
     order.status === "CANCELLED" || order.status === "FAILED" || order.status === "EXPIRED";
-  const isPaid = order.paymentStatus === "SUCCESS" || order.status === "PAID" || order.status === "COMPLETED";
-  const anyDispatchedOrPreparing = order.items.some(
-    (it) =>
-      it.status === "PREPARING" ||
-      it.status === "DISPATCHED" ||
-      it.status === "DELIVERED" ||
-      it.status === "ACCEPTED"
-  );
-  const isCompleted = order.status === "COMPLETED";
+  const isPaid =
+    order.paymentStatus === "SUCCESS" || order.status === "PAID" || order.status === "COMPLETED";
+  const progress = computeOrderProgress(order);
+  const isCompleted = order.status === "COMPLETED" || progress.allActiveDelivered;
+  const allFulfilmentStarted =
+    isCompleted || (isPaid && progress.allActiveAcceptedOrBeyond);
+  const partialFulfilment =
+    !allFulfilmentStarted && isPaid && progress.anyActiveAcceptedOrBeyond;
 
   const steps = [
-    { label: "Placed", done: true },
-    { label: "Paid", done: isPaid },
-    { label: "Fulfilment", done: isCompleted || (isPaid && anyDispatchedOrPreparing) },
-    { label: isTerminalNegative ? order.status : "Completed", done: isCompleted, negative: isTerminalNegative },
+    { label: "Placed", done: true, partial: false },
+    { label: "Paid", done: isPaid, partial: false },
+    {
+      label: partialFulfilment ? "Partial Fulfilment" : "Fulfilment",
+      done: allFulfilmentStarted,
+      partial: partialFulfilment,
+    },
+    {
+      label: isTerminalNegative ? order.status : "Completed",
+      done: isCompleted,
+      partial: false,
+      negative: isTerminalNegative,
+    },
   ];
 
   return (
     <div className="rounded-xl border border-[var(--sand-dark)]/80 bg-[var(--offwhite)]/75 p-3.5">
-      <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
-        Order Lifecycle Progress
-      </p>
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+          Order Lifecycle Progress
+        </p>
+        {progress.isMultiSeller && progress.activeShipmentsCount > 0 && (
+          <span className="rounded-full bg-[var(--sand)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--charcoal)] tabular-nums">
+            {progress.deliveredShipmentsCount}/{progress.activeShipmentsCount} shipments delivered
+          </span>
+        )}
+      </div>
       <ol className="grid grid-cols-4 gap-2">
         {steps.map((step, idx) => (
           <li key={step.label} className="min-w-0">
@@ -138,7 +154,9 @@ function LifecyclePipeline({ order }: { order: AdminOrderDetailDto }) {
                   ? "bg-[var(--danger)]"
                   : step.done
                     ? "bg-[var(--forest)]"
-                    : "bg-[var(--sand-dark)]"
+                    : step.partial
+                      ? "bg-[var(--gold)]"
+                      : "bg-[var(--sand-dark)]"
               )}
             />
             <p
@@ -148,7 +166,9 @@ function LifecyclePipeline({ order }: { order: AdminOrderDetailDto }) {
                   ? "text-[var(--danger)]"
                   : step.done
                     ? "text-[var(--forest)]"
-                    : "text-[var(--muted)]"
+                    : step.partial
+                      ? "text-[var(--charcoal)]"
+                      : "text-[var(--muted)]"
               )}
             >
               {idx + 1}. {step.label}

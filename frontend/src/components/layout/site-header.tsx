@@ -78,7 +78,7 @@ export function SiteHeader() {
       {/* Truthful marketplace trust bar + Ethiopian tibeb hairline */}
       <div className="bg-[var(--forest)] px-3 py-1.5 text-center text-[11px] font-medium tracking-wide text-white/95 sm:px-4 sm:text-xs">
         <p className="mx-auto max-w-6xl truncate">
-          <span className="sm:hidden">Verified Ethiopian artisans · ETB Chapa escrow</span>
+          <span className="sm:hidden">{t("header.announcementMobile")}</span>
           <span className="hidden sm:inline">{t("header.announcement")}</span>
         </p>
       </div>
@@ -162,7 +162,7 @@ export function SiteHeader() {
             {user?.role === "SELLER" && (
               <Link
                 href="/seller"
-                className="hidden h-10 items-center rounded-full bg-[var(--sand)] px-3 text-xs font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand-dark)] lg:inline-flex"
+                className="hidden h-10 items-center rounded-full bg-[var(--sand)] px-3 text-xs font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand-dark)] md:inline-flex"
               >
                 {t("nav.sellerDashboard")}
               </Link>
@@ -293,6 +293,15 @@ export function SiteHeader() {
                 className="flex min-h-11 items-center rounded-lg px-3 text-base font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
               >
                 {t("nav.wishlist")}
+              </Link>
+            </li>
+            <li>
+              <Link
+                href={accountHref}
+                onClick={() => setMenuOpen(false)}
+                className="flex min-h-11 items-center rounded-lg px-3 text-base font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
+              >
+                {accountLabel}
               </Link>
             </li>
             {user?.role === "SELLER" && (

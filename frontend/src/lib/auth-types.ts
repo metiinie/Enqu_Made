@@ -627,6 +627,20 @@ export interface SellerEnquiryDto {
   createdAt: string;
 }
 
+export interface AdminEnquiryDto extends SellerEnquiryDto {
+  sellerShopName: string;
+  sellerSlug: string;
+}
+
+export interface AdminEnquiryListDto {
+  items: AdminEnquiryDto[];
+  total: number;
+  limit: number;
+  offset: number;
+  page?: number;
+  pageSize?: number;
+}
+
 export interface AdminOrderSummaryDto {
   id: string;
   orderNumber: string;

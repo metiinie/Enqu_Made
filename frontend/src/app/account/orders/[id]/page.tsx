@@ -1,13 +1,17 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Check } from "lucide-react";
+import { Check, Truck } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { CancelOrderButton } from "@/features/orders/cancel-order-button";
+import {
+  computeOrderProgress,
+  ORDER_LIFECYCLE_STEPS,
+} from "@/features/orders/order-progress";
 import { RequestRefundForm } from "@/features/orders/request-refund-form";
 import { OrderItemReviewForm } from "@/features/reviews/order-item-review-form";
 import { ApiError } from "@/lib/api";
-import type { OrderDetailDto, ShipmentStatus } from "@/lib/auth-types";
+import type { OrderDetailDto } from "@/lib/auth-types";
 import { formatEatDateTime } from "@/lib/dates";
 import { t } from "@/lib/i18n";
 import { etb } from "@/lib/money";
@@ -16,33 +20,6 @@ import { cn } from "@/lib/utils";
 
 interface OrderDetailPageProps {
   params: Promise<{ id: string }>;
-}
-
-const LIFECYCLE_STEPS = [
-  "Order Placed",
-  "Payment Verified",
-  "Accepted",
-  "Preparing",
-  "Dispatched",
-  "Delivered",
-] as const;
-
-const SHIPMENT_RANK: Record<ShipmentStatus, number> = {
-  PENDING: 1,
-  ACCEPTED: 2,
-  PREPARING: 3,
-  DISPATCHED: 4,
-  DELIVERED: 5,
-  CANCELLED: 1,
-};
-
-function computeActiveStepIndex(order: OrderDetailDto): number {
-  if (order.status === "PENDING_PAYMENT") return 0;
-  if (order.status === "COMPLETED") return 5;
-  if (order.status !== "PAID") return -1;
-  if (order.shipments.length === 0) return 1;
-  const maxRank = Math.max(...order.shipments.map((s) => SHIPMENT_RANK[s.status] ?? 1));
-  return maxRank;
 }
 
 export default async function AccountOrderDetailPage({ params }: OrderDetailPageProps) {
@@ -65,7 +42,8 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailPage
   const isPaidOrder = order.paymentStatus === "SUCCESS";
   const isTerminalNegative =
     order.status === "CANCELLED" || order.status === "FAILED" || order.status === "EXPIRED";
-  const activeStepIdx = computeActiveStepIndex(order);
+  const progress = computeOrderProgress(order);
+  const { activeStepIdx, allActiveDelivered } = progress;
   const hasInProgressItems =
     isPaidOrder &&
     order.items.some(
@@ -115,15 +93,31 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailPage
       {!isTerminalNegative && (
         <section
           aria-label={t("orders.progressHeading")}
-          className="rounded-2xl border border-[var(--sand-dark)] bg-white p-5 space-y-3"
+          className="rounded-2xl border border-[var(--sand-dark)] bg-white p-5 space-y-4"
         >
-          <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--muted)]">
-            {t("orders.progressHeading")}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--muted)]">
+              {t("orders.progressHeading")}
+            </h2>
+            {progress.isMultiSeller && progress.activeShipmentsCount > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--sand)] px-3 py-1 text-xs font-semibold text-[var(--charcoal)]">
+                <Truck className="h-3.5 w-3.5 text-[var(--clay-strong)]" aria-hidden="true" />
+                <span>
+                  {t("orders.multiShipmentSummary", {
+                    delivered: progress.deliveredShipmentsCount,
+                    total: progress.activeShipmentsCount,
+                  })}
+                </span>
+              </span>
+            )}
+          </div>
+
           <ol className="grid grid-cols-2 gap-2.5 sm:grid-cols-6">
-            {LIFECYCLE_STEPS.map((label, idx) => {
-              const done = idx < activeStepIdx || order.status === "COMPLETED";
-              const current = idx === activeStepIdx && order.status !== "COMPLETED";
+            {ORDER_LIFECYCLE_STEPS.map((label, idx) => {
+              const done =
+                idx < activeStepIdx || order.status === "COMPLETED" || allActiveDelivered;
+              const current =
+                idx === activeStepIdx && order.status !== "COMPLETED" && !allActiveDelivered;
               return (
                 <li key={label} className="flex items-center gap-2">
                   <span
@@ -155,6 +149,78 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailPage
               );
             })}
           </ol>
+
+          {progress.isMultiSeller && (
+            <div className="space-y-2.5 border-t border-[var(--sand)] pt-3.5">
+              <p className="text-xs font-semibold text-[var(--muted)]">
+                {t("orders.multiShipmentNote")}
+              </p>
+              <ul className="grid gap-2.5 sm:grid-cols-2">
+                {progress.shipments.map((sh) => {
+                  const filledBars = sh.isCancelled ? 0 : Math.max(0, sh.stageRank - 1);
+                  return (
+                    <li
+                      key={sh.shipmentId}
+                      className="rounded-xl border border-[var(--sand-dark)]/75 bg-[var(--offwhite)]/80 p-3 text-xs space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {sh.sellerSlug ? (
+                          <Link
+                            href={`/artisans/${sh.sellerSlug}`}
+                            className="font-semibold text-[var(--charcoal)] hover:text-[var(--clay-strong)] hover:underline"
+                          >
+                            {sh.sellerShopName}
+                          </Link>
+                        ) : (
+                          <span className="font-semibold text-[var(--charcoal)]">
+                            {sh.sellerShopName}
+                          </span>
+                        )}
+                        <span
+                          className={cn(
+                            "rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                            sh.isCancelled
+                              ? "bg-[var(--danger)]/12 text-[var(--danger)]"
+                              : sh.isDelivered
+                                ? "bg-[var(--green)] text-white"
+                                : sh.stageRank >= 2
+                                  ? "bg-[var(--forest)]/12 text-[var(--forest)]"
+                                  : "bg-[var(--sand)] text-[var(--charcoal)]"
+                          )}
+                        >
+                          {sh.statusLabel}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
+                        {[1, 2, 3, 4].map((segment) => (
+                          <span
+                            key={segment}
+                            className={cn(
+                              "h-1.5 rounded-full",
+                              sh.isCancelled
+                                ? "bg-[var(--danger)]/25"
+                                : segment <= filledBars
+                                  ? sh.isDelivered
+                                    ? "bg-[var(--green)]"
+                                    : "bg-[var(--forest)]"
+                                  : "bg-[var(--sand-dark)]"
+                            )}
+                          />
+                        ))}
+                      </div>
+
+                      {sh.trackingRef && (
+                        <p className="font-mono text-[11px] text-[var(--muted)]">
+                          Ref: {sh.trackingRef}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </section>
       )}
 

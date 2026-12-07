@@ -8,6 +8,7 @@ import {
   FileText,
   History,
   LayoutDashboard,
+  MessageSquare,
   PackageCheck,
   RotateCcw,
   ShoppingBag,
@@ -16,7 +17,9 @@ import {
   Star,
   Store,
   Tags,
+  Truck,
   Users,
+  Wallet,
 } from "lucide-react";
 
 import { t } from "@/lib/i18n";
@@ -58,6 +61,12 @@ export const ADMIN_NAV_GROUPS = [
         exact: false,
         icon: RotateCcw,
       },
+      {
+        href: "/admin/enquiries",
+        labelKey: "admin.navEnquiries" as const,
+        exact: false,
+        icon: MessageSquare,
+      },
       { href: "/admin/reviews", labelKey: "admin.navReviews" as const, exact: false, icon: Star },
     ],
   },
@@ -65,6 +74,12 @@ export const ADMIN_NAV_GROUPS = [
     id: "finance",
     label: "Finance & Directory",
     items: [
+      {
+        href: "/admin/payouts",
+        labelKey: "admin.navPayouts" as const,
+        exact: false,
+        icon: Wallet,
+      },
       {
         href: "/admin/reports",
         labelKey: "admin.navReports" as const,
@@ -95,6 +110,12 @@ export const ADMIN_NAV_GROUPS = [
         labelKey: "admin.navContent" as const,
         exact: false,
         icon: FileText,
+      },
+      {
+        href: "/admin/delivery-zones",
+        labelKey: "admin.navDeliveryZones" as const,
+        exact: false,
+        icon: Truck,
       },
       {
         href: "/admin/settings",

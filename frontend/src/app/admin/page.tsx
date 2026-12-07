@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Store, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowRight, BarChart3, Store, Wallet } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -42,10 +42,17 @@ export default async function AdminOverviewPage() {
 
         <div className="flex flex-wrap gap-2">
           <Link
-            href="/admin/reports"
+            href="/admin/payouts"
             className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             <Wallet className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            {t("admin.navPayouts")}
+          </Link>
+          <Link
+            href="/admin/reports"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
+          >
+            <BarChart3 className="mr-1.5 h-4 w-4" aria-hidden="true" />
             {t("admin.navReports")}
           </Link>
           <Link

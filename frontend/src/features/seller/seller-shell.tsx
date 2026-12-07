@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Menu, Plus, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, Menu, Plus, Sparkles, User, X } from "lucide-react";
 
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { isSellerNavActive, SELLER_NAV_ITEMS, SellerNav } from "@/features/seller/seller-nav";
@@ -116,13 +116,20 @@ export function SellerShell({ user, shop, children }: SellerShellProps) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <Link
               href={publicShopSlug ? `/artisans/${publicShopSlug}` : "/shop"}
-              className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3 text-xs font-semibold text-[var(--seller-ink)] transition-colors hover:bg-[var(--seller-bg)]"
+              className="inline-flex min-h-10 items-center justify-center gap-1 rounded-full border border-[var(--seller-border)] bg-[var(--seller-surface)] px-2.5 text-xs font-semibold text-[var(--seller-ink)] transition-colors hover:bg-[var(--seller-bg)]"
             >
-              <span>{publicShopSlug ? "Public shop" : "Marketplace"}</span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-[var(--seller-muted)]" aria-hidden="true" />
+              <span className="truncate">{publicShopSlug ? t("seller.publicShopLink") : t("seller.marketplaceLink")}</span>
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--seller-muted)]" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/account"
+              className="inline-flex min-h-10 items-center justify-center gap-1 rounded-full border border-[var(--seller-border)] bg-[var(--seller-surface)] px-2.5 text-xs font-semibold text-[var(--seller-ink)] transition-colors hover:bg-[var(--seller-bg)]"
+            >
+              <User className="h-3.5 w-3.5 shrink-0 text-[var(--seller-muted)]" aria-hidden="true" />
+              <span className="truncate">{t("seller.customerAccountLink")}</span>
             </Link>
           </div>
         </div>
@@ -163,14 +170,22 @@ export function SellerShell({ user, shop, children }: SellerShellProps) {
                 <p className="font-semibold text-[var(--seller-ink)]">{user.name}</p>
                 <p className="truncate text-[var(--seller-muted-text)]">{user.email}</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <Link
                   href={publicShopSlug ? `/artisans/${publicShopSlug}` : "/shop"}
                   onClick={() => setDrawerOpen(false)}
-                  className="inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-full border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3 font-semibold text-[var(--seller-ink)]"
+                  className="inline-flex min-h-10 items-center justify-center gap-1 rounded-full border border-[var(--seller-border)] bg-[var(--seller-surface)] px-2.5 font-semibold text-[var(--seller-ink)]"
                 >
-                  <span>{publicShopSlug ? "Public shop" : "Marketplace"}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="truncate">{publicShopSlug ? t("seller.publicShopLink") : t("seller.marketplaceLink")}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/account"
+                  onClick={() => setDrawerOpen(false)}
+                  className="inline-flex min-h-10 items-center justify-center gap-1 rounded-full border border-[var(--seller-border)] bg-[var(--seller-surface)] px-2.5 font-semibold text-[var(--seller-ink)]"
+                >
+                  <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t("seller.customerAccountLink")}</span>
                 </Link>
               </div>
             </div>
@@ -209,6 +224,15 @@ export function SellerShell({ user, shop, children }: SellerShellProps) {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              <Link
+                href="/account"
+                aria-label={t("seller.customerAccountLink")}
+                title={t("seller.customerAccountLink")}
+                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-[var(--seller-border)] bg-[var(--seller-bg)] px-2.5 text-xs font-semibold text-[var(--seller-ink)] transition-colors hover:bg-[var(--seller-border)]/50 md:px-3.5"
+              >
+                <User className="h-4 w-4 shrink-0 text-[var(--seller-ink)]" aria-hidden="true" />
+                <span className="hidden md:inline">{t("seller.customerAccountLink")}</span>
+              </Link>
               <Link
                 href="/seller/products/new"
                 className="hidden min-h-11 items-center gap-1.5 rounded-full bg-[var(--seller-ink)] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90 sm:inline-flex"
