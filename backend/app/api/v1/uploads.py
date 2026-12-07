@@ -63,7 +63,9 @@ class LocalUploadResult(CamelModel):
 @router.post(
     "/sign",
     response_model=SignUploadResponse,
-    dependencies=[Depends(rate_limit("uploads.sign", limit=30, window_seconds=300))],
+    dependencies=[
+        Depends(rate_limit("uploads.sign", limit=30, window_seconds=300, key_by_user=True))
+    ],
 )
 def sign_upload(
     payload: SignUploadRequest,

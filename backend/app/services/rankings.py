@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import sqlalchemy as sa
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.cache import invalidate_public_cache
 from app.core.dates import (
@@ -39,6 +39,7 @@ from app.models.enums import (
     OrderEventType,
     PaymentStatus,
     RankPeriod,
+    RefundReason,
     ReviewStatus,
     SellerStatus,
     UserStatus,
@@ -110,6 +111,131 @@ def _in_bounds(ts: datetime, bounds: PeriodBounds) -> bool:
     return not (bounds.next_start_utc is not None and utc_ts >= bounds.next_start_utc)
 
 
+def _item_fulfilment_flags(item: OrderItem) -> tuple[bool, bool]:
+    """Return `(was_accepted_by_seller, was_fulfilled)` for fulfilment-rate tracking.
+
+    - Seller/SLA unaccepted cancellations count as accepted/not-fulfilled.
+    - Customer pre-acceptance cancellations are excluded from numerator & denominator.
+    - Fully refunded items (`ItemStatus.REFUNDED`) are excluded from fulfilled count.
+    """
+    if item.status in {
+        ItemStatus.ACCEPTED,
+        ItemStatus.PREPARING,
+        ItemStatus.DISPATCHED,
+        ItemStatus.DELIVERED,
+        ItemStatus.REFUNDED,
+    }:
+        was_accepted = True
+    elif item.status == ItemStatus.CANCELLED:
+        if item.shipment is not None and item.shipment.accepted_at is not None:
+            was_accepted = True
+        else:
+            is_customer_cancel = any(
+                r.reason_code == RefundReason.CANCELLED_BEFORE_DISPATCH for r in item.refunds
+            ) or (
+                item.order is not None
+                and item.order.cancel_reason == "Cancelled by customer before seller acceptance."
+            )
+            is_seller_or_sla_cancel = any(
+                r.reason_code in {RefundReason.SLA_EXPIRED, RefundReason.SELLER_CANCELLED}
+                for r in item.refunds
+            )
+            was_accepted = (not is_customer_cancel) and is_seller_or_sla_cancel
+    else:
+        was_accepted = False
+
+    was_fulfilled = (
+        item.delivered_at is not None
+        and item.status == ItemStatus.DELIVERED
+        and item.rank_excluded_at is None
+    )
+    return was_accepted, was_fulfilled
+
+
+def _accumulate_item_for_bounds(
+    acc: _SellerAccumulator,
+    item: OrderItem,
+    bounds: PeriodBounds,
+    *,
+    hold_days: int,
+    hold_cutoff: datetime,
+) -> None:
+    assert acc.completed_order_ids is not None
+    assert acc.accepted_order_ids is not None
+    assert acc.fulfilled_order_ids is not None
+
+    ref_ts = item.delivered_at if item.delivered_at is not None else item.created_at
+    was_accepted, was_fulfilled = _item_fulfilment_flags(item)
+    if _in_bounds(ref_ts, bounds) and was_accepted:
+        acc.accepted_order_ids.add(item.order_id)
+        if was_fulfilled:
+            acc.fulfilled_order_ids.add(item.order_id)
+
+    if item.status != ItemStatus.DELIVERED or item.delivered_at is None:
+        return
+    if item.rank_excluded_at is not None:
+        return
+    if hold_days > 0 and coerce_utc(item.delivered_at) > hold_cutoff:
+        return
+    if not _in_bounds(item.delivered_at, bounds):
+        return
+
+    net_line = multiply_minor(item.unit_price_minor, item.quantity) - item.refunded_minor
+    if net_line <= 0:
+        return
+
+    acc.net_sales_minor += net_line
+    acc.completed_order_ids.add(item.order_id)
+
+
+def _compute_score_and_breakdown(
+    *,
+    net_sales_minor: int,
+    accepted_cnt: int,
+    fulfilled_cnt: int,
+    raw_avg: float | None,
+    rating_count: int,
+    rank: int | None,
+    eligible_nets: list[int],
+    min_reviews: int,
+) -> tuple[float | None, float, dict[str, Any]]:
+    public_avg = (
+        round(raw_avg, 2) if (rating_count >= min_reviews and raw_avg is not None) else None
+    )
+    fulfil_comp = (fulfilled_cnt * 100.0 / accepted_cnt) if accepted_cnt > 0 else 100.0
+
+    n_eligible = len(eligible_nets)
+    if rank is not None and n_eligible > 0:
+        if n_eligible == 1:
+            sales_comp = 100.0
+        else:
+            lower_count = sum(1 for v in eligible_nets if v < net_sales_minor)
+            sales_comp = (lower_count * 100.0) / (n_eligible - 1)
+    else:
+        sales_comp = 0.0
+
+    feedback_comp: float | None
+    if rating_count >= min_reviews and raw_avg is not None:
+        feedback_val = ((raw_avg - 1.0) / 4.0) * 100.0
+        feedback_comp = feedback_val
+        composite = 0.70 * sales_comp + 0.20 * fulfil_comp + 0.10 * feedback_val
+        provisional = False
+    else:
+        feedback_comp = None
+        composite = (0.70 / 0.90) * sales_comp + (0.20 / 0.90) * fulfil_comp
+        provisional = True
+
+    computed_score = round(composite, 2)
+    breakdown: dict[str, Any] = {
+        "salesPercentile": round(sales_comp, 2),
+        "fulfilmentRate": round(fulfil_comp, 2),
+        "buyerFeedback": round(feedback_comp, 2) if feedback_comp is not None else None,
+        "provisional": provisional,
+        "computedScore": computed_score,
+    }
+    return public_avg, computed_score, breakdown
+
+
 def rebuild_period_summaries(
     db: Session,
     *,
@@ -178,7 +304,12 @@ def rebuild_period_summaries(
     paid_items = list(
         db.execute(
             sa.select(OrderItem)
-            .options(joinedload(OrderItem.product), joinedload(OrderItem.shipment))
+            .options(
+                joinedload(OrderItem.product),
+                joinedload(OrderItem.shipment),
+                joinedload(OrderItem.order),
+                selectinload(OrderItem.refunds),
+            )
             .join(Order, OrderItem.order_id == Order.id)
             .where(
                 OrderItem.seller_id.in_(approved_ids),
@@ -186,6 +317,7 @@ def rebuild_period_summaries(
             )
         )
         .scalars()
+        .unique()
         .all()
     )
 
@@ -200,46 +332,13 @@ def rebuild_period_summaries(
         for item in paid_items:
             if scope != "all" and item.product.category_id != scope:
                 continue
-            acc = acc_by_seller[item.seller_id]
-            assert acc.completed_order_ids is not None
-            assert acc.accepted_order_ids is not None
-            assert acc.fulfilled_order_ids is not None
-
-            ref_ts = item.delivered_at if item.delivered_at is not None else item.created_at
-            was_accepted = item.status in {
-                ItemStatus.ACCEPTED,
-                ItemStatus.PREPARING,
-                ItemStatus.DISPATCHED,
-                ItemStatus.DELIVERED,
-                ItemStatus.REFUNDED,
-            } or (
-                item.status == ItemStatus.CANCELLED
-                and item.shipment is not None
-                and item.shipment.accepted_at is not None
+            _accumulate_item_for_bounds(
+                acc_by_seller[item.seller_id],
+                item,
+                bounds,
+                hold_days=hold_days,
+                hold_cutoff=hold_cutoff,
             )
-            if _in_bounds(ref_ts, bounds) and was_accepted:
-                acc.accepted_order_ids.add(item.order_id)
-                if item.delivered_at is not None and item.status in {
-                    ItemStatus.DELIVERED,
-                    ItemStatus.REFUNDED,
-                }:
-                    acc.fulfilled_order_ids.add(item.order_id)
-
-            if item.status != ItemStatus.DELIVERED or item.delivered_at is None:
-                continue
-            if item.rank_excluded_at is not None:
-                continue
-            if hold_days > 0 and coerce_utc(item.delivered_at) > hold_cutoff:
-                continue
-            if not _in_bounds(item.delivered_at, bounds):
-                continue
-
-            net_line = multiply_minor(item.unit_price_minor, item.quantity) - item.refunded_minor
-            if net_line <= 0:
-                continue
-
-            acc.net_sales_minor += net_line
-            acc.completed_order_ids.add(item.order_id)
 
         eligible_accs: list[_SellerAccumulator] = []
         for sid in approved_ids:
@@ -268,7 +367,6 @@ def rebuild_period_summaries(
         eligible_accs.sort(key=_sort_key)
         rank_by_seller = {acc.seller_id: idx + 1 for idx, acc in enumerate(eligible_accs)}
         eligible_nets = [acc.net_sales_minor for acc in eligible_accs]
-        n_eligible = len(eligible_accs)
 
         for sid in approved_ids:
             acc = acc_by_seller[sid]
@@ -280,43 +378,19 @@ def rebuild_period_summaries(
                 continue
 
             raw_avg, r_count = ratings_by_seller.get(sid, (None, 0))
-            public_avg = (
-                round(raw_avg, 2) if (r_count >= min_reviews and raw_avg is not None) else None
-            )
             rank = rank_by_seller.get(sid)
-
             accepted_cnt = len(acc.accepted_order_ids)
             fulfilled_cnt = len(acc.fulfilled_order_ids)
-            fulfil_comp = (fulfilled_cnt * 100.0 / accepted_cnt) if accepted_cnt > 0 else 100.0
-
-            if rank is not None and n_eligible > 0:
-                if n_eligible == 1:
-                    sales_comp = 100.0
-                else:
-                    lower_count = sum(1 for v in eligible_nets if v < acc.net_sales_minor)
-                    sales_comp = (lower_count * 100.0) / (n_eligible - 1)
-            else:
-                sales_comp = 0.0
-
-            feedback_comp: float | None
-            if r_count >= min_reviews and raw_avg is not None:
-                feedback_val = ((raw_avg - 1.0) / 4.0) * 100.0
-                feedback_comp = feedback_val
-                composite = 0.70 * sales_comp + 0.20 * fulfil_comp + 0.10 * feedback_val
-                provisional = False
-            else:
-                feedback_comp = None
-                composite = (0.70 / 0.90) * sales_comp + (0.20 / 0.90) * fulfil_comp
-                provisional = True
-
-            computed_score = round(composite, 2)
-            breakdown: dict[str, Any] = {
-                "salesPercentile": round(sales_comp, 2),
-                "fulfilmentRate": round(fulfil_comp, 2),
-                "buyerFeedback": round(feedback_comp, 2) if feedback_comp is not None else None,
-                "provisional": provisional,
-                "computedScore": computed_score,
-            }
+            public_avg, computed_score, breakdown = _compute_score_and_breakdown(
+                net_sales_minor=acc.net_sales_minor,
+                accepted_cnt=accepted_cnt,
+                fulfilled_cnt=fulfilled_cnt,
+                raw_avg=raw_avg,
+                rating_count=r_count,
+                rank=rank,
+                eligible_nets=eligible_nets,
+                min_reviews=min_reviews,
+            )
 
             db.add(
                 SalesSummary(
@@ -384,19 +458,292 @@ def rebuild_all_rankings_and_badges(
     return {"summariesWritten": total_summaries, "badgesActive": total_badges}
 
 
-def recompute_on_seller_change(db: Session, seller_id: str) -> None:
-    delivered_dates = list(
+def _rerank_summary_slice(
+    db: Session,
+    *,
+    period: RankPeriod,
+    period_start: datetime,
+    scope: str,
+    min_orders_to_rank: int,
+    min_reviews: int,
+    score_enabled: bool,
+) -> None:
+    """Recompute ranks and percentiles across an existing `(period, period_start, scope)` slice."""
+    rows = list(
         db.execute(
-            sa.select(OrderItem.delivered_at).where(
-                OrderItem.seller_id == seller_id,
-                OrderItem.delivered_at.is_not(None),
+            sa.select(SalesSummary)
+            .join(SellerProfile, SalesSummary.seller_id == SellerProfile.id)
+            .join(User, SellerProfile.user_id == User.id)
+            .where(
+                SalesSummary.period == period,
+                SalesSummary.scope == scope,
+                SellerProfile.status == SellerStatus.APPROVED,
+                User.status == UserStatus.ACTIVE,
             )
         )
         .scalars()
         .all()
     )
-    valid_dates = [d for d in delivered_dates if d is not None]
-    rebuild_all_rankings_and_badges(db, extra_reference_timestamps=valid_dates)
+    slice_rows = [r for r in rows if coerce_utc(r.period_start) == period_start]
+    if not slice_rows:
+        return
+
+    seller_ids = [r.seller_id for r in slice_rows]
+    rating_rows = db.execute(
+        sa.select(
+            Review.seller_id,
+            sa.func.avg(Review.product_stars),
+            sa.func.count(Review.id),
+        )
+        .where(
+            Review.seller_id.in_(seller_ids),
+            Review.status == ReviewStatus.VISIBLE,
+        )
+        .group_by(Review.seller_id)
+    ).all()
+    ratings_by_seller: dict[str, tuple[float | None, int]] = {}
+    for sid, avg_val, cnt_val in rating_rows:
+        raw_avg = round(float(avg_val), 4) if avg_val is not None else None
+        ratings_by_seller[str(sid)] = (raw_avg, int(cnt_val))
+
+    eligible_rows = [
+        r for r in slice_rows if r.completed_orders >= min_orders_to_rank and r.net_sales_minor > 0
+    ]
+
+    def _row_sort_key(r: SalesSummary) -> tuple[int, int, float, str]:
+        raw_avg, r_count = ratings_by_seller.get(r.seller_id, (r.rating_avg, r.rating_count))
+        qualified_rating = raw_avg if (r_count >= min_reviews and raw_avg is not None) else -1.0
+        return (-r.net_sales_minor, -r.completed_orders, -qualified_rating, r.seller_id)
+
+    eligible_rows.sort(key=_row_sort_key)
+    rank_by_seller = {r.seller_id: idx + 1 for idx, r in enumerate(eligible_rows)}
+    eligible_nets = [r.net_sales_minor for r in eligible_rows]
+
+    for row in slice_rows:
+        new_rank = rank_by_seller.get(row.seller_id)
+        raw_avg, r_count = ratings_by_seller.get(row.seller_id, (row.rating_avg, row.rating_count))
+        public_avg, computed_score, breakdown = _compute_score_and_breakdown(
+            net_sales_minor=row.net_sales_minor,
+            accepted_cnt=row.accepted_orders,
+            fulfilled_cnt=row.fulfilled_orders,
+            raw_avg=raw_avg,
+            rating_count=r_count,
+            rank=new_rank,
+            eligible_nets=eligible_nets,
+            min_reviews=min_reviews,
+        )
+        new_score = computed_score if score_enabled else None
+        if (
+            row.rank != new_rank
+            or row.score != new_score
+            or row.rating_avg != public_avg
+            or row.rating_count != r_count
+            or row.score_breakdown != breakdown
+        ):
+            row.rank = new_rank
+            row.score = new_score
+            row.rating_avg = public_avg
+            row.rating_count = r_count
+            row.score_breakdown = breakdown
+
+
+def recompute_on_seller_change(
+    db: Session,
+    seller_id: str,
+    *,
+    reference_timestamps: list[datetime] | None = None,
+) -> None:
+    """Incrementally recompute `SalesSummary` for one seller without taking a global DB lock."""
+    seller_stmt = (
+        sa.select(SellerProfile)
+        .options(joinedload(SellerProfile.user))
+        .where(SellerProfile.id == seller_id)
+    )
+    if db.get_bind().dialect.name == "postgresql":
+        seller_stmt = seller_stmt.with_for_update()
+    seller = db.execute(seller_stmt).scalar_one_or_none()
+
+    if (
+        seller is None
+        or seller.status != SellerStatus.APPROVED
+        or seller.user.status != UserStatus.ACTIVE
+    ):
+        db.execute(sa.delete(SalesSummary).where(SalesSummary.seller_id == seller_id))
+        db.execute(sa.delete(SellerBadge).where(SellerBadge.seller_id == seller_id))
+        db.flush()
+        invalidate_public_cache()
+        return
+
+    now = now_utc()
+    week_start_raw = str(settings_service.get_setting_value(db, "leaderboard.weekStartsOn"))
+    week_starts_on: WeekStart = "SUN" if week_start_raw == "SUN" else "MON"
+    min_reviews = int(settings_service.get_setting_value(db, "reviews.minCountToShowRating"))
+    min_orders_to_rank = int(settings_service.get_setting_value(db, "leaderboard.minOrdersToRank"))
+    score_enabled = bool(settings_service.get_setting_value(db, "ranking.scoreEnabled"))
+    hold_days = int(settings_service.get_setting_value(db, "ranking.holdDays"))
+    hold_cutoff = now - timedelta(days=hold_days)
+
+    refs = [now]
+    if reference_timestamps:
+        for ts in reference_timestamps:
+            refs.append(coerce_utc(ts))
+
+    period_targets: dict[tuple[RankPeriod, datetime], PeriodBounds] = {}
+    for ref in refs:
+        wb = week_bounds_eat(ref, week_starts_on)
+        period_targets[(RankPeriod.WEEK, wb.start_utc)] = wb
+        mb = month_bounds_eat(ref)
+        period_targets[(RankPeriod.MONTH, mb.start_utc)] = mb
+    ab = all_time_bounds()
+    period_targets[(RankPeriod.ALL_TIME, ab.start_utc)] = ab
+
+    recent_cutoff = now - timedelta(days=35)
+    existing_recent = db.execute(
+        sa.select(SalesSummary.period, SalesSummary.period_start)
+        .where(
+            SalesSummary.seller_id == seller_id,
+            SalesSummary.period.in_([RankPeriod.WEEK, RankPeriod.MONTH]),
+        )
+        .distinct()
+    ).all()
+    for p, p_start in existing_recent:
+        utc_start = coerce_utc(p_start)
+        if utc_start >= recent_cutoff and (p, utc_start) not in period_targets:
+            period_targets[(p, utc_start)] = resolve_period_bounds(p, utc_start, week_starts_on)
+
+    avg_val, cnt_val = db.execute(
+        sa.select(
+            sa.func.avg(Review.product_stars),
+            sa.func.count(Review.id),
+        ).where(
+            Review.seller_id == seller_id,
+            Review.status == ReviewStatus.VISIBLE,
+        )
+    ).one()
+    r_count = int(cnt_val or 0)
+    raw_avg = round(float(avg_val), 4) if avg_val is not None else None
+
+    seller_items = list(
+        db.execute(
+            sa.select(OrderItem)
+            .options(
+                joinedload(OrderItem.product),
+                joinedload(OrderItem.shipment),
+                joinedload(OrderItem.order),
+                selectinload(OrderItem.refunds),
+            )
+            .join(Order, OrderItem.order_id == Order.id)
+            .where(
+                OrderItem.seller_id == seller_id,
+                Order.payment_status == PaymentStatus.SUCCESS,
+            )
+        )
+        .scalars()
+        .unique()
+        .all()
+    )
+
+    active_category_ids = {
+        c_id
+        for c_id in db.execute(sa.select(Category.id).where(Category.is_active.is_(True)))
+        .scalars()
+        .all()
+    }
+    touched_categories = {
+        item.product.category_id
+        for item in seller_items
+        if item.product.category_id in active_category_ids
+    }
+    computed_now = now_utc()
+
+    for (period, period_start), bounds in period_targets.items():
+        existing_rows = list(
+            db.execute(
+                sa.select(SalesSummary).where(
+                    SalesSummary.seller_id == seller_id,
+                    SalesSummary.period == period,
+                )
+            )
+            .scalars()
+            .all()
+        )
+        prev_scopes: set[str] = set()
+        for old_row in existing_rows:
+            if coerce_utc(old_row.period_start) == period_start:
+                prev_scopes.add(old_row.scope)
+                db.delete(old_row)
+        db.flush()
+
+        candidate_scopes = ["all", *sorted(touched_categories)]
+        affected_scopes: set[str] = set(prev_scopes)
+
+        for scope in candidate_scopes:
+            acc = _SellerAccumulator(seller_id=seller_id)
+            for item in seller_items:
+                if scope != "all" and item.product.category_id != scope:
+                    continue
+                _accumulate_item_for_bounds(
+                    acc,
+                    item,
+                    bounds,
+                    hold_days=hold_days,
+                    hold_cutoff=hold_cutoff,
+                )
+
+            assert acc.completed_order_ids is not None
+            assert acc.accepted_order_ids is not None
+            assert acc.fulfilled_order_ids is not None
+            if scope != "all" and acc.net_sales_minor == 0 and len(acc.accepted_order_ids) == 0:
+                continue
+
+            affected_scopes.add(scope)
+            accepted_cnt = len(acc.accepted_order_ids)
+            fulfilled_cnt = len(acc.fulfilled_order_ids)
+            public_avg, computed_score, breakdown = _compute_score_and_breakdown(
+                net_sales_minor=acc.net_sales_minor,
+                accepted_cnt=accepted_cnt,
+                fulfilled_cnt=fulfilled_cnt,
+                raw_avg=raw_avg,
+                rating_count=r_count,
+                rank=None,
+                eligible_nets=[],
+                min_reviews=min_reviews,
+            )
+            db.add(
+                SalesSummary(
+                    seller_id=seller_id,
+                    period=period,
+                    period_start=bounds.start_utc,
+                    period_end=bounds.end_utc,
+                    scope=scope,
+                    net_sales_minor=acc.net_sales_minor,
+                    completed_orders=len(acc.completed_order_ids),
+                    accepted_orders=accepted_cnt,
+                    fulfilled_orders=fulfilled_cnt,
+                    rating_avg=public_avg,
+                    rating_count=r_count,
+                    score=computed_score if score_enabled else None,
+                    score_breakdown=breakdown,
+                    rank=None,
+                    computed_at=computed_now,
+                )
+            )
+        db.flush()
+
+        for scope in affected_scopes:
+            _rerank_summary_slice(
+                db,
+                period=period,
+                period_start=period_start,
+                scope=scope,
+                min_orders_to_rank=min_orders_to_rank,
+                min_reviews=min_reviews,
+                score_enabled=score_enabled,
+            )
+
+    db.flush()
+    rebuild_all_badges(db)
+    invalidate_public_cache()
 
 
 register_sales_recompute_hook(recompute_on_seller_change)
@@ -452,7 +799,11 @@ def set_order_item_rank_exclusion(
             "reason": reason,
         },
     )
-    recompute_on_seller_change(db, item.seller_id)
+    recompute_on_seller_change(
+        db,
+        item.seller_id,
+        reference_timestamps=[item.delivered_at] if item.delivered_at is not None else None,
+    )
     db.flush()
 
 
@@ -617,7 +968,7 @@ def get_seller_performance(db: Session, seller: SellerProfile) -> SellerPerforma
         is not None
     )
     if not has_any:
-        rebuild_all_rankings_and_badges(db)
+        recompute_on_seller_change(db, seller.id)
         db.flush()
 
     all_rows = list(

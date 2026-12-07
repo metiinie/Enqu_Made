@@ -131,7 +131,17 @@ def list_artisan_products(
     "/{slug}/enquiries",
     response_model=EnquiryCreatedResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(rate_limit("artisans.enquiry", limit=5, window_seconds=300))],
+    dependencies=[
+        Depends(
+            rate_limit(
+                "artisans.enquiry",
+                limit=5,
+                window_seconds=300,
+                key_by_email=True,
+                key_by_user=True,
+            )
+        )
+    ],
 )
 def submit_artisan_enquiry(
     slug: str,
@@ -161,7 +171,17 @@ def submit_artisan_enquiry(
     "/enquiries",
     response_model=EnquiryCreatedResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(rate_limit("artisans.enquiry", limit=5, window_seconds=300))],
+    dependencies=[
+        Depends(
+            rate_limit(
+                "artisans.enquiry",
+                limit=5,
+                window_seconds=300,
+                key_by_email=True,
+                key_by_user=True,
+            )
+        )
+    ],
 )
 def submit_public_enquiry(
     payload: PublicEnquiryCreateRequest,

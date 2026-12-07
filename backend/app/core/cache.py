@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 
 _MAX_ENTRIES = 256
+_MAX_TTL_SECONDS = 15.0
 _lock = Lock()
 _store: dict[str, tuple[float, object]] = {}
 
@@ -30,16 +31,19 @@ def cached_public_read[T](
     key: str,
     loader: Callable[[], T],
     *,
-    ttl_seconds: float = 15.0,
+    ttl_seconds: float = 10.0,
 ) -> T:
     if not is_public_cache_enabled(db):
         return loader()
 
+    effective_ttl = min(max(0.0, float(ttl_seconds)), _MAX_TTL_SECONDS)
     now = monotonic()
     with _lock:
         hit = _store.get(key)
-        if hit is not None and hit[0] > now:
-            return hit[1]  # type: ignore[return-value]
+        if hit is not None:
+            if hit[0] > now:
+                return hit[1]  # type: ignore[return-value]
+            _store.pop(key, None)
 
     computed = loader()
 
@@ -50,7 +54,7 @@ def cached_public_read[T](
                 _store.pop(k, None)
             if len(_store) >= _MAX_ENTRIES:
                 _store.pop(next(iter(_store)), None)
-        _store[key] = (now + ttl_seconds, computed)
+        _store[key] = (now + effective_ttl, computed)
 
     return computed
 

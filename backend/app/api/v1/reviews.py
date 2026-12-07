@@ -20,7 +20,9 @@ router = APIRouter(tags=["reviews"])
     "/reviews",
     response_model=PublicReviewItemResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(rate_limit("reviews.create", limit=10, window_seconds=300))],
+    dependencies=[
+        Depends(rate_limit("reviews.create", limit=10, window_seconds=300, key_by_user=True))
+    ],
 )
 def submit_review(
     payload: ReviewCreateRequest,

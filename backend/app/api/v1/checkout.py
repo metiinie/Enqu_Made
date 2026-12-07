@@ -76,7 +76,9 @@ def get_checkout_quote(
     "/checkout",
     response_model=CheckoutCreatedResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(rate_limit("checkout.submit", limit=15, window_seconds=300))],
+    dependencies=[
+        Depends(rate_limit("checkout.submit", limit=15, window_seconds=300, key_by_user=True))
+    ],
 )
 def submit_checkout(
     payload: CheckoutSubmitRequest,

@@ -1,9 +1,11 @@
 """Database-backed fixed-window rate limiter (`rate_limit_counters`, `ARCHITECTURE.md` §1 & §4)."""
 
+import hashlib
 import ipaddress
+import json
 import math
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from threading import Lock
 
@@ -13,9 +15,13 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
+from app.core.dates import coerce_utc, now_utc
 from app.core.errors import AppError
+from app.core.security import hash_token
 from app.db.session import get_db
 from app.models.platform import RateLimitCounter
+from app.models.user import UserSession
 
 _reset_epoch_lock = Lock()
 _reset_generation: int = 0
@@ -111,14 +117,90 @@ def check_db_rate_limit(
         )
 
 
-def rate_limit(bucket: str, *, limit: int, window_seconds: int) -> Callable[..., None]:
-    def _dependency(request: Request, db: Session = Depends(get_db)) -> None:
-        client_ip = extract_client_ip(request) or "unknown"
-        check_db_rate_limit(
-            db,
-            key=f"{bucket}:{client_ip}",
-            limit=limit,
-            window_seconds=window_seconds,
+def _resolve_session_user_id(request: Request, db: Session) -> str | None:
+    cookie_name = get_settings().session_cookie_name
+    raw_token = request.cookies.get(cookie_name)
+    if not raw_token:
+        return None
+    token_hash = hash_token(raw_token)
+    row = db.execute(
+        sa.select(UserSession.user_id, UserSession.expires_at).where(
+            UserSession.token_hash == token_hash
         )
+    ).one_or_none()
+    if row is None:
+        return None
+    user_id, expires_at = row
+    if coerce_utc(expires_at) <= now_utc():
+        return None
+    return str(user_id)
+
+
+async def _resolve_email_identity_key(request: Request) -> str | None:
+    content_type = request.headers.get("content-type", "").lower()
+    if not content_type.startswith("application/json"):
+        return None
+    try:
+        body_bytes = await request.body()
+    except Exception:
+        return None
+    if not body_bytes or len(body_bytes) > 65_536:
+        return None
+    try:
+        payload = json.loads(body_bytes)
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    raw_email = payload.get("email")
+    if not isinstance(raw_email, str):
+        return None
+    normalized = raw_email.strip().lower()
+    if not normalized:
+        return None
+    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:24]
+    return f"email:{digest}"
+
+
+def rate_limit(
+    bucket: str,
+    *,
+    limit: int,
+    window_seconds: int,
+    key_by_email: bool = False,
+    key_by_user: bool = False,
+) -> Callable[..., Awaitable[None]]:
+    async def _dependency(request: Request, db: Session = Depends(get_db)) -> None:
+        client_ip = extract_client_ip(request) or "unknown"
+        identity_key: str | None = None
+
+        if key_by_user:
+            user_id = _resolve_session_user_id(request, db)
+            if user_id is not None:
+                identity_key = f"user:{user_id}"
+
+        if identity_key is None and key_by_email:
+            identity_key = await _resolve_email_identity_key(request)
+
+        if identity_key is not None:
+            check_db_rate_limit(
+                db,
+                key=f"{bucket}:{identity_key}",
+                limit=limit,
+                window_seconds=window_seconds,
+            )
+            check_db_rate_limit(
+                db,
+                key=f"{bucket}:ip:{client_ip}",
+                limit=limit * 2,
+                window_seconds=window_seconds,
+            )
+        else:
+            check_db_rate_limit(
+                db,
+                key=f"{bucket}:ip:{client_ip}",
+                limit=limit,
+                window_seconds=window_seconds,
+            )
 
     return _dependency

@@ -7,6 +7,7 @@ explicitly updates or confirms them.
 
 from dataclasses import dataclass
 from threading import Lock
+from time import monotonic
 from typing import Any, Literal
 
 import sqlalchemy as sa
@@ -346,14 +347,17 @@ SETTINGS_REGISTRY: tuple[SettingSpec, ...] = (
 SETTING_SPECS = SETTINGS_REGISTRY
 SETTING_SPEC_BY_KEY: dict[str, SettingSpec] = {spec.key: spec for spec in SETTINGS_REGISTRY}
 
+_SETTINGS_CACHE_TTL_SECONDS = 5.0
 _cache_lock = Lock()
 _settings_cache: dict[str, Any] | None = None
+_settings_cache_expires_at: float = 0.0
 
 
 def invalidate_settings_cache() -> None:
-    global _settings_cache
+    global _settings_cache, _settings_cache_expires_at
     with _cache_lock:
         _settings_cache = None
+        _settings_cache_expires_at = 0.0
     invalidate_public_cache()
 
 
@@ -423,9 +427,10 @@ def validate_setting_value(spec: SettingSpec, raw_value: Any) -> Any:
 
 
 def get_all_setting_values(db: Session) -> dict[str, Any]:
-    global _settings_cache
+    global _settings_cache, _settings_cache_expires_at
+    now = monotonic()
     with _cache_lock:
-        if _settings_cache is not None:
+        if _settings_cache is not None and _settings_cache_expires_at > now:
             return dict(_settings_cache)
 
     rows = db.execute(sa.select(Setting)).scalars().all()
@@ -436,6 +441,7 @@ def get_all_setting_values(db: Session) -> dict[str, Any]:
 
     with _cache_lock:
         _settings_cache = dict(merged)
+        _settings_cache_expires_at = now + _SETTINGS_CACHE_TTL_SECONDS
     return merged
 
 

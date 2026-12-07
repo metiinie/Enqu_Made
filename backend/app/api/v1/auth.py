@@ -46,7 +46,9 @@ def get_csrf_token(request: Request, response: Response) -> CsrfTokenResponse:
     "/register",
     response_model=AuthUserResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(rate_limit("auth.register", limit=10, window_seconds=300))],
+    dependencies=[
+        Depends(rate_limit("auth.register", limit=10, window_seconds=300, key_by_email=True))
+    ],
 )
 def register(
     payload: RegisterRequest,
@@ -71,7 +73,9 @@ def register(
 @router.post(
     "/login",
     response_model=AuthUserResponse,
-    dependencies=[Depends(rate_limit("auth.login", limit=10, window_seconds=300))],
+    dependencies=[
+        Depends(rate_limit("auth.login", limit=10, window_seconds=300, key_by_email=True))
+    ],
 )
 def login(
     payload: LoginRequest,
@@ -118,7 +122,9 @@ def me(user: User = Depends(require_user)) -> AuthUserResponse:
 @router.post(
     "/forgot-password",
     response_model=MessageResponse,
-    dependencies=[Depends(rate_limit("auth.forgot_password", limit=5, window_seconds=300))],
+    dependencies=[
+        Depends(rate_limit("auth.forgot_password", limit=5, window_seconds=300, key_by_email=True))
+    ],
 )
 def forgot_password(
     payload: ForgotPasswordRequest,
@@ -170,7 +176,16 @@ def verify_email(
 @router.post(
     "/resend-verification",
     response_model=MessageResponse,
-    dependencies=[Depends(rate_limit("auth.resend_verification", limit=5, window_seconds=300))],
+    dependencies=[
+        Depends(
+            rate_limit(
+                "auth.resend_verification",
+                limit=5,
+                window_seconds=300,
+                key_by_user=True,
+            )
+        )
+    ],
 )
 def resend_verification(
     user: User = Depends(require_user),

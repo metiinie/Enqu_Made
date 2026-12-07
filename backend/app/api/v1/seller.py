@@ -75,7 +75,9 @@ def get_my_application(
     "/sellers/apply",
     response_model=SellerProfileResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(rate_limit("sellers.apply", limit=5, window_seconds=600))],
+    dependencies=[
+        Depends(rate_limit("sellers.apply", limit=5, window_seconds=600, key_by_user=True))
+    ],
 )
 def apply_as_seller(
     payload: SellerApplicationRequest,
