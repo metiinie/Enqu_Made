@@ -6,10 +6,10 @@ from pathlib import Path
 
 import psycopg
 import sqlalchemy as sa
-from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine
 
+from alembic import command
 from app.core.config import normalize_database_url
 
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -45,10 +45,8 @@ def ensure_postgres_database(raw_url: str) -> bool:
         if f'database "{db_name}" does not exist' not in str(exc):
             return False
 
-    admin_dsn = (
-        url_obj.set(drivername="postgresql", database="postgres").render_as_string(
-            hide_password=False
-        )
+    admin_dsn = url_obj.set(drivername="postgresql", database="postgres").render_as_string(
+        hide_password=False
     )
     try:
         with psycopg.connect(admin_dsn, connect_timeout=3, autocommit=True) as conn:
