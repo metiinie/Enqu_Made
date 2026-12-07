@@ -26,7 +26,14 @@ from app.core.exceptions import (
 )
 from app.models.catalogue import Product
 from app.models.commerce import OrderItem
-from app.models.enums import ItemStatus, PaymentStatus, ReviewStatus, SellerStatus, UserStatus
+from app.models.enums import (
+    ItemStatus,
+    PaymentStatus,
+    ProductStatus,
+    ReviewStatus,
+    SellerStatus,
+    UserStatus,
+)
 from app.models.seller import SellerProfile
 from app.models.trust import Review
 from app.models.user import User
@@ -290,6 +297,7 @@ def list_public_reviews_for_product(
         .join(User, SellerProfile.user_id == User.id)
         .where(
             Product.slug == product_slug.strip(),
+            Product.status == ProductStatus.PUBLISHED,
             Product.deleted_at.is_(None),
             SellerProfile.status == SellerStatus.APPROVED,
             User.status == UserStatus.ACTIVE,

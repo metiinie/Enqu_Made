@@ -147,7 +147,7 @@ Work one phase (or sub-phase) at a time. At the end of each: backend (`ruff`, `m
 | 11 (v2) | Phone-first signup and SMS/OTP at launch? Which SMS provider? | Phase 1 | Email + password; phone optional |
 | 12 (v2) | Marketplace payment structure: does the platform collect for sellers and settle later (merchant account, regulatory approval)? | Phase 4 | Manual settlement; confirm with the provider and counsel before launch |
 | 13 (v2) | Seller acceptance SLA and customer cancellation rule. | Phase 5 | 48 h SLA; customer may cancel while `PENDING` |
-| 14 (v2) | Email verification required before checkout? | Phase 1 | Required |
+| 14 (v2) | Email verification required before checkout? | Phase 1 | Optional by default (`false`) |
 | 15 (v2) | Hosting region, domain (`enkumade.et`?), CDN, scheduler. | Phase 7 (earlier for staging) | Provider defaults |
 | 16 (v2) | Legal and privacy: data-protection obligations, retention periods, terms drafted by counsel. | Phase 7 | `DRAFT` placeholders |
 | 17 (v2) | Made-to-order and one-of-a-kind items policy (lead times, deposits). | Phase 2 | `lead_time_days` shown, no deposits |

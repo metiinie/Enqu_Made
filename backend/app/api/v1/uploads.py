@@ -71,7 +71,13 @@ def sign_upload(
     db: Session = Depends(get_db),
     storage: StorageAdapter = Depends(get_storage),
 ) -> SignUploadResponse:
-    max_mb = int(settings_service.get_setting_value(db, "uploads.maxImageMb"))
+    purpose_norm = payload.purpose.replace("-", "_")
+    setting_key = (
+        "uploads.maxDocMb"
+        if purpose_norm in {"seller_document", "verification_doc"}
+        else "uploads.maxImageMb"
+    )
+    max_mb = int(settings_service.get_setting_value(db, setting_key))
     max_bytes = max_mb * 1024 * 1024
     normalized_ct = payload.content_type.strip().lower()
     declared_size = payload.size_bytes or 0
@@ -82,7 +88,6 @@ def sign_upload(
             code="FILE_TOO_LARGE",
         )
 
-    purpose_norm = payload.purpose.replace("-", "_")
     if purpose_norm in {"product_image", "shop_image"}:
         if user.role not in {Role.SELLER, Role.ADMIN}:
             raise ForbiddenError("Only sellers and admins can upload shop or product images.")

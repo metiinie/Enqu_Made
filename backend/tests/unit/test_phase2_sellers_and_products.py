@@ -135,7 +135,7 @@ def test_upload_validation_and_private_document_signed_urls(
         json={
             "purpose": "seller_document",
             "contentType": "application/pdf",
-            "sizeBytes": 6 * 1024 * 1024,
+            "sizeBytes": 11 * 1024 * 1024,
         },
     )
     assert too_big.status_code == 422

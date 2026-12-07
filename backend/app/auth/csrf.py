@@ -54,7 +54,7 @@ def verify_csrf(request: Request) -> None:
 
     settings = get_settings()
     app_env = settings.app_env.strip().lower()
-    is_production = app_env == "production"
+    is_test = app_env == "test"
     is_dev_or_test = app_env in {"development", "test"}
 
     allowed = {
@@ -63,7 +63,7 @@ def verify_csrf(request: Request) -> None:
             *settings.cors_origin_list,
             settings.frontend_url,
             settings.backend_url,
-            *([] if is_production else ["http://testserver"]),
+            *([] if app_env == "production" else ["http://testserver"]),
         ]
         if origin
     }
@@ -82,12 +82,12 @@ def verify_csrf(request: Request) -> None:
             is_dev_or_test and _is_dev_loopback_origin(extracted_ref)
         ):
             raise ForbiddenError("Cross-site request blocked.", code="CSRF_FAILED")
-    elif is_production:
+    elif not is_test:
         raise ForbiddenError("Missing Origin header.", code="CSRF_FAILED")
 
     csrf_cookie = request.cookies.get(settings.csrf_cookie_name)
     csrf_header = request.headers.get("x-csrf-token")
-    if (is_production or csrf_cookie is not None or csrf_header is not None) and (
+    if (not is_test or csrf_cookie is not None or csrf_header is not None) and (
         not csrf_cookie
         or not csrf_header
         or not constant_time_equals(csrf_cookie.strip(), csrf_header.strip())

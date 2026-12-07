@@ -164,4 +164,16 @@ describe("Critical design & architecture fixes", () => {
       expect(existsSync(resolve(SRC_ROOT, pageRel)), `Missing ${pageRel}`).toBe(true);
     }
   });
+
+  it("escapes '<' as '\\u003c' in product JSON-LD script injection to prevent XSS", () => {
+    const productPageSource = readFileSync(
+      resolve(SRC_ROOT, "app/(public)/products/[slug]/page.tsx"),
+      "utf8"
+    );
+    expect(productPageSource).toContain("application/ld+json");
+    expect(productPageSource).not.toMatch(/__html:\s*JSON\.stringify\(structuredData\)\s*[,}]/);
+    expect(productPageSource).toMatch(
+      /JSON\.stringify\(structuredData\)\.replace\(\s*\/<\/g\s*,\s*["']\\\\u003c["']\s*\)/
+    );
+  });
 });

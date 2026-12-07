@@ -95,7 +95,9 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
     <div className="mx-auto max-w-6xl px-4 py-8 pb-28 sm:py-12 md:pb-12">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+        }}
       />
 
       <nav aria-label="Breadcrumb" className="mb-6 text-xs text-[var(--muted)]">

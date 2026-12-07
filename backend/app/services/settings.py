@@ -320,6 +320,17 @@ SETTINGS_REGISTRY: tuple[SettingSpec, ...] = (
         max_value=25,
     ),
     SettingSpec(
+        key="uploads.maxDocMb",
+        value_type="int",
+        default=10,
+        group="uploads",
+        label="Maximum verification document size (MB)",
+        description="Maximum size per uploaded seller verification document.",
+        requires_confirmation=False,
+        min_value=1,
+        max_value=25,
+    ),
+    SettingSpec(
         key="uploads.maxImagesPerProduct",
         value_type="int",
         default=8,

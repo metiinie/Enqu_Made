@@ -145,7 +145,7 @@ Defined once in a code registry (`SETTINGS_REGISTRY`: key, type, default, valida
 | `fulfilment.acceptWithinHours` (v2) | int \| null | 48 **[CONFIRM]** |
 | `refunds.requestWindowDays` (v2) | int \| null | null **[CONFIRM]** |
 | `moderation.productsRequireReview` | bool | true **[CONFIRM]** |
-| `auth.requireVerifiedEmailForCheckout` (v2) | bool | true **[CONFIRM]** |
+| `auth.requireVerifiedEmailForCheckout` (v2) | bool | false **[CONFIRM]** |
 | `reviews.minCountToShowRating` | int | 3 |
 | `reviews.editWindowDays` | int | 7 **[CONFIRM]** |
 | `reviews.windowDays` (v2) | int | 60 |
@@ -184,7 +184,7 @@ Rankings drive visibility and money, so they must resist gaming.
 - Verified-buyer reviews only; one review per delivered item; admin can hide abusive or fake reviews with an audit trail.
 
 ## 15. Accounts, privacy and data visibility (v2)
-- **Registration:** name, email, password (min 10 characters, checked against a short common-password list), optional phone. Phone numbers are normalised to E.164 and validated for Ethiopian mobiles (`+2519XXXXXXXX` / `+2517XXXXXXXX`); input like `0911...` is accepted and normalised.
+- **Registration:** name, email, password (min 8 characters, checked against a short common-password list), optional phone. Phone numbers are normalised to E.164 and validated for Ethiopian mobiles (`+2519XXXXXXXX` / `+2517XXXXXXXX`); input like `0911...` is accepted and normalised.
 - **Seller ↔ customer data:** a seller sees only the data needed to fulfil their own shipments (recipient name, phone, delivery address, order note). A seller never sees the customer's email, other orders or payment details. Customers see seller shop info, never payout or verification data.
 - **Account deletion:** anonymise the user (name → "Deleted user", email/phone nulled or tombstoned, sessions revoked, addresses deleted, wishlist/cart deleted) while retaining order, payment and refund records. Blocked while the user has open orders or an active seller shop with unpaid balance.
 - **Public profile data:** only shop name, bio, city/region, images, categories, ratings. No exact workshop address unless the artisan chooses to publish it.

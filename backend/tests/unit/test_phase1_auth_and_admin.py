@@ -51,7 +51,7 @@ def test_env(
         second_seed = seed_phase1(db)
         assert first_seed["users"] == 3
         assert first_seed["categories"] == 6
-        assert first_seed["settings"] == 27
+        assert first_seed["settings"] == 28
         assert first_seed["delivery_zones"] == 2
         # Second run must be a no-op (idempotent)
         assert second_seed == {"users": 0, "categories": 0, "settings": 0, "delivery_zones": 0}
