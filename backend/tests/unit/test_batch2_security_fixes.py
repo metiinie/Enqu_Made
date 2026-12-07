@@ -273,3 +273,119 @@ def test_confirmed_password_min8_and_email_verification_default_false(
         assert valid_8.status_code == 201
     finally:
         get_settings.cache_clear()
+
+
+def test_public_review_listings_use_sql_aggregates_and_limit_offset(
+    batch2_env: tuple[TestClient, sessionmaker[Session]],
+) -> None:
+    """High #9: public product/artisan review listings must use SQL COUNT/AVG and LIMIT/OFFSET."""
+    _, session_local = batch2_env
+
+    with session_local() as db:
+        seller = db.execute(
+            sa.select(SellerProfile).where(SellerProfile.slug == "selam-weaving-studio")
+        ).scalar_one()
+        category = db.execute(sa.select(Category).limit(1)).scalar_one()
+        product = Product(
+            seller_id=seller.id,
+            category_id=category.id,
+            title="Paginated Clay Pot",
+            slug="paginated-clay-pot",
+            description="Hand-burnished pot used for review pagination test.",
+            price_minor=75_000,
+            stock=10,
+            status=ProductStatus.PUBLISHED,
+        )
+        db.add(product)
+        db.flush()
+
+        from app.models import Order, OrderItem
+        from app.services.reviews import (
+            list_public_reviews_for_artisan,
+            list_public_reviews_for_product,
+        )
+
+        # Create 5 distinct buyers/orders/reviews for the same product
+        for idx in range(5):
+            buyer = User(
+                name=f"Reviewer {idx}",
+                email=f"reviewer{idx}@example.com",
+                password_hash=hash_password("BuyerPass!2026"),
+                role=Role.CUSTOMER,
+            )
+            db.add(buyer)
+            db.flush()
+
+            order = Order(
+                order_number=f"EM-261208-REV{idx:03d}",
+                customer_id=buyer.id,
+                subtotal_minor=product.price_minor,
+                delivery_fee_minor=0,
+                total_minor=product.price_minor,
+                shipping_address={"city": "Addis Ababa"},
+            )
+            db.add(order)
+            db.flush()
+
+            order_item = OrderItem(
+                order_id=order.id,
+                product_id=product.id,
+                seller_id=seller.id,
+                title_snapshot=product.title,
+                unit_price_minor=product.price_minor,
+                quantity=1,
+            )
+            db.add(order_item)
+            db.flush()
+
+            db.add(
+                Review(
+                    order_item_id=order_item.id,
+                    customer_id=buyer.id,
+                    product_id=product.id,
+                    seller_id=seller.id,
+                    product_stars=(idx % 5) + 1,
+                    body=f"Review body {idx}",
+                    status=ReviewStatus.VISIBLE,
+                )
+            )
+        db.commit()
+
+        product_slug = product.slug
+        seller_slug = seller.slug
+
+        queries: list[str] = []
+
+        def _capture_sql(
+            _conn: object,
+            _cursor: object,
+            statement: str,
+            _parameters: object,
+            _context: object,
+            _executemany: bool,
+        ) -> None:
+            queries.append(statement.upper())
+
+        engine = db.get_bind()
+        sa.event.listen(engine, "before_cursor_execute", _capture_sql)
+        try:
+            prod_page = list_public_reviews_for_product(db, product_slug, page=2, page_size=2)
+            assert prod_page.total == 5
+            assert prod_page.rating_count == 5
+            assert prod_page.rating_avg == 3.0
+            assert len(prod_page.items) == 2
+
+            assert any("COUNT(" in q and "AVG(" in q for q in queries)
+            assert any("FROM REVIEWS" in q and "LIMIT" in q and "OFFSET" in q for q in queries)
+
+            queries.clear()
+            art_page = list_public_reviews_for_artisan(db, seller_slug, page=1, page_size=2)
+            assert art_page.total == 5
+            assert art_page.rating_count == 5
+            assert art_page.rating_avg == 3.0
+            assert len(art_page.items) == 2
+
+            assert any("COUNT(" in q and "AVG(" in q for q in queries)
+            assert any("FROM REVIEWS" in q and "LIMIT" in q and "OFFSET" in q for q in queries)
+        finally:
+            sa.event.remove(engine, "before_cursor_execute", _capture_sql)

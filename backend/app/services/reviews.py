@@ -284,6 +284,60 @@ def reply_to_review_as_seller(
     return to_public_review_item(review)
 
 
+def _list_paginated_public_reviews(
+    db: Session,
+    *,
+    filter_expr: sa.ColumnElement[bool],
+    page: int,
+    page_size: int,
+) -> PublicReviewListResponse:
+    """Return SQL-aggregated rating stats and LIMIT/OFFSET-paginated public reviews."""
+    min_count = int(settings_service.get_setting_value(db, "reviews.minCountToShowRating"))
+    avg_val, cnt_val = db.execute(
+        sa.select(
+            sa.func.avg(Review.product_stars),
+            sa.func.count(Review.id),
+        ).where(filter_expr, Review.status == ReviewStatus.VISIBLE)
+    ).one()
+    cnt = int(cnt_val or 0)
+    avg = (
+        round(float(avg_val), 2) if (cnt >= min_count and cnt > 0 and avg_val is not None) else None
+    )
+
+    eff_page = max(1, page)
+    eff_size = min(50, max(1, page_size))
+    offset = (eff_page - 1) * eff_size
+    if offset < cnt:
+        paged = list(
+            db.execute(
+                sa.select(Review)
+                .options(
+                    joinedload(Review.customer),
+                    joinedload(Review.product),
+                    joinedload(Review.seller),
+                )
+                .where(filter_expr, Review.status == ReviewStatus.VISIBLE)
+                .order_by(Review.created_at.desc(), Review.id.asc())
+                .limit(eff_size)
+                .offset(offset)
+            )
+            .scalars()
+            .all()
+        )
+    else:
+        paged = []
+
+    return PublicReviewListResponse(
+        rating_avg=avg,
+        rating_count=cnt,
+        min_count_to_show_rating=min_count,
+        items=[to_public_review_item(r) for r in paged],
+        page=eff_page,
+        page_size=eff_size,
+        total=cnt,
+    )
+
+
 def list_public_reviews_for_product(
     db: Session,
     product_slug: str,
@@ -306,40 +360,11 @@ def list_public_reviews_for_product(
     if prod is None:
         raise NotFoundError("Product not found.")
 
-    min_count = int(settings_service.get_setting_value(db, "reviews.minCountToShowRating"))
-    rows = list(
-        db.execute(
-            sa.select(Review)
-            .options(
-                joinedload(Review.customer),
-                joinedload(Review.product),
-                joinedload(Review.seller),
-            )
-            .where(
-                Review.product_id == prod.id,
-                Review.status == ReviewStatus.VISIBLE,
-            )
-            .order_by(Review.created_at.desc(), Review.id.asc())
-        )
-        .scalars()
-        .all()
-    )
-    cnt = len(rows)
-    avg = (
-        round(sum(r.product_stars for r in rows) / cnt, 2) if cnt >= min_count and cnt > 0 else None
-    )
-    eff_page = max(1, page)
-    eff_size = min(50, max(1, page_size))
-    offset = (eff_page - 1) * eff_size
-    paged = rows[offset : offset + eff_size]
-    return PublicReviewListResponse(
-        rating_avg=avg,
-        rating_count=cnt,
-        min_count_to_show_rating=min_count,
-        items=[to_public_review_item(r) for r in paged],
-        page=eff_page,
-        page_size=eff_size,
-        total=cnt,
+    return _list_paginated_public_reviews(
+        db,
+        filter_expr=(Review.product_id == prod.id),
+        page=page,
+        page_size=page_size,
     )
 
 
@@ -362,40 +387,11 @@ def list_public_reviews_for_artisan(
     if seller is None:
         raise NotFoundError("Artisan shop not found.")
 
-    min_count = int(settings_service.get_setting_value(db, "reviews.minCountToShowRating"))
-    rows = list(
-        db.execute(
-            sa.select(Review)
-            .options(
-                joinedload(Review.customer),
-                joinedload(Review.product),
-                joinedload(Review.seller),
-            )
-            .where(
-                Review.seller_id == seller.id,
-                Review.status == ReviewStatus.VISIBLE,
-            )
-            .order_by(Review.created_at.desc(), Review.id.asc())
-        )
-        .scalars()
-        .all()
-    )
-    cnt = len(rows)
-    avg = (
-        round(sum(r.product_stars for r in rows) / cnt, 2) if cnt >= min_count and cnt > 0 else None
-    )
-    eff_page = max(1, page)
-    eff_size = min(50, max(1, page_size))
-    offset = (eff_page - 1) * eff_size
-    paged = rows[offset : offset + eff_size]
-    return PublicReviewListResponse(
-        rating_avg=avg,
-        rating_count=cnt,
-        min_count_to_show_rating=min_count,
-        items=[to_public_review_item(r) for r in paged],
-        page=eff_page,
-        page_size=eff_size,
-        total=cnt,
+    return _list_paginated_public_reviews(
+        db,
+        filter_expr=(Review.seller_id == seller.id),
+        page=page,
+        page_size=page_size,
     )
 
 
