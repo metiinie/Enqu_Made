@@ -95,3 +95,11 @@ Follow AGENTS.md at all times. If anything is unclear or documents disagree, ask
 ```text
 Continue with Phase <N> (sub-phase <X>) of docs/BUILD_PLAN.md. Re-read the sections of the docs it touches. Post a short plan first. Implement with tests, run all checks, update docs if anything changed, commit, then summarise and wait for "continue".
 ```
+
+## 9. Audit remediation rules
+- Work on one batch at a time and don't touch unrelated files.
+- Before changing code, re-verify the finding by reading the cited files. If the finding is wrong, say so and skip it.
+- Every fix needs a test that fails before and passes after.
+- Run `ruff`, `mypy`, `pytest`, `pnpm lint`, `typecheck` and `vitest` before saying done.
+- Don't change business rules silently. If the code and `BUSINESS_RULES.md` disagree, ask me which is right.
+- Commit before each batch so you can roll back with git.
