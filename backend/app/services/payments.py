@@ -29,7 +29,6 @@ from app.services import inventory as inventory_service
 from app.services import orders as orders_service
 from app.services import settings as settings_service
 from app.services.emails import enqueue_email
-from app.services.notifications import send_order_paid_emails
 
 
 def _compute_item_platform_fee_minor(db: Session, line_gross_minor: int) -> int:
@@ -270,7 +269,9 @@ def confirm_payment(
     ordered_product_ids: list[str] = []
     for item in order.items:
         line_gross = multiply_minor(item.unit_price_minor, item.quantity)
-        item.platform_fee_minor = _compute_item_platform_fee_minor(db, line_gross)
+        fee_minor = _compute_item_platform_fee_minor(db, line_gross)
+        item.initial_platform_fee_minor = fee_minor
+        item.platform_fee_minor = fee_minor
         item.status = ItemStatus.PENDING
         seller_recipients.append((item.seller.user.email, item.seller.shop_name))
         ordered_product_ids.append(item.product_id)
@@ -322,15 +323,6 @@ def confirm_payment(
         )
 
     db.flush()
-
-    send_order_paid_emails(
-        mailer,
-        order_number=order.order_number,
-        customer_email=order.customer.email,
-        customer_name=order.customer.name,
-        total_etb_formatted=total_formatted,
-        seller_recipients=seller_recipients,
-    )
 
     db.expire(order, ["events"])
     reloaded = orders_service._load_order_with_relations(db, order.id)

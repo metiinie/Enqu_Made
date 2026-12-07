@@ -11,7 +11,6 @@ from app.models.user import User
 from app.providers.mail.types import Mailer
 from app.schemas.fulfilment import AdminEnquiryItemResponse, SellerEnquiryItemResponse
 from app.services.emails import enqueue_email
-from app.services.notifications import send_enquiry_reply_email
 
 
 def create_artisan_enquiry(
@@ -176,14 +175,6 @@ def reply_to_seller_enquiry(
         payload={"enquiryId": enquiry.id, "sellerId": seller.id},
     )
     db.flush()
-
-    send_enquiry_reply_email(
-        mailer,
-        to_email=enquiry.email,
-        customer_name=enquiry.name,
-        shop_name=seller.shop_name,
-        reply_text=enquiry.reply,
-    )
     return _to_seller_enquiry_response(enquiry)
 
 

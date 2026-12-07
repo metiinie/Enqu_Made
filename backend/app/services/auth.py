@@ -27,7 +27,6 @@ from app.providers.mail.types import Mailer
 from app.schemas.auth import AuthUserResponse, LoginRequest, RegisterRequest
 from app.services.audit import record_audit
 from app.services.emails import enqueue_email
-from app.services.notifications import safe_mailer_send
 from app.services.session_tokens import create_user_session, revoke_all_user_sessions
 
 _DUMMY_PASSWORD_HASH = hash_password("enku-made-timing-guard-placeholder")
@@ -291,13 +290,6 @@ def request_password_reset(
         payload={"userId": user.id, "resetUrl": reset_url},
     )
     db.flush()
-
-    safe_mailer_send(
-        mailer,
-        to=user.email,
-        subject="Reset your Enku Made password",
-        text_body=text_body,
-    )
 
 
 def confirm_password_reset(

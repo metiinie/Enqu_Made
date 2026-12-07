@@ -220,6 +220,13 @@ def test_guest_merge_multi_seller_delivery_idempotency_and_webhook_dedup(
     )
     assert wh1.status_code == 200
     assert wh1.json()["orderStatus"] == "PAID"
+    assert (
+        client.post(
+            "/api/v1/cron/send-emails",
+            headers={"X-Cron-Secret": get_settings().cron_secret},
+        ).status_code
+        == 200
+    )
     emails_after_first = len(console_mailer.outbox)
     # 1 customer email + 2 distinct seller emails = 3
     assert emails_after_first == 3
@@ -230,6 +237,13 @@ def test_guest_merge_multi_seller_delivery_idempotency_and_webhook_dedup(
         headers={"Content-Type": "application/json", "X-Mock-Signature": valid_sig},
     )
     assert wh2.status_code == 200
+    assert (
+        client.post(
+            "/api/v1/cron/send-emails",
+            headers={"X-Cron-Secret": get_settings().cron_secret},
+        ).status_code
+        == 200
+    )
     assert len(console_mailer.outbox) == emails_after_first
 
     # Return-page /checkout/verify is PAID idempotently; platformFeeMinor snapshotted; cart empty

@@ -6,7 +6,7 @@ from app.db.session import engine
 from app.schemas.base import HealthResponse
 
 router = APIRouter(tags=["health"])
-EXPECTED_ALEMBIC_HEAD = "0002_v2_schema_upgrade"
+EXPECTED_ALEMBIC_HEAD = "0003_batch3_money_columns"
 
 
 @router.get("/health", response_model=HealthResponse)

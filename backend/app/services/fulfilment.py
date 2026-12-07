@@ -18,9 +18,9 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.dates import coerce_utc, now_utc
 from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError
-from app.core.money import multiply_minor
+from app.core.money import etb, multiply_minor
 from app.models.catalogue import Product
-from app.models.commerce import Order, OrderEvent, OrderItem, Refund, Shipment
+from app.models.commerce import Order, OrderEvent, OrderItem, Payment, Refund, Shipment
 from app.models.enums import (
     EnquiryStatus,
     ItemStatus,
@@ -36,6 +36,7 @@ from app.models.enums import (
 )
 from app.models.seller import Enquiry, Payout, SellerProfile
 from app.providers.mail.types import Mailer
+from app.providers.payments import get_payment_provider_by_name
 from app.providers.payments.types import PaymentProvider
 from app.schemas.fulfilment import (
     AdminOrderDetailResponse,
@@ -52,7 +53,6 @@ from app.services import inventory as inventory_service
 from app.services import settings as settings_service
 from app.services.audit import record_audit
 from app.services.emails import enqueue_email
-from app.services.notifications import send_item_status_email
 from app.services.orders import to_order_event_response, to_shipment_event_response
 
 ALLOWED_SHIPMENT_TRANSITIONS: dict[ShipmentStatus, set[ShipmentStatus]] = {
@@ -133,6 +133,97 @@ def _extract_provider_refund_ref(raw_res: object) -> str | None:
     if isinstance(raw_res, dict):
         return str(raw_res.get("providerRef") or "") or None
     return None
+
+
+def _execute_cancellation_refund(
+    db: Session,
+    *,
+    order: Order,
+    payment: Payment | None,
+    order_item: OrderItem | None,
+    shipment_id: str | None,
+    kind: RefundKind,
+    reason_code: RefundReason,
+    amount_minor: int,
+    reason: str,
+    actor_id: str | None,
+    actor_role: str,
+    admin_note: str | None = None,
+    payment_provider: PaymentProvider | None = None,
+    resolve_provider: Callable[[str], PaymentProvider] | None = None,
+) -> Refund:
+    now = now_utc()
+    provider_ok = False
+    provider_refund_ref: str | None = None
+    if payment is not None and payment.provider_ref:
+        try:
+            provider = (
+                resolve_provider(payment.provider)
+                if resolve_provider is not None
+                else (
+                    payment_provider
+                    if payment_provider is not None
+                    else get_payment_provider_by_name(payment.provider)
+                )
+            )
+            ok, raw_res = provider.refund(payment.provider_ref, amount_minor)
+            provider_ok = ok
+            provider_refund_ref = _extract_provider_refund_ref(raw_res) if ok else None
+        except Exception:
+            provider_ok = False
+            provider_refund_ref = None
+
+    if provider_ok and order_item is not None:
+        line_gross = multiply_minor(order_item.unit_price_minor, order_item.quantity)
+        order_item.refunded_minor = min(line_gross, order_item.refunded_minor + amount_minor)
+        order_item.refunded_quantity = order_item.quantity
+
+    refund_status = RefundStatus.PROCESSED if provider_ok else RefundStatus.PENDING_MANUAL
+    refund = Refund(
+        order_id=order.id,
+        order_item_id=order_item.id if order_item is not None else None,
+        payment_id=payment.id if payment is not None else None,
+        kind=kind,
+        reason_code=reason_code,
+        amount_minor=amount_minor,
+        reason=reason,
+        admin_note=admin_note,
+        status=refund_status,
+        provider_refund_ref=provider_refund_ref,
+        requested_by_id=actor_id,
+        decided_by_id=actor_id,
+        decided_at=now,
+        processed_at=now if provider_ok else None,
+    )
+    db.add(refund)
+    db.add(
+        OrderEvent(
+            order_id=order.id,
+            shipment_id=shipment_id,
+            order_item_id=order_item.id if order_item is not None else None,
+            type=(
+                OrderEventType.REFUND_PROCESSED if provider_ok else OrderEventType.REFUND_DECIDED
+            ),
+            from_status=None,
+            to_status=refund_status.value,
+            actor_id=actor_id,
+            actor_role=actor_role,
+            note=f"{reason} ({etb(amount_minor)}) -> {refund_status.value}",
+        )
+    )
+    enqueue_email(
+        db,
+        to_email=order.customer.email,
+        subject=f"Refund update for order {order.order_number}: {refund_status.value}",
+        template="refund.status_changed",
+        body_text=(
+            f"Hello {order.customer.name},\n\n"
+            f"A refund of {etb(amount_minor)} for order {order.order_number} "
+            f"is now {refund_status.value}.\n"
+        ),
+        payload={"orderId": order.id, "status": refund_status.value},
+    )
+    return refund
 
 
 def to_refund_response(refund: Refund, order_number: str) -> RefundResponse:
@@ -316,20 +407,26 @@ def transition_order_item_status(
                 f"Item cancelled before dispatch"
                 f"{': ' + data.note.strip() if data.note and data.note.strip() else ''}"
             )
-            db.add(
-                Refund(
-                    order_id=order.id,
-                    order_item_id=target_item.id,
-                    payment_id=payment.id if payment is not None else None,
+            item_shipment = next(
+                (s for s in order.shipments if s.seller_id == target_item.seller_id),
+                None,
+            )
+            rem_minor = max(0, line_gross - target_item.refunded_minor)
+            if rem_minor > 0:
+                _execute_cancellation_refund(
+                    db,
+                    order=order,
+                    payment=payment,
+                    order_item=target_item,
+                    shipment_id=item_shipment.id if item_shipment is not None else None,
                     kind=RefundKind.ITEM,
                     reason_code=RefundReason.SELLER_CANCELLED,
-                    amount_minor=line_gross - target_item.refunded_minor,
+                    amount_minor=rem_minor,
                     reason=reason_text,
+                    actor_id=actor_id,
+                    actor_role="ADMIN" if is_admin else "SELLER",
                     admin_note=data.note.strip() if is_admin and data.note else None,
-                    status=RefundStatus.REQUESTED,
-                    requested_by_id=actor_id,
                 )
-            )
 
     target_item.status = new_status
     if new_status == ItemStatus.DELIVERED:
@@ -353,18 +450,18 @@ def transition_order_item_status(
                     (p for p in order.payments if p.status == PaymentStatus.SUCCESS),
                     None,
                 )
-                db.add(
-                    Refund(
-                        order_id=order.id,
-                        order_item_id=None,
-                        payment_id=payment.id if payment is not None else None,
-                        kind=RefundKind.DELIVERY_FEE,
-                        reason_code=RefundReason.SELLER_CANCELLED,
-                        amount_minor=fee_refund_minor,
-                        reason="Delivery fee refund for cancelled shipment.",
-                        status=RefundStatus.REQUESTED,
-                        requested_by_id=actor_id,
-                    )
+                _execute_cancellation_refund(
+                    db,
+                    order=order,
+                    payment=payment,
+                    order_item=None,
+                    shipment_id=shipment.id,
+                    kind=RefundKind.DELIVERY_FEE,
+                    reason_code=RefundReason.SELLER_CANCELLED,
+                    amount_minor=fee_refund_minor,
+                    reason="Delivery fee refund for cancelled shipment.",
+                    actor_id=actor_id,
+                    actor_role="ADMIN" if is_admin else "SELLER",
                 )
 
     note_suffix = f" — {data.note.strip()}" if data.note and data.note.strip() else ""
@@ -414,6 +511,11 @@ def transition_order_item_status(
         ItemStatus.DELIVERED,
         ItemStatus.CANCELLED,
     }:
+        tracking_line = (
+            f"\nTracking reference: {shipment.tracking_ref}\n"
+            if shipment is not None and shipment.tracking_ref
+            else "\n"
+        )
         enqueue_email(
             db,
             to_email=order.customer.email,
@@ -424,7 +526,7 @@ def transition_order_item_status(
             body_text=(
                 f"Hello {order.customer.name},\n\n"
                 f"Your item '{target_item.title_snapshot}' in order {order.order_number} "
-                f"is now {new_status}.\n"
+                f"is now {new_status}.{tracking_line}"
             ),
             payload={"orderId": order.id, "status": new_status.value},
         )
@@ -444,17 +546,6 @@ def transition_order_item_status(
         )
 
     db.flush()
-
-    if new_status in {ItemStatus.DISPATCHED, ItemStatus.DELIVERED, ItemStatus.CANCELLED}:
-        send_item_status_email(
-            mailer,
-            to_email=order.customer.email,
-            customer_name=order.customer.name,
-            order_number=order.order_number,
-            item_title=target_item.title_snapshot,
-            new_status=new_status,
-            tracking_ref=shipment.tracking_ref if shipment is not None else None,
-        )
 
     reloaded = _load_full_order(db, order.id)
     assert reloaded is not None
@@ -526,38 +617,39 @@ def transition_shipment_status(
                 r.order_item_id == item.id and r.status != RefundStatus.REJECTED
                 for r in order.refunds
             )
-            rem = line_gross - item.refunded_minor
+            rem = max(0, line_gross - item.refunded_minor)
             item.status = ItemStatus.CANCELLED
             item.platform_fee_minor = 0
             if rem > 0 and not has_existing_refund:
-                db.add(
-                    Refund(
-                        order_id=order.id,
-                        order_item_id=item.id,
-                        payment_id=payment.id if payment is not None else None,
-                        kind=RefundKind.ITEM,
-                        reason_code=RefundReason.SELLER_CANCELLED,
-                        amount_minor=rem,
-                        reason=note.strip() if note else "Shipment cancelled before dispatch.",
-                        status=RefundStatus.REQUESTED,
-                        requested_by_id=actor_id,
-                    )
+                _execute_cancellation_refund(
+                    db,
+                    order=order,
+                    payment=payment,
+                    order_item=item,
+                    shipment_id=shipment.id,
+                    kind=RefundKind.ITEM,
+                    reason_code=RefundReason.SELLER_CANCELLED,
+                    amount_minor=rem,
+                    reason=note.strip() if note else "Shipment cancelled before dispatch.",
+                    actor_id=actor_id,
+                    actor_role="ADMIN" if is_admin else "SELLER",
+                    admin_note=note.strip() if is_admin and note else None,
                 )
         shipment.status = ShipmentStatus.CANCELLED
         fee_refund_minor = _cancelled_delivery_fee_budget_minor(order, shipment.fee_minor)
         if fee_refund_minor > 0:
-            db.add(
-                Refund(
-                    order_id=order.id,
-                    order_item_id=None,
-                    payment_id=payment.id if payment is not None else None,
-                    kind=RefundKind.DELIVERY_FEE,
-                    reason_code=RefundReason.SELLER_CANCELLED,
-                    amount_minor=fee_refund_minor,
-                    reason="Delivery fee refund for cancelled shipment.",
-                    status=RefundStatus.REQUESTED,
-                    requested_by_id=actor_id,
-                )
+            _execute_cancellation_refund(
+                db,
+                order=order,
+                payment=payment,
+                order_item=None,
+                shipment_id=shipment.id,
+                kind=RefundKind.DELIVERY_FEE,
+                reason_code=RefundReason.SELLER_CANCELLED,
+                amount_minor=fee_refund_minor,
+                reason="Delivery fee refund for cancelled shipment.",
+                actor_id=actor_id,
+                actor_role="ADMIN" if is_admin else "SELLER",
             )
     else:
         mapped_item_status = ItemStatus(to_status.value)
@@ -612,6 +704,9 @@ def transition_shipment_status(
         ShipmentStatus.DELIVERED,
         ShipmentStatus.CANCELLED,
     }:
+        tracking_line = (
+            f"\nTracking reference: {shipment.tracking_ref}\n" if shipment.tracking_ref else "\n"
+        )
         enqueue_email(
             db,
             to_email=order.customer.email,
@@ -619,7 +714,8 @@ def transition_shipment_status(
             template="shipment.status_changed",
             body_text=(
                 f"Hello {order.customer.name},\n\n"
-                f"A shipment in your order {order.order_number} is now {to_status.value}.\n"
+                f"A shipment in your order {order.order_number} is now {to_status.value}."
+                f"{tracking_line}"
             ),
             payload={"orderId": order.id, "shipmentId": shipment.id, "status": to_status.value},
         )
@@ -637,20 +733,6 @@ def transition_shipment_status(
             )
 
     db.flush()
-    if seller_items and to_status in {
-        ShipmentStatus.DISPATCHED,
-        ShipmentStatus.DELIVERED,
-        ShipmentStatus.CANCELLED,
-    }:
-        send_item_status_email(
-            mailer,
-            to_email=order.customer.email,
-            customer_name=order.customer.name,
-            order_number=order.order_number,
-            item_title=seller_items[0].title_snapshot,
-            new_status=ItemStatus(to_status.value),
-            tracking_ref=shipment.tracking_ref,
-        )
 
     reloaded = _load_full_order(db, order.id)
     assert reloaded is not None
@@ -660,7 +742,8 @@ def transition_shipment_status(
 def expire_unaccepted_shipments(
     db: Session,
     *,
-    payment_provider: PaymentProvider,
+    payment_provider: PaymentProvider | None = None,
+    resolve_provider: Callable[[str], PaymentProvider] | None = None,
 ) -> int:
     """Cancel & refund shipments still `PENDING` past `fulfilment.acceptWithinHours` (AT-20)."""
     sla_hours = settings_service.get_setting_value(db, "fulfilment.acceptWithinHours")
@@ -713,65 +796,40 @@ def expire_unaccepted_shipments(
             item.status = ItemStatus.CANCELLED
             item.platform_fee_minor = 0
             if rem > 0:
-                provider_ok = False
-                provider_refund_ref: str | None = None
-                if payment is not None and payment.provider_ref:
-                    try:
-                        ok, raw_res = payment_provider.refund(payment.provider_ref, rem)
-                        provider_ok = ok
-                        provider_refund_ref = _extract_provider_refund_ref(raw_res) if ok else None
-                    except Exception:
-                        provider_ok = False
-                        provider_refund_ref = None
-                if provider_ok:
-                    item.refunded_minor = min(line_gross, item.refunded_minor + rem)
-                    item.refunded_quantity = item.quantity
-                db.add(
-                    Refund(
-                        order_id=order.id,
-                        order_item_id=item.id,
-                        payment_id=payment.id if payment is not None else None,
-                        kind=RefundKind.ITEM,
-                        reason_code=RefundReason.SLA_EXPIRED,
-                        amount_minor=rem,
-                        reason=f"Seller acceptance SLA ({sla_hours}h) expired; automatic refund.",
-                        status=(
-                            RefundStatus.PROCESSED if provider_ok else RefundStatus.PENDING_MANUAL
-                        ),
-                        provider_refund_ref=provider_refund_ref,
-                        decided_at=now,
-                        processed_at=now if provider_ok else None,
-                    )
+                _execute_cancellation_refund(
+                    db,
+                    order=order,
+                    payment=payment,
+                    order_item=item,
+                    shipment_id=shipment.id,
+                    kind=RefundKind.ITEM,
+                    reason_code=RefundReason.SLA_EXPIRED,
+                    amount_minor=rem,
+                    reason=f"Seller acceptance SLA ({sla_hours}h) expired; automatic refund.",
+                    actor_id=None,
+                    actor_role="SYSTEM",
+                    payment_provider=payment_provider,
+                    resolve_provider=resolve_provider,
                 )
 
         shipment.status = ShipmentStatus.CANCELLED
         shipment.cancelled_at = now
         fee_refund_minor = _cancelled_delivery_fee_budget_minor(order, shipment.fee_minor)
         if fee_refund_minor > 0:
-            provider_ok = False
-            provider_refund_ref = None
-            if payment is not None and payment.provider_ref:
-                try:
-                    ok, raw_res = payment_provider.refund(payment.provider_ref, fee_refund_minor)
-                    provider_ok = ok
-                    provider_refund_ref = _extract_provider_refund_ref(raw_res) if ok else None
-                except Exception:
-                    provider_ok = False
-                    provider_refund_ref = None
-            db.add(
-                Refund(
-                    order_id=order.id,
-                    order_item_id=None,
-                    payment_id=payment.id if payment is not None else None,
-                    kind=RefundKind.DELIVERY_FEE,
-                    reason_code=RefundReason.SLA_EXPIRED,
-                    amount_minor=fee_refund_minor,
-                    reason=f"Delivery fee refund after {sla_hours}h seller acceptance SLA expiry.",
-                    status=RefundStatus.PROCESSED if provider_ok else RefundStatus.PENDING_MANUAL,
-                    provider_refund_ref=provider_refund_ref,
-                    decided_at=now,
-                    processed_at=now if provider_ok else None,
-                )
+            _execute_cancellation_refund(
+                db,
+                order=order,
+                payment=payment,
+                order_item=None,
+                shipment_id=shipment.id,
+                kind=RefundKind.DELIVERY_FEE,
+                reason_code=RefundReason.SLA_EXPIRED,
+                amount_minor=fee_refund_minor,
+                reason=f"Delivery fee refund after {sla_hours}h seller acceptance SLA expiry.",
+                actor_id=None,
+                actor_role="SYSTEM",
+                payment_provider=payment_provider,
+                resolve_provider=resolve_provider,
             )
 
         db.add(
@@ -1043,9 +1101,9 @@ def get_seller_dashboard(db: Session, seller: SellerProfile) -> SellerDashboardR
     net_delivered = max(0, gross_delivered - refunded_delivered)
     platform_fees = sum(i.platform_fee_minor for i in delivered_items)
 
-    delivery_fees_earned = int(
+    delivered_seller_shipments = list(
         db.execute(
-            sa.select(sa.func.coalesce(sa.func.sum(Shipment.fee_minor), 0))
+            sa.select(Shipment)
             .join(Order, Shipment.order_id == Order.id)
             .where(
                 Shipment.seller_id == seller.id,
@@ -1053,7 +1111,26 @@ def get_seller_dashboard(db: Session, seller: SellerProfile) -> SellerDashboardR
                 Shipment.status == ShipmentStatus.DELIVERED,
                 Order.payment_status == PaymentStatus.SUCCESS,
             )
-        ).scalar_one()
+        )
+        .scalars()
+        .all()
+    )
+    refunded_deliv_by_order: dict[str, int] = {}
+    if delivered_seller_shipments:
+        order_ids = list({s.order_id for s in delivered_seller_shipments})
+        deliv_refunds = db.execute(
+            sa.select(Refund.order_id, sa.func.coalesce(sa.func.sum(Refund.amount_minor), 0))
+            .where(
+                Refund.order_id.in_(order_ids),
+                Refund.kind == RefundKind.DELIVERY_FEE,
+                Refund.status == RefundStatus.PROCESSED,
+            )
+            .group_by(Refund.order_id)
+        ).all()
+        refunded_deliv_by_order = {str(oid): int(amt) for oid, amt in deliv_refunds}
+    delivery_fees_earned = sum(
+        max(0, s.fee_minor - refunded_deliv_by_order.get(s.order_id, 0))
+        for s in delivered_seller_shipments
     )
 
     estimated_net_earnings = max(0, net_delivered - platform_fees) + delivery_fees_earned

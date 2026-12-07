@@ -46,7 +46,6 @@ from app.schemas.seller import (
 from app.services import settings as settings_service
 from app.services.audit import record_audit
 from app.services.emails import enqueue_email
-from app.services.notifications import send_seller_status_email
 
 
 def _unique_shop_slug(db: Session, shop_name: str, *, exclude_id: str | None = None) -> str:
@@ -452,15 +451,6 @@ def decide_seller_application(
     )
     db.flush()
     invalidate_public_cache()
-
-    send_seller_status_email(
-        mailer,
-        to_email=seller.user.email,
-        seller_name=seller.user.name,
-        shop_name=seller.shop_name,
-        status=seller.status,
-        reason=cleaned_reason,
-    )
     return seller
 
 

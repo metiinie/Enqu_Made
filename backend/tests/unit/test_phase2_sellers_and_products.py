@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import app.providers.storage.local as local_storage_module
+from app.core.config import get_settings
 from app.core.rate_limit import reset_rate_limits
 from app.db.seed import seed_phase1
 from app.db.session import get_db, unit_of_work
@@ -262,6 +263,13 @@ def test_seller_onboarding_public_visibility_and_product_moderation_flow(
     )
     assert approved.status_code == 200
     assert approved.json()["status"] == "APPROVED"
+    assert (
+        client.post(
+            "/api/v1/cron/send-emails",
+            headers={"X-Cron-Secret": get_settings().cron_secret},
+        ).status_code
+        == 200
+    )
     assert len(console_mailer.outbox) == 2
 
     # Approved shop is now publicly visible

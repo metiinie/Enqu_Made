@@ -11,7 +11,7 @@ from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError
 from app.core.geo import normalize_city_key
 from app.core.money import ensure_positive_minor, multiply_minor
 from app.models.catalogue import Category, Product
-from app.models.commerce import Order, OrderItem, Refund
+from app.models.commerce import Order, OrderItem, Refund, Shipment
 from app.models.enums import (
     ItemStatus,
     OrderStatus,
@@ -19,8 +19,10 @@ from app.models.enums import (
     PayoutItemKind,
     PayoutStatus,
     ProductStatus,
+    RefundKind,
     RefundStatus,
     SellerStatus,
+    ShipmentStatus,
 )
 from app.models.seller import Payout, PayoutItem, SellerProfile
 from app.schemas.fulfilment import (
@@ -57,6 +59,7 @@ def to_payout_response(payout: Payout) -> PayoutResponse:
             PayoutItemResponse(
                 id=pi.id,
                 order_item_id=pi.order_item_id,
+                shipment_id=pi.shipment_id,
                 kind=pi.kind,
                 amount_minor=pi.amount_minor,
                 note=pi.note,
@@ -152,6 +155,24 @@ def create_admin_payout(
         str(r.order_item_id): r.amount_minor for r in settled_sale_rows if r.order_item_id
     }
 
+    # Already-settled SELLER delivery fee lines across all payouts
+    settled_delivery_rows = list(
+        db.execute(
+            sa.select(PayoutItem)
+            .join(Payout, PayoutItem.payout_id == Payout.id)
+            .where(
+                Payout.seller_id == seller.id,
+                PayoutItem.kind == PayoutItemKind.DELIVERY_FEE,
+                PayoutItem.shipment_id.is_not(None),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    settled_delivery_by_shipment: dict[str, int] = {
+        str(r.shipment_id): r.amount_minor for r in settled_delivery_rows if r.shipment_id
+    }
+
     if data.order_item_ids:
         for req_item_id in data.order_item_ids:
             if req_item_id in settled_sale_by_item:
@@ -175,10 +196,49 @@ def create_admin_payout(
     delivered_items = list(db.execute(delivered_stmt).scalars().all())
     by_id = {i.id: i for i in delivered_items}
 
-    ledger_entries: list[tuple[str | None, PayoutItemKind, int, str]] = []
+    # Load delivered SELLER-mode shipments for this seller
+    delivered_shipments_stmt = (
+        sa.select(Shipment)
+        .options(joinedload(Shipment.order))
+        .join(Order, Shipment.order_id == Order.id)
+        .where(
+            Shipment.seller_id == seller.id,
+            Shipment.method == "SELLER",
+            Shipment.status == ShipmentStatus.DELIVERED,
+            Shipment.fee_minor > 0,
+            Order.payment_status == PaymentStatus.SUCCESS,
+            Shipment.delivered_at.is_not(None),
+            Shipment.delivered_at <= eligible_cutoff,
+        )
+        .order_by(Shipment.delivered_at.asc(), Shipment.id.asc())
+    )
+    delivered_shipments = list(db.execute(delivered_shipments_stmt).scalars().all())
+    shipment_order_ids = list(
+        {s.order_id for s in delivered_shipments}
+        | {
+            sh.order_id
+            for sid in settled_delivery_by_shipment
+            if (sh := db.get(Shipment, sid)) is not None
+        }
+    )
+    refunded_delivery_by_order: dict[str, int] = {}
+    if shipment_order_ids:
+        deliv_refund_rows = db.execute(
+            sa.select(Refund.order_id, sa.func.coalesce(sa.func.sum(Refund.amount_minor), 0))
+            .where(
+                Refund.order_id.in_(shipment_order_ids),
+                Refund.kind == RefundKind.DELIVERY_FEE,
+                Refund.status == RefundStatus.PROCESSED,
+            )
+            .group_by(Refund.order_id)
+        ).all()
+        refunded_delivery_by_order = {str(oid): int(amt) for oid, amt in deliv_refund_rows}
 
-    # 1. Post-payout refund adjustments: if a previously settled item later had a refund
-    # reducing its net below what was settled (minus any prior adjustments), carry a negative line
+    ledger_entries: list[tuple[str | None, str | None, PayoutItemKind, int, str]] = []
+
+    # 1. Post-payout refund adjustments: if a previously settled item or delivery fee later had a
+    # refund reducing its net below what was settled (minus prior adjustments), carry a negative
+    # adjustment line.
     existing_adj_rows = list(
         db.execute(
             sa.select(PayoutItem)
@@ -187,16 +247,22 @@ def create_admin_payout(
                 Payout.seller_id == seller.id,
                 Payout.status != PayoutStatus.CANCELLED,
                 PayoutItem.kind == PayoutItemKind.ADJUSTMENT,
-                PayoutItem.order_item_id.is_not(None),
+                sa.or_(
+                    PayoutItem.order_item_id.is_not(None),
+                    PayoutItem.shipment_id.is_not(None),
+                ),
             )
         )
         .scalars()
         .all()
     )
     prior_adj_by_item: dict[str, int] = defaultdict(int)
+    prior_adj_by_shipment: dict[str, int] = defaultdict(int)
     for adj in existing_adj_rows:
         if adj.order_item_id:
             prior_adj_by_item[adj.order_item_id] += adj.amount_minor
+        if adj.shipment_id:
+            prior_adj_by_shipment[adj.shipment_id] += adj.amount_minor
 
     for settled_id, settled_amount in settled_sale_by_item.items():
         settled_item = by_id.get(settled_id) or db.get(OrderItem, settled_id)
@@ -209,9 +275,30 @@ def create_admin_payout(
             ledger_entries.append(
                 (
                     settled_id,
+                    None,
                     PayoutItemKind.ADJUSTMENT,
                     delta,
                     f"Post-payout refund adjustment on {settled_item.title_snapshot}",
+                )
+            )
+
+    for settled_ship_id, settled_fee in settled_delivery_by_shipment.items():
+        settled_ship = db.get(Shipment, settled_ship_id)
+        if settled_ship is None:
+            continue
+        current_fee_net = max(
+            0, settled_ship.fee_minor - refunded_delivery_by_order.get(settled_ship.order_id, 0)
+        )
+        already_accounted = settled_fee + prior_adj_by_shipment.get(settled_ship_id, 0)
+        delta = current_fee_net - already_accounted
+        if delta < 0:
+            ledger_entries.append(
+                (
+                    None,
+                    settled_ship_id,
+                    PayoutItemKind.ADJUSTMENT,
+                    delta,
+                    "Post-payout delivery fee refund adjustment",
                 )
             )
 
@@ -225,6 +312,7 @@ def create_admin_payout(
                 Payout.status != PayoutStatus.CANCELLED,
                 PayoutItem.kind == PayoutItemKind.ADJUSTMENT,
                 PayoutItem.order_item_id.is_(None),
+                PayoutItem.shipment_id.is_(None),
             )
         )
         .scalars()
@@ -240,31 +328,53 @@ def create_admin_payout(
         )
     )
 
-    # 2. Unsettled SALE lines
+    # 2. Unsettled SALE & SELLER DELIVERY_FEE lines
     if data.order_item_ids is not None:
+        selected_order_ids: set[str] = set()
         for req_id in data.order_item_ids:
             target = by_id.get(req_id)
             if target is None:
                 raise ValidationAppError(
                     f"Order item '{req_id}' is not eligible for payout settlement."
                 )
+            selected_order_ids.add(target.order_id)
             payable = _item_net_payable_minor(target)
             if payable > 0:
                 ledger_entries.append(
                     (
                         target.id,
+                        None,
                         PayoutItemKind.SALE,
                         payable,
                         f"Settlement for {target.title_snapshot}",
                     )
                 )
-        computed_ledger_total = sum(amt for _, _, amt, _ in ledger_entries)
+        for shipment in delivered_shipments:
+            if shipment.id in settled_delivery_by_shipment:
+                continue
+            if shipment.order_id not in selected_order_ids:
+                continue
+            fee_payable = max(
+                0, shipment.fee_minor - refunded_delivery_by_order.get(shipment.order_id, 0)
+            )
+            if fee_payable > 0:
+                ledger_entries.append(
+                    (
+                        None,
+                        shipment.id,
+                        PayoutItemKind.DELIVERY_FEE,
+                        fee_payable,
+                        f"Delivery fee for order {shipment.order.order_number}",
+                    )
+                )
+        computed_ledger_total = sum(amt for _, _, _, amt, _ in ledger_entries)
         if data.amount_minor is not None:
             final_amount = ensure_positive_minor(data.amount_minor, "amount_minor")
             if computed_ledger_total != final_amount:
                 diff = final_amount - computed_ledger_total
                 ledger_entries.append(
                     (
+                        None,
                         None,
                         PayoutItemKind.ADJUSTMENT,
                         diff,
@@ -283,37 +393,64 @@ def create_admin_payout(
             ledger_entries.append(
                 (
                     None,
+                    None,
                     PayoutItemKind.ADJUSTMENT,
                     -prior_unlinked_advance,
                     _PARTIAL_OFFSET_NOTE_PREFIX,
                 )
             )
-        candidate_sales: list[tuple[str, int, str]] = []
+        candidate_lines: list[tuple[str | None, str | None, PayoutItemKind, int, str]] = []
         for item in delivered_items:
             if item.id in settled_sale_by_item:
                 continue
             payable = _item_net_payable_minor(item)
             if payable <= 0:
                 continue
-            candidate_sales.append((item.id, payable, f"Settlement for {item.title_snapshot}"))
+            candidate_lines.append(
+                (
+                    item.id,
+                    None,
+                    PayoutItemKind.SALE,
+                    payable,
+                    f"Settlement for {item.title_snapshot}",
+                )
+            )
+        for shipment in delivered_shipments:
+            if shipment.id in settled_delivery_by_shipment:
+                continue
+            fee_payable = max(
+                0, shipment.fee_minor - refunded_delivery_by_order.get(shipment.order_id, 0)
+            )
+            if fee_payable <= 0:
+                continue
+            candidate_lines.append(
+                (
+                    None,
+                    shipment.id,
+                    PayoutItemKind.DELIVERY_FEE,
+                    fee_payable,
+                    f"Delivery fee for order {shipment.order.order_number}",
+                )
+            )
 
-        base_sum = sum(amt for _, _, amt, _ in ledger_entries)
-        full_auto_total = base_sum + sum(payable for _, payable, _ in candidate_sales)
+        base_sum = sum(amt for _, _, _, amt, _ in ledger_entries)
+        full_auto_total = base_sum + sum(payable for _, _, _, payable, _ in candidate_lines)
 
         if data.amount_minor is not None:
             final_amount = ensure_positive_minor(data.amount_minor, "amount_minor")
             if final_amount < full_auto_total:
-                # Settle only whole delivered items that fit within `final_amount`; record any
-                # remainder as a trackable partial advance so remaining items stay eligible later.
+                # Settle only whole delivered lines that fit within `final_amount`; record any
+                # remainder as a trackable partial advance so remaining lines stay eligible later.
                 running = base_sum
-                for item_id, payable, note in candidate_sales:
+                for item_id, ship_id, kind, payable, note in candidate_lines:
                     if running + payable <= final_amount:
-                        ledger_entries.append((item_id, PayoutItemKind.SALE, payable, note))
+                        ledger_entries.append((item_id, ship_id, kind, payable, note))
                         running += payable
                 remainder = final_amount - running
                 if remainder != 0:
                     ledger_entries.append(
                         (
+                            None,
                             None,
                             PayoutItemKind.ADJUSTMENT,
                             remainder,
@@ -321,11 +458,12 @@ def create_admin_payout(
                         )
                     )
             else:
-                for item_id, payable, note in candidate_sales:
-                    ledger_entries.append((item_id, PayoutItemKind.SALE, payable, note))
+                for item_id, ship_id, kind, payable, note in candidate_lines:
+                    ledger_entries.append((item_id, ship_id, kind, payable, note))
                 if full_auto_total != final_amount:
                     ledger_entries.append(
                         (
+                            None,
                             None,
                             PayoutItemKind.ADJUSTMENT,
                             final_amount - full_auto_total,
@@ -333,8 +471,8 @@ def create_admin_payout(
                         )
                     )
         else:
-            for item_id, payable, note in candidate_sales:
-                ledger_entries.append((item_id, PayoutItemKind.SALE, payable, note))
+            for item_id, ship_id, kind, payable, note in candidate_lines:
+                ledger_entries.append((item_id, ship_id, kind, payable, note))
             if full_auto_total <= 0:
                 raise ConflictError(
                     "No positive payable balance is currently eligible for settlement.",
@@ -357,11 +495,12 @@ def create_admin_payout(
     db.add(payout)
     db.flush()
 
-    for oi_id, kind, amt, note in ledger_entries:
+    for oi_id, ship_id, kind, amt, note in ledger_entries:
         db.add(
             PayoutItem(
                 payout_id=payout.id,
                 order_item_id=oi_id,
+                shipment_id=ship_id,
                 kind=kind,
                 amount_minor=amt,
                 note=note,

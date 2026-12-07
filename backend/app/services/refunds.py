@@ -46,7 +46,6 @@ from app.services.fulfilment import (
     recompute_order_completion_status,
     to_refund_response,
 )
-from app.services.notifications import send_refund_status_email
 
 
 def _load_order_for_refund(
@@ -132,18 +131,20 @@ def _apply_processed_refund_to_item(
     new_net = line_gross - new_refunded
 
     # Cumulative proportional fee retention (`BUSINESS_RULES.md` §5):
-    # Scale strictly from the snapshotted fee on the order item (never current fee settings)
+    # Scale strictly from the initial snapshotted fee on the order item (no drift across refunds).
+    if (
+        item.initial_platform_fee_minor <= 0
+        and item.refunded_minor == 0
+        and item.platform_fee_minor > 0
+    ):
+        item.initial_platform_fee_minor = item.platform_fee_minor
+    base_fee = item.initial_platform_fee_minor
     if new_net == 0:
         item.platform_fee_minor = 0
-    elif item.platform_fee_minor > 0 and line_gross > 0:
-        if item.refunded_minor == 0:
-            item.platform_fee_minor = round_half_up_ratio(
-                item.platform_fee_minor * new_net, line_gross
-            )
-        elif prev_net > 0:
-            item.platform_fee_minor = round_half_up_ratio(
-                item.platform_fee_minor * new_net, prev_net
-            )
+    elif base_fee > 0 and line_gross > 0:
+        item.platform_fee_minor = round_half_up_ratio(base_fee * new_net, line_gross)
+    elif item.platform_fee_minor > 0 and prev_net > 0:
+        item.platform_fee_minor = round_half_up_ratio(item.platform_fee_minor * new_net, prev_net)
 
     prev_refunded_qty = item.refunded_quantity
     item.refunded_minor = new_refunded
@@ -456,15 +457,6 @@ def _execute_refund_approval(
             },
         )
     db.flush()
-
-    send_refund_status_email(
-        mailer,
-        to_email=order.customer.email,
-        customer_name=order.customer.name,
-        order_number=order.order_number,
-        amount_formatted=etb(refund.amount_minor),
-        status=refund.status,
-    )
     refund.order_item = item
     return to_refund_response(refund, order.order_number)
 
@@ -614,14 +606,6 @@ def decide_admin_refund(
                 },
             )
         db.flush()
-        send_refund_status_email(
-            mailer,
-            to_email=order.customer.email,
-            customer_name=order.customer.name,
-            order_number=order.order_number,
-            amount_formatted=etb(refund_in_order.amount_minor),
-            status=RefundStatus.REJECTED,
-        )
         return to_refund_response(refund_in_order, order.order_number)
 
     item: OrderItem | None = None
@@ -735,14 +719,5 @@ def mark_manual_refund_processed(
             },
         )
     db.flush()
-
-    send_refund_status_email(
-        mailer,
-        to_email=order.customer.email,
-        customer_name=order.customer.name,
-        order_number=order.order_number,
-        amount_formatted=etb(refund_in_order.amount_minor),
-        status=RefundStatus.PROCESSED,
-    )
     refund_in_order.order_item = item
     return to_refund_response(refund_in_order, order.order_number)

@@ -219,6 +219,7 @@ class Shipment(Base):
     seller: Mapped[SellerProfile] = relationship(back_populates="shipments")
     items: Mapped[list[OrderItem]] = relationship(back_populates="shipment")
     events: Mapped[list[OrderEvent]] = relationship(back_populates="shipment")
+    payout_items: Mapped[list[PayoutItem]] = relationship(back_populates="shipment")
 
 
 class OrderItem(Base):
@@ -254,6 +255,9 @@ class OrderItem(Base):
         server_default=ItemStatus.PENDING.value,
     )
     platform_fee_minor: Mapped[int] = mapped_column(
+        sa.BigInteger, nullable=False, default=0, server_default="0"
+    )
+    initial_platform_fee_minor: Mapped[int] = mapped_column(
         sa.BigInteger, nullable=False, default=0, server_default="0"
     )
     refunded_quantity: Mapped[int] = mapped_column(

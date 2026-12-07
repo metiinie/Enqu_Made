@@ -4,13 +4,15 @@ from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.jobs import run_with_advisory_lock
-from app.providers.payments import get_payment_provider
+from app.providers.payments import get_payment_provider_by_name
 from app.services.fulfilment import expire_unaccepted_shipments
 
 
 def _expire_unaccepted_and_commit(db: Session) -> int:
-    provider = get_payment_provider()
-    processed = expire_unaccepted_shipments(db, payment_provider=provider)
+    processed = expire_unaccepted_shipments(
+        db,
+        resolve_provider=get_payment_provider_by_name,
+    )
     db.commit()
     return processed
 

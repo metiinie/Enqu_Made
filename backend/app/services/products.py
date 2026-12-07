@@ -45,7 +45,6 @@ from app.schemas.catalogue import (
 from app.services import settings as settings_service
 from app.services.audit import record_audit
 from app.services.emails import enqueue_email
-from app.services.notifications import send_product_moderation_email
 
 
 def _unique_product_slug(db: Session, title: str, *, exclude_id: str | None = None) -> str:
@@ -579,15 +578,6 @@ def moderate_product(
     )
     db.flush()
     invalidate_public_cache()
-
-    send_product_moderation_email(
-        mailer,
-        to_email=product.seller.user.email,
-        seller_name=product.seller.user.name,
-        product_title=product.title,
-        status=product.status,
-        reason=cleaned_reason,
-    )
     return product
 
 

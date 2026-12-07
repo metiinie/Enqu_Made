@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.config import get_settings
 from app.core.rate_limit import reset_rate_limits
 from app.db.seed import seed_phase1
 from app.db.session import get_db, unit_of_work
@@ -177,8 +178,18 @@ def test_register_forgot_reset_password_csrf_and_rate_limit(
     # Forgot + reset password revokes active session and updates password
     forgot = client.post("/api/v1/auth/forgot-password", json={"email": "meron@example.com"})
     assert forgot.status_code == 200
-    assert len(console_mailer.outbox) == 1
-    body = console_mailer.outbox[0].text_body
+    assert (
+        client.post(
+            "/api/v1/cron/send-emails",
+            headers={"X-Cron-Secret": get_settings().cron_secret},
+        ).status_code
+        == 200
+    )
+    assert len(console_mailer.outbox) == 2
+    reset_mail = next(
+        mail for mail in console_mailer.outbox if "reset-password?token=" in mail.text_body
+    )
+    body = reset_mail.text_body
     reset_line = next(line for line in body.splitlines() if "reset-password?token=" in line)
     raw_token = parse_qs(urlsplit(reset_line).query)["token"][0]
 

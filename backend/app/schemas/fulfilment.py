@@ -205,6 +205,7 @@ class SellerDashboardResponse(CamelModel):
 class PayoutItemResponse(CamelModel):
     id: str
     order_item_id: str | None
+    shipment_id: str | None = None
     kind: PayoutItemKind
     amount_minor: int
     note: str | None

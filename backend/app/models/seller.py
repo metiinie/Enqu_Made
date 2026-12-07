@@ -145,6 +145,13 @@ class PayoutItem(Base):
             postgresql_where=sa.text("kind = 'SALE' AND order_item_id IS NOT NULL"),
             sqlite_where=sa.text("kind = 'SALE' AND order_item_id IS NOT NULL"),
         ),
+        sa.Index(
+            "uq_payout_items_delivery_fee_shipment",
+            "shipment_id",
+            unique=True,
+            postgresql_where=sa.text("kind = 'DELIVERY_FEE' AND shipment_id IS NOT NULL"),
+            sqlite_where=sa.text("kind = 'DELIVERY_FEE' AND shipment_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[str] = mapped_column(UuidStr(), primary_key=True, default=new_id)
@@ -153,6 +160,9 @@ class PayoutItem(Base):
     )
     order_item_id: Mapped[str | None] = mapped_column(
         UuidStr(), sa.ForeignKey("order_items.id"), nullable=True
+    )
+    shipment_id: Mapped[str | None] = mapped_column(
+        UuidStr(), sa.ForeignKey("shipments.id"), nullable=True
     )
     kind: Mapped[PayoutItemKind] = mapped_column(
         sa.Enum(PayoutItemKind, native_enum=False, length=32),
@@ -168,6 +178,7 @@ class PayoutItem(Base):
 
     payout: Mapped[Payout] = relationship(back_populates="items")
     order_item: Mapped[OrderItem | None] = relationship(back_populates="payout_items")
+    shipment: Mapped[Shipment | None] = relationship(back_populates="payout_items")
 
 
 class Enquiry(Base):

@@ -133,6 +133,7 @@ class PayoutStatus(StrEnum):
 
 class PayoutItemKind(StrEnum):
     SALE = "SALE"
+    DELIVERY_FEE = "DELIVERY_FEE"
     ADJUSTMENT = "ADJUSTMENT"
 
 

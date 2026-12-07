@@ -1280,7 +1280,7 @@ def test_audit_log_nullable_actor_url_scheme_local_storage_ratelimit_prod_and_al
     alembic_cfg = Config(str(backend_dir / "alembic.ini"))
     alembic_cfg.set_main_option("script_location", str(backend_dir / "alembic"))
     script = ScriptDirectory.from_config(alembic_cfg)
-    assert script.get_current_head() == "0002_v2_schema_upgrade"
+    assert script.get_current_head() == "0003_batch3_money_columns"
 
     proc = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head", "--sql"],
@@ -1294,4 +1294,4 @@ def test_audit_log_nullable_actor_url_scheme_local_storage_ratelimit_prod_and_al
     assert "CREATE TABLE orders" in proc.stdout
     assert "CREATE INDEX IF NOT EXISTS ix_products_search_vector" in proc.stdout
     assert "trg_audit_logs_append_only" in proc.stdout
-    assert "0002_v2_schema_upgrade" in proc.stdout
+    assert "0003_batch3_money_columns" in proc.stdout
