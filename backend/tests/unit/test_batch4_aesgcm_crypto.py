@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import secrets
+from collections.abc import Mapping
 
 import pytest
 
@@ -13,14 +14,16 @@ from app.core.crypto import decrypt_sensitive_dict, encrypt_sensitive_dict
 from app.core.exceptions import ValidationAppError
 
 
-def _make_legacy_v1_stored(payload: dict[str, object]) -> dict[str, str]:
+def _make_legacy_v1_stored(payload: Mapping[str, object]) -> dict[str, str]:
     """Generate a legacy v1 XOR+HMAC payload matching pre-Batch-4 crypto format."""
     cfg = get_settings()
     master = cfg.encryption_key.strip() or cfg.secret_key
     raw_bytes = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     salt = secrets.token_bytes(16)
     nonce = secrets.token_bytes(16)
-    derived = hashlib.pbkdf2_hmac("sha256", master.encode("utf-8"), salt, iterations=100_000, dklen=64)
+    derived = hashlib.pbkdf2_hmac(
+        "sha256", master.encode("utf-8"), salt, iterations=100_000, dklen=64
+    )
     enc_key, mac_key = derived[:32], derived[32:]
     out = bytearray(len(raw_bytes))
     for counter in range((len(raw_bytes) + 31) // 32):
@@ -80,3 +83,17 @@ def test_legacy_v1_payload_still_decrypts_read_only() -> None:
     v1_stored = _make_legacy_v1_stored(legacy_payload)
     assert v1_stored["ciphertext"].startswith("v1.")
     assert decrypt_sensitive_dict(v1_stored) == legacy_payload
+
+
+def test_base64_32_byte_encryption_key_is_supported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify documented base64 32-byte ENCRYPTION_KEY works cleanly with AES-GCM v2."""
+    raw_b64_key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
+    monkeypatch.setenv("ENCRYPTION_KEY", raw_b64_key)
+    get_settings.cache_clear()
+    try:
+        payload = {"accounts": [{"accountNumber": "100055443322", "method": "BANK_TRANSFER"}]}
+        encrypted = encrypt_sensitive_dict(payload)
+        assert encrypted["ciphertext"].startswith("v2.")
+        assert decrypt_sensitive_dict(encrypted) == payload
+    finally:
+        get_settings.cache_clear()
