@@ -14,7 +14,7 @@ import {
   Store,
 } from "lucide-react";
 
-import { Badge, Count } from "@/components/stageshow/kit";
+import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -123,7 +123,7 @@ export function AdminEnquiriesManager() {
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="neutral">
             <MessageSquare className="mr-1 h-3 w-3" aria-hidden="true" />
-            <Count value={total} duration={250} /> total
+            {total} total
           </Badge>
           {stats.openCount > 0 && <Badge tone="warning">{stats.openCount} open</Badge>}
           <Badge tone="success">{stats.answeredCount} answered</Badge>

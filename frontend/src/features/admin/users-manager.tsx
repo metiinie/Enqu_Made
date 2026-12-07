@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Lock, Mail, Phone, Search, ShieldCheck, Store, UserCheck, Users } from "lucide-react";
 
-import { Badge, Count } from "@/components/stageshow/kit";
+import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -119,7 +119,7 @@ export function UsersManager() {
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="neutral">
             <Users className="mr-1 h-3 w-3" aria-hidden="true" />
-            <Count value={totalCount} duration={250} /> matching
+            {totalCount} matching
           </Badge>
           <Badge tone="success">
             <UserCheck className="mr-1 h-3 w-3" aria-hidden="true" />
@@ -170,7 +170,7 @@ export function UsersManager() {
               id="user-status-filter"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as UserStatus | "")}
-              className="h-10 rounded-xl border border-[var(--sand-dark)] bg-white px-3 text-xs font-semibold text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+              className="h-10 rounded-xl border border-[var(--sand-dark)] bg-white px-3 text-xs font-semibold text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
             >
               <option value="">{t("admin.filterAllStatuses")}</option>
               <option value="ACTIVE">ACTIVE</option>
@@ -194,7 +194,7 @@ export function UsersManager() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("admin.usersSearchPlaceholder")}
-              className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white pr-3.5 pl-10 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+              className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white pr-3.5 pl-10 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
             />
           </div>
 
@@ -206,7 +206,7 @@ export function UsersManager() {
               id="user-role-filter"
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value as UserRole | "")}
-              className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+              className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
             >
               <option value="">{t("admin.filterAllRoles")}</option>
               <option value="CUSTOMER">CUSTOMER</option>

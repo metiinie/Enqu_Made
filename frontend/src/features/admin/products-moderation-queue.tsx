@@ -266,7 +266,7 @@ export function ProductsModerationQueue() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search listing or shop..."
-              className="h-11 w-full rounded-full border border-[var(--sand-dark)] bg-white pr-11 pl-10 text-sm text-[var(--charcoal)] placeholder:text-[var(--muted)]/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+              className="h-11 w-full rounded-full border border-[var(--sand-dark)] bg-white pr-11 pl-10 text-sm text-[var(--charcoal)] placeholder:text-[var(--muted)]/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
             />
             {searchQuery && (
               <button
@@ -633,7 +633,7 @@ export function ProductsModerationQueue() {
                   onChange={(e) =>
                     setReasons((prev) => ({ ...prev, [activeProduct.id]: e.target.value }))
                   }
-                  className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                 />
               </div>
 

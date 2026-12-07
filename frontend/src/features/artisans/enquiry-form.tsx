@@ -82,7 +82,7 @@ export function ArtisanEnquiryForm({
         <div
           role="status"
           aria-live="polite"
-          className="rounded-md border border-[var(--green)]/30 bg-[var(--green)]/10 p-3 text-sm font-medium text-[var(--green)]"
+          className="rounded-md border border-[var(--green-strong)]/30 bg-[var(--green)]/10 p-3 text-sm font-medium text-[var(--green-strong)]"
         >
           {t("artisan.enquirySent")}
         </div>

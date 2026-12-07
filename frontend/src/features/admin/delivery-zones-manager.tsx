@@ -327,7 +327,7 @@ export function DeliveryZonesManager() {
                         key={city}
                         className="inline-flex items-center gap-1 rounded-full bg-[var(--offwhite)] px-2.5 py-0.5 text-xs font-medium text-[var(--charcoal)] ring-1 ring-[var(--sand-dark)]"
                       >
-                        <MapPin className="h-3 w-3 text-[var(--clay)]" aria-hidden="true" />
+                        <MapPin className="h-3 w-3 text-[var(--clay-strong)]" aria-hidden="true" />
                         {city}
                       </span>
                     ))}

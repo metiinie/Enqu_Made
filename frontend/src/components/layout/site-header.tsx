@@ -208,7 +208,7 @@ export function SiteHeader() {
 
         {/* Centered editorial category/discovery nav row on desktop */}
         <nav
-          aria-label="Primary"
+          aria-label={t("nav.primaryAria")}
           className="hidden items-center justify-center gap-7 border-t border-[var(--sand)]/80 py-2 md:flex"
         >
           {primaryLinks.map((item) => {
@@ -271,51 +271,116 @@ export function SiteHeader() {
       {menuOpen && (
         <nav
           id="mobile-nav-drawer"
-          aria-label="Mobile navigation"
-          className="border-t border-[var(--sand-dark)] bg-[var(--offwhite)] px-4 py-3 md:hidden"
+          aria-label={t("nav.mobileDrawerAria")}
+          className="border-t border-[var(--sand-dark)] bg-[var(--offwhite)] px-4 py-4 md:hidden"
         >
-          <ul className="flex flex-col gap-1">
-            {primaryLinks.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex min-h-11 items-center rounded-lg px-3 text-base font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
-                >
-                  {t(item.labelKey)}
-                </Link>
-              </li>
-            ))}
-            <li>
-              <Link
-                href="/account/wishlist"
-                onClick={() => setMenuOpen(false)}
-                className="flex min-h-11 items-center rounded-lg px-3 text-base font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
-              >
-                {t("nav.wishlist")}
-              </Link>
-            </li>
-            <li>
-              <Link
-                href={accountHref}
-                onClick={() => setMenuOpen(false)}
-                className="flex min-h-11 items-center rounded-lg px-3 text-base font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
-              >
-                {accountLabel}
-              </Link>
-            </li>
-            {user?.role === "SELLER" && (
-              <li>
-                <Link
-                  href="/seller"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex min-h-11 items-center rounded-lg px-3 text-base font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand)]"
-                >
-                  {t("nav.sellerDashboard")}
-                </Link>
-              </li>
-            )}
-          </ul>
+          <div className="space-y-4">
+            <div>
+              <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                {t("nav.exploreLabel")}
+              </p>
+              <ul className="mt-1 flex flex-col gap-0.5">
+                {primaryLinks
+                  .filter((item) => !(user?.role === "SELLER" && item.href === "/become-a-seller"))
+                  .map((item) => {
+                    const isActive =
+                      pathname === item.href || pathname.startsWith(`${item.href}/`);
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          onClick={() => setMenuOpen(false)}
+                          aria-current={isActive ? "page" : undefined}
+                          className={cn(
+                            "flex min-h-11 items-center rounded-lg px-3 text-base font-medium transition-colors",
+                            isActive
+                              ? "bg-[var(--sand)] font-semibold text-[var(--forest)]"
+                              : "text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                          )}
+                        >
+                          {t(item.labelKey)}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                <li>
+                  <Link
+                    href="/how-rankings-work"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex min-h-11 items-center rounded-lg px-3 text-base font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                  >
+                    {t("footer.howRankingsWork")}
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div className="border-t border-[var(--sand-dark)]/70 pt-3">
+              <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                {isAuthenticated ? t("nav.account") : "Account & Help"}
+              </p>
+              <ul className="mt-1 flex flex-col gap-0.5">
+                <li>
+                  <Link
+                    href={accountHref}
+                    onClick={() => setMenuOpen(false)}
+                    className="flex min-h-11 items-center rounded-lg px-3 text-base font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                  >
+                    {accountLabel}
+                  </Link>
+                </li>
+                {isAuthenticated && (
+                  <li>
+                    <Link
+                      href="/account/orders"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex min-h-11 items-center rounded-lg px-3 text-base font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                    >
+                      {t("orders.title")}
+                    </Link>
+                  </li>
+                )}
+                <li>
+                  <Link
+                    href="/account/wishlist"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex min-h-11 items-center rounded-lg px-3 text-base font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                  >
+                    {t("nav.wishlist")}
+                  </Link>
+                </li>
+                {user?.role === "SELLER" && (
+                  <li>
+                    <Link
+                      href="/seller"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex min-h-11 items-center rounded-lg px-3 text-base font-semibold text-[var(--clay-strong)] hover:bg-[var(--sand)]"
+                    >
+                      {t("nav.sellerDashboard")}
+                    </Link>
+                  </li>
+                )}
+                <li>
+                  <Link
+                    href="/help"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex min-h-11 items-center rounded-lg px-3 text-base font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                  >
+                    {t("footer.help")}
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/about"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex min-h-11 items-center rounded-lg px-3 text-base font-medium text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                  >
+                    {t("footer.about")}
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
         </nav>
       )}
     </header>

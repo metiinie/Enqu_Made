@@ -17,7 +17,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { Badge, Count } from "@/components/stageshow/kit";
+import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -213,7 +213,7 @@ export function CategoriesManager() {
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="neutral">
             <Layers className="mr-1 h-3 w-3" aria-hidden="true" />
-            <Count value={taxonomy.roots.length} duration={250} /> departments
+            {taxonomy.roots.length} departments
           </Badge>
           <Badge tone="success">{taxonomy.activeCount} live</Badge>
           <Button
@@ -277,7 +277,7 @@ export function CategoriesManager() {
 
         <div className="no-scrollbar flex items-center gap-2 overflow-x-auto bg-[var(--offwhite)]/60 px-4 py-3">
           <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
-            <Sparkles className="h-3.5 w-3.5 text-[var(--clay)]" aria-hidden="true" />
+            <Sparkles className="h-3.5 w-3.5 text-[var(--clay-strong)]" aria-hidden="true" />
             Shop pills:
           </span>
           {taxonomy.roots.filter((r) => r.isActive).length === 0 ? (
@@ -329,7 +329,7 @@ export function CategoriesManager() {
                 type="text"
                 aria-invalid={Boolean(errors.name)}
                 placeholder="e.g. Carved Hornware"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                 {...register("name")}
               />
               {errors.name && (
@@ -348,7 +348,7 @@ export function CategoriesManager() {
               </label>
               <select
                 id="new-category-parent"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                 {...register("parentId")}
               >
                 <option value="">{t("admin.categoryNoParent")}</option>

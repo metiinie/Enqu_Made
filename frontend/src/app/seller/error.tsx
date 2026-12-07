@@ -15,9 +15,9 @@ export default function SellerError({
       role="alert"
       className="space-y-3 rounded-2xl border border-[var(--danger)]/30 bg-[var(--seller-surface)] p-6"
     >
-      <h2 className="text-lg font-bold text-[var(--danger)]">Artisan Studio error</h2>
+      <h2 className="text-lg font-bold text-[var(--danger)]">{t("seller.errorTitle")}</h2>
       <p className="text-sm text-[var(--seller-muted-text)]">
-        {error.message || "Unable to load studio data."}
+        {error.message || t("seller.errorFallback")}
       </p>
       <Button
         type="button"

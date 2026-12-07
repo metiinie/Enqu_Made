@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { SellerShell } from "@/features/seller/seller-shell";
-import type { SellerProfileDto } from "@/lib/auth-types";
+import type { SellerDashboardDto, SellerProfileDto } from "@/lib/auth-types";
 import { getServerSessionUser, serverApiFetch } from "@/lib/server-api";
 
 export default async function SellerLayout({
@@ -17,7 +17,10 @@ export default async function SellerLayout({
     redirect(user.role === "ADMIN" ? "/admin" : "/account?forbidden=seller");
   }
 
-  const shop = await serverApiFetch<SellerProfileDto>("/api/v1/seller/shop").catch(() => null);
+  const [shop, dash] = await Promise.all([
+    serverApiFetch<SellerProfileDto>("/api/v1/seller/shop").catch(() => null),
+    serverApiFetch<SellerDashboardDto>("/api/v1/seller/dashboard").catch(() => null),
+  ]);
 
   return (
     <SellerShell
@@ -36,6 +39,10 @@ export default async function SellerLayout({
             }
           : null
       }
+      counts={{
+        pendingOrders: dash?.pendingItemsCount ?? 0,
+        openEnquiries: dash?.openEnquiriesCount ?? 0,
+      }}
     >
       {children}
     </SellerShell>

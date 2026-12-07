@@ -100,7 +100,7 @@ export function ShipmentProgressStepper({ status }: { status: ShipmentStatus }) 
                     ? "text-[var(--seller-muted-text)]"
                     : completed
                       ? "text-[var(--seller-ink)]"
-                      : "text-[var(--seller-muted)]"
+                      : "text-[var(--seller-muted-text)]"
                 )}
               >
                 {stage.label}
@@ -261,7 +261,7 @@ export function SellerShipmentControls({
             onClick={() => void runTransition(forwardStep.next)}
             className="bg-[var(--seller-ink)] text-white hover:opacity-90"
           >
-            <span>{pending ? "Updating..." : t(forwardStep.labelKey)}</span>
+            <span>{pending ? t("seller.updatingStatus") : t(forwardStep.labelKey)}</span>
             <ArrowRight className="h-4 w-4 text-[var(--seller-accent)]" aria-hidden="true" />
           </Button>
         )}

@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 export const ADMIN_NAV_GROUPS = [
   {
     id: "command",
-    label: "Command",
+    labelKey: "admin.navGroupCommand" as const,
     items: [
       {
         href: "/admin",
@@ -40,7 +40,7 @@ export const ADMIN_NAV_GROUPS = [
   },
   {
     id: "operations",
-    label: "Marketplace Operations",
+    labelKey: "admin.navGroupOperations" as const,
     items: [
       { href: "/admin/sellers", labelKey: "admin.navSellers" as const, exact: false, icon: Store },
       {
@@ -72,7 +72,7 @@ export const ADMIN_NAV_GROUPS = [
   },
   {
     id: "finance",
-    label: "Finance & Directory",
+    labelKey: "admin.navGroupFinance" as const,
     items: [
       {
         href: "/admin/payouts",
@@ -97,7 +97,7 @@ export const ADMIN_NAV_GROUPS = [
   },
   {
     id: "governance",
-    label: "Storefront & Governance",
+    labelKey: "admin.navGroupGovernance" as const,
     items: [
       {
         href: "/admin/homepage",
@@ -148,7 +148,7 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
       {ADMIN_NAV_GROUPS.map((group) => (
         <div key={group.id} className="space-y-1.5">
           <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-white/55">
-            {group.label}
+            {t(group.labelKey)}
           </p>
           <ul className="space-y-1">
             {group.items.map((item) => {

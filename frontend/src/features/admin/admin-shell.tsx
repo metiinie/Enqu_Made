@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, ShieldCheck, X } from "lucide-react";
+import { LayoutDashboard, Menu, PackageCheck, RotateCcw, ShieldCheck, Store, X } from "lucide-react";
 
 import { ADMIN_NAV_GROUPS, AdminNav } from "@/features/admin/admin-nav";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 interface AdminShellProps {
   user: {
@@ -31,6 +32,13 @@ function getSectionLabel(pathname: string): string {
   }
   return t("admin.shellTitle");
 }
+
+const ADMIN_MOBILE_TABS = [
+  { href: "/admin", labelKey: "admin.navOverview" as const, icon: LayoutDashboard, exact: true },
+  { href: "/admin/sellers", labelKey: "admin.navSellers" as const, icon: Store, exact: false },
+  { href: "/admin/orders", labelKey: "admin.navOrders" as const, icon: PackageCheck, exact: false },
+  { href: "/admin/refunds", labelKey: "admin.navRefunds" as const, icon: RotateCcw, exact: false },
+] as const;
 
 function AdminSidebarBrand() {
   return (
@@ -92,7 +100,7 @@ export function AdminShell({ user, children }: AdminShellProps) {
           <p className="truncate text-white/65">{user.email}</p>
           <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--gold)]">
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--gold)]" aria-hidden="true" />
-            Role: {user.role} · EAT
+            {t("admin.roleEatMeta", { role: user.role })}
           </p>
         </div>
       </aside>
@@ -112,7 +120,7 @@ export function AdminShell({ user, children }: AdminShellProps) {
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                aria-label="Close admin navigation"
+                aria-label={t("admin.closeNavAria")}
                 className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-white/85 hover:bg-white/10"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -140,7 +148,7 @@ export function AdminShell({ user, children }: AdminShellProps) {
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
-                aria-label="Open admin navigation"
+                aria-label={t("admin.openNavAria")}
                 aria-expanded={drawerOpen}
                 className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)] text-[var(--forest)] hover:bg-[var(--sand)] lg:hidden"
               >
@@ -175,9 +183,68 @@ export function AdminShell({ user, children }: AdminShellProps) {
           </div>
         </header>
 
-        <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-24 lg:px-8 lg:pb-8">
           {children}
         </div>
+
+        {/* Focused 5-Tab Mobile / Tablet Admin Bar */}
+        <nav
+          aria-label="Admin mobile bar"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--sand-dark)] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+        >
+          <ul className="grid h-16 grid-cols-5">
+            {ADMIN_MOBILE_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = tab.exact
+                ? pathname === tab.href
+                : pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+              return (
+                <li key={tab.href} className="min-w-0">
+                  <Link
+                    href={tab.href}
+                    aria-current={isActive ? "page" : undefined}
+                    className={cn(
+                      "relative flex h-full min-h-11 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition-colors",
+                      isActive
+                        ? "text-[var(--forest)]"
+                        : "text-[var(--muted)] hover:text-[var(--charcoal)]"
+                    )}
+                  >
+                    {isActive && (
+                      <span
+                        className="absolute top-0 h-0.5 w-8 rounded-full bg-[var(--forest)]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <Icon
+                      className={cn("h-5 w-5", isActive && "stroke-[2.3]")}
+                      aria-hidden="true"
+                    />
+                    <span className="max-w-full truncate">{t(tab.labelKey)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+
+            <li className="min-w-0">
+              <button
+                type="button"
+                aria-expanded={drawerOpen}
+                aria-label={t("admin.openMoreAria")}
+                onClick={() => setDrawerOpen((prev) => !prev)}
+                className={cn(
+                  "relative flex h-full min-h-11 w-full flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition-colors",
+                  drawerOpen
+                    ? "text-[var(--forest)]"
+                    : "text-[var(--muted)] hover:text-[var(--charcoal)]"
+                )}
+              >
+                <Menu className="h-5 w-5" aria-hidden="true" />
+                <span className="max-w-full truncate">{t("admin.moreTab")}</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
       </div>
     </div>
   );

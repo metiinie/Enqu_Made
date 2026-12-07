@@ -158,12 +158,7 @@ export function ShopProfileEditor() {
       {/* Live Storefront Banner Preview Window */}
       <section className="enku-seller-window enku-stage enku-seller-stage overflow-hidden">
         <div className="enku-seller-window__chrome">
-          <div className="flex items-center gap-2.5">
-            <span className="enku-seller-window__dots" aria-hidden="true">
-              <span className="enku-seller-window__dot" />
-              <span className="enku-seller-window__dot" />
-              <span className="enku-seller-window__dot" />
-            </span>
+          <div className="flex items-center gap-2">
             <Store className="h-4 w-4 text-[var(--seller-ink)]" aria-hidden="true" />
             <span className="text-xs font-bold text-[var(--seller-ink)]">
               Shop Profile · Storefront Preview
@@ -469,7 +464,7 @@ export function ShopProfileEditor() {
                   <CheckCircle2
                     className={cn(
                       "h-3.5 w-3.5 shrink-0",
-                      item.done ? "text-[var(--seller-info)]" : "text-[var(--seller-muted)]/55"
+                      item.done ? "text-[var(--seller-info-text)]" : "text-[var(--seller-muted-text)]/70"
                     )}
                     aria-hidden="true"
                   />

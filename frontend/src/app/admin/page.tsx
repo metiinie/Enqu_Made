@@ -7,22 +7,37 @@ import {
   AdminAnomaliesSummaryCard,
   AdminFinancialLedgerWindow,
   AdminManagementHub,
+  AdminOperationalQueues,
 } from "@/features/admin/admin-operations-visuals";
 import type {
   AdminAnomalyReportDto,
   AdminOverview,
+  AdminProductListDto,
   AdminReportsDto,
+  AdminSellerListDto,
+  RefundDto,
 } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
 import { serverApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
 export default async function AdminOverviewPage() {
-  const [overview, reports, anomalies] = await Promise.all([
-    serverApiFetch<AdminOverview>("/api/v1/admin/overview"),
-    serverApiFetch<AdminReportsDto>("/api/v1/admin/reports").catch(() => null),
-    serverApiFetch<AdminAnomalyReportDto>("/api/v1/admin/reports/anomalies").catch(() => null),
-  ]);
+  const [overview, reports, anomalies, pendingSellers, pendingProducts, requestedRefunds, manualRefunds] =
+    await Promise.all([
+      serverApiFetch<AdminOverview>("/api/v1/admin/overview"),
+      serverApiFetch<AdminReportsDto>("/api/v1/admin/reports").catch(() => null),
+      serverApiFetch<AdminAnomalyReportDto>("/api/v1/admin/reports/anomalies").catch(() => null),
+      serverApiFetch<AdminSellerListDto>("/api/v1/admin/sellers?status=PENDING&limit=4").catch(
+        () => null
+      ),
+      serverApiFetch<AdminProductListDto>(
+        "/api/v1/admin/products?status=PENDING_REVIEW&limit=4"
+      ).catch(() => null),
+      serverApiFetch<RefundDto[]>("/api/v1/admin/refunds?status=REQUESTED").catch(() => []),
+      serverApiFetch<RefundDto[]>("/api/v1/admin/refunds?status=PENDING_MANUAL").catch(() => []),
+    ]);
+
+  const openRefunds = [...requestedRefunds, ...manualRefunds];
 
   return (
     <div className="space-y-8">
@@ -100,13 +115,22 @@ export default async function AdminOverviewPage() {
             href="/admin/settings"
             className="inline-flex items-center gap-1 font-semibold text-[var(--forest)] hover:underline"
           >
-            <span>Open settings</span>
+            <span>{t("admin.openSettingsLink")}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
       )}
 
-      {/* StageShow Ruled-Bento Financial Ledger Window */}
+      {/* Actionable Queues First (what needs attention today) */}
+      <AdminOperationalQueues
+        overview={overview}
+        pendingSellers={pendingSellers?.items ?? []}
+        pendingProducts={pendingProducts?.items ?? []}
+        pendingProductsTotal={pendingProducts?.total ?? 0}
+        openRefunds={openRefunds}
+      />
+
+      {/* Ruled-Bento Financial Ledger Window */}
       <AdminFinancialLedgerWindow overview={overview} reports={reports} />
 
       {/* Orders by Lifecycle Status Chart & Category Share Chart */}

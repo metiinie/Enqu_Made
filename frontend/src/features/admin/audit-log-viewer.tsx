@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Code2, History, RefreshCw, Search, ShieldCheck } from "lucide-react";
 
-import { Badge, Count } from "@/components/stageshow/kit";
+import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -93,9 +93,7 @@ export function AuditLogViewer() {
             <ShieldCheck className="mr-1 h-3 w-3" aria-hidden="true" />
             Immutable Trail
           </Badge>
-          <Badge tone="neutral">
-            <Count value={filteredItems.length} duration={250} /> events
-          </Badge>
+          <Badge tone="neutral">{filteredItems.length} events</Badge>
           <Button type="button" variant="secondary" size="sm" onClick={() => void loadLogs()}>
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
             Refresh
@@ -152,7 +150,7 @@ export function AuditLogViewer() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter by action, admin email, entity ID, or request ID..."
-              className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white pr-3.5 pl-10 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+              className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white pr-3.5 pl-10 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
             />
           </div>
         </div>

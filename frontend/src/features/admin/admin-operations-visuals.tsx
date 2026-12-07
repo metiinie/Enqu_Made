@@ -24,12 +24,15 @@ import {
   Wallet,
 } from "lucide-react";
 
-import { Badge, Count, Meter } from "@/components/stageshow/kit";
+import { Badge, Meter } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import type {
   AdminAnomalyReportDto,
   AdminOverview,
+  AdminProductDto,
   AdminReportsDto,
+  AdminSellerDto,
+  RefundDto,
 } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
 import { etb } from "@/lib/money";
@@ -97,6 +100,230 @@ function statusBadgeTone(status: string): "success" | "accent" | "warning" | "da
   }
 }
 
+export function AdminOperationalQueues({
+  overview,
+  pendingSellers,
+  pendingProducts,
+  pendingProductsTotal,
+  openRefunds,
+}: {
+  overview: AdminOverview;
+  pendingSellers: AdminSellerDto[];
+  pendingProducts: AdminProductDto[];
+  pendingProductsTotal: number;
+  openRefunds: RefundDto[];
+}) {
+  const pendingSellersCount = overview.pendingSellersCount ?? pendingSellers.length;
+  const openRefundsCount =
+    (overview.pendingRefundsCount ?? 0) + (overview.pendingManualRefundsCount ?? 0) ||
+    openRefunds.length;
+  const staleShipmentsCount = overview.staleUnacceptedShipmentsCount ?? 0;
+  const unconfirmedCount = overview.unconfirmedSettingsCount ?? 0;
+  const totalAttention =
+    pendingSellersCount + pendingProductsTotal + openRefundsCount + staleShipmentsCount;
+
+  return (
+    <section
+      aria-labelledby="admin-ops-queues-heading"
+      className="enku-admin-window enku-stage enku-admin-stage"
+    >
+      <div className="enku-admin-window__chrome">
+        <div className="flex items-center gap-2">
+          <ClipboardList className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
+          <h2
+            id="admin-ops-queues-heading"
+            className="font-display text-base font-semibold text-[var(--forest)]"
+          >
+            {t("admin.opsQueuesHeading")}
+          </h2>
+        </div>
+        <Badge tone={totalAttention > 0 ? "warning" : "success"}>
+          {totalAttention > 0 ? `${totalAttention} needing review` : "All queues clear"}
+        </Badge>
+      </div>
+
+      <div className="enku-admin-bento rounded-none border-0 md:grid-cols-2 xl:grid-cols-4">
+        {/* 1. Pending Seller Applications */}
+        <div className="enku-admin-bento__cell flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                <Store className="h-3.5 w-3.5 text-[var(--forest)]" aria-hidden="true" />
+                Seller Applications
+              </span>
+              <Badge tone={pendingSellersCount > 0 ? "warning" : "success"}>
+                {pendingSellersCount} pending
+              </Badge>
+            </div>
+
+            {pendingSellers.length === 0 ? (
+              <p className="text-xs text-[var(--muted)]">No pending artisan applications.</p>
+            ) : (
+              <ul className="space-y-2">
+                {pendingSellers.slice(0, 3).map((seller) => (
+                  <li
+                    key={seller.id}
+                    className="rounded-xl border border-[var(--sand-dark)]/70 bg-[var(--offwhite)]/75 px-3 py-2 text-xs"
+                  >
+                    <p className="truncate font-semibold text-[var(--charcoal)]">
+                      {seller.shopName}
+                    </p>
+                    <p className="truncate text-[11px] text-[var(--muted)]">
+                      {seller.applicantName} · {seller.city}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <Link
+            href="/admin/sellers?status=PENDING"
+            className="inline-flex min-h-10 items-center justify-between rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)] px-3 text-xs font-semibold text-[var(--forest)] hover:bg-[var(--sand)]"
+          >
+            <span>Review seller queue</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+
+        {/* 2. Pending Product Listings */}
+        <div className="enku-admin-bento__cell flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                <ShoppingBag className="h-3.5 w-3.5 text-[var(--forest)]" aria-hidden="true" />
+                Product Moderation
+              </span>
+              <Badge tone={pendingProductsTotal > 0 ? "warning" : "success"}>
+                {pendingProductsTotal} pending
+              </Badge>
+            </div>
+
+            {pendingProducts.length === 0 ? (
+              <p className="text-xs text-[var(--muted)]">No handmade listings awaiting review.</p>
+            ) : (
+              <ul className="space-y-2">
+                {pendingProducts.slice(0, 3).map((prod) => (
+                  <li
+                    key={prod.id}
+                    className="rounded-xl border border-[var(--sand-dark)]/70 bg-[var(--offwhite)]/75 px-3 py-2 text-xs"
+                  >
+                    <p className="truncate font-semibold text-[var(--charcoal)]">{prod.title}</p>
+                    <p className="truncate text-[11px] text-[var(--muted)]">
+                      {prod.sellerShopName} · {etb(prod.priceMinor)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <Link
+            href="/admin/products"
+            className="inline-flex min-h-10 items-center justify-between rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)] px-3 text-xs font-semibold text-[var(--forest)] hover:bg-[var(--sand)]"
+          >
+            <span>Moderate listings</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+
+        {/* 3. Open Refund & Dispute Requests */}
+        <div className="enku-admin-bento__cell flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                <RotateCcw className="h-3.5 w-3.5 text-[var(--forest)]" aria-hidden="true" />
+                Refunds &amp; Manual Settlements
+              </span>
+              <Badge tone={openRefundsCount > 0 ? "warning" : "success"}>
+                {openRefundsCount} open
+              </Badge>
+            </div>
+
+            {openRefunds.length === 0 ? (
+              <p className="text-xs text-[var(--muted)]">No open refund requests right now.</p>
+            ) : (
+              <ul className="space-y-2">
+                {openRefunds.slice(0, 3).map((rf) => (
+                  <li
+                    key={rf.id}
+                    className="rounded-xl border border-[var(--sand-dark)]/70 bg-[var(--offwhite)]/75 px-3 py-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-semibold text-[var(--charcoal)]">
+                        {rf.orderNumber}
+                      </span>
+                      <span className="font-bold text-[var(--forest)] tabular-nums">
+                        {etb(rf.amountMinor)}
+                      </span>
+                    </div>
+                    <p className="truncate text-[11px] text-[var(--muted)]">
+                      {rf.status} · {rf.itemTitle ?? rf.reason}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <Link
+            href="/admin/refunds"
+            className="inline-flex min-h-10 items-center justify-between rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)] px-3 text-xs font-semibold text-[var(--forest)] hover:bg-[var(--sand)]"
+          >
+            <span>Open refund desk</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+
+        {/* 4. SLA & Governance Watch */}
+        <div className="enku-admin-bento__cell enku-admin-bento__cell--tint flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                <PackageCheck className="h-3.5 w-3.5 text-[var(--forest)]" aria-hidden="true" />
+                Fulfilment SLA &amp; Rules
+              </span>
+              <Badge tone={staleShipmentsCount > 0 ? "warning" : "success"}>
+                {staleShipmentsCount > 0 ? `${staleShipmentsCount} stale` : "On schedule"}
+              </Badge>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between rounded-xl border border-[var(--sand-dark)]/70 bg-white px-3 py-2">
+                <span className="text-[var(--muted)]">Unaccepted SLA breaches</span>
+                <span className="font-bold text-[var(--charcoal)] tabular-nums">
+                  {staleShipmentsCount}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-xl border border-[var(--sand-dark)]/70 bg-white px-3 py-2">
+                <span className="text-[var(--muted)]">[CONFIRM] settings</span>
+                <span className="font-bold text-[var(--charcoal)] tabular-nums">
+                  {unconfirmedCount}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <Link
+              href="/admin/orders"
+              className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--sand-dark)] bg-white px-2.5 text-xs font-semibold text-[var(--forest)] hover:bg-[var(--sand)]"
+            >
+              Orders SLA
+            </Link>
+            <Link
+              href="/admin/settings"
+              className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--sand-dark)] bg-white px-2.5 text-xs font-semibold text-[var(--forest)] hover:bg-[var(--sand)]"
+            >
+              Settings
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function AdminFinancialLedgerWindow({
   overview,
   reports,
@@ -122,12 +349,7 @@ export function AdminFinancialLedgerWindow({
   return (
     <section className="enku-admin-window enku-stage enku-admin-stage">
       <div className="enku-admin-window__chrome">
-        <div className="flex items-center gap-2.5">
-          <span className="enku-admin-window__dots" aria-hidden="true">
-            <span className="enku-admin-window__dot" />
-            <span className="enku-admin-window__dot" />
-            <span className="enku-admin-window__dot" />
-          </span>
+        <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-[var(--charcoal)]">
             Enku Made · Server-Verified ETB Ledger
           </span>
@@ -211,7 +433,7 @@ export function AdminFinancialLedgerWindow({
             Pending Attention Items
           </span>
           <span className="font-bold text-[var(--charcoal)] tabular-nums">
-            <Count value={pendingSellers + openRefunds + staleShipments} duration={360} />{" "}
+            {pendingSellers + openRefunds + staleShipments}{" "}
             across sellers, refunds &amp; shipments
           </span>
         </div>
@@ -449,10 +671,7 @@ export function AdminManagementHub({
                 <span className="font-medium text-[var(--muted)] tabular-nums">{mod.metric}</span>
                 <span className="inline-flex items-center gap-1 font-semibold text-[var(--forest)]">
                   <span>{mod.cta}</span>
-                  <ArrowRight
-                    className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
-                    aria-hidden="true"
-                  />
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
               </div>
             </Link>
@@ -513,12 +732,7 @@ export function AdminOrderLifecycleChart({
   return (
     <section className="enku-admin-window enku-stage enku-admin-stage">
       <div className="enku-admin-window__chrome">
-        <div className="flex items-center gap-2.5">
-          <span className="enku-admin-window__dots" aria-hidden="true">
-            <span className="enku-admin-window__dot" />
-            <span className="enku-admin-window__dot" />
-            <span className="enku-admin-window__dot" />
-          </span>
+        <div className="flex items-center gap-2">
           <ClipboardList className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
           <h2 className="font-display text-base font-semibold text-[var(--forest)]">
             {t("admin.orderStatusChartTitle")}
@@ -583,7 +797,7 @@ export function AdminOrderLifecycleChart({
 
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
                 <p className="font-display text-2xl font-bold leading-none text-[var(--forest)] tabular-nums">
-                  <Count value={activeSlice ? activeSlice.count : totalOrders} duration={360} />
+                  {activeSlice ? activeSlice.count : totalOrders}
                 </p>
                 <p className="mt-1 max-w-[100px] truncate text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
                   {activeSlice ? activeSlice.status : "Total orders"}
@@ -663,12 +877,7 @@ export function AdminCategoryShareChart({ reports }: { reports: AdminReportsDto 
   return (
     <section className="enku-admin-window enku-stage enku-admin-stage">
       <div className="enku-admin-window__chrome">
-        <div className="flex items-center gap-2.5">
-          <span className="enku-admin-window__dots" aria-hidden="true">
-            <span className="enku-admin-window__dot" />
-            <span className="enku-admin-window__dot" />
-            <span className="enku-admin-window__dot" />
-          </span>
+        <div className="flex items-center gap-2">
           <BarChart3 className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
           <h2 className="font-display text-base font-semibold text-[var(--forest)]">
             {t("admin.categoryChartTitle")}
@@ -771,12 +980,7 @@ export function AdminAnomaliesSummaryCard({
   return (
     <section className="enku-admin-window enku-stage enku-admin-stage">
       <div className="enku-admin-window__chrome">
-        <div className="flex items-center gap-2.5">
-          <span className="enku-admin-window__dots" aria-hidden="true">
-            <span className="enku-admin-window__dot" />
-            <span className="enku-admin-window__dot" />
-            <span className="enku-admin-window__dot" />
-          </span>
+        <div className="flex items-center gap-2">
           <ShieldAlert className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
           <h2 className="font-display text-base font-semibold text-[var(--forest)]">
             {t("admin.anomaliesHeading")}

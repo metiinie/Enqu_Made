@@ -50,12 +50,7 @@ export function SellerPayoutsHistory({ payouts }: { payouts: PayoutDto[] }) {
   return (
     <section className="enku-seller-window enku-stage enku-seller-stage">
       <div className="enku-seller-window__chrome">
-        <div className="flex items-center gap-2.5">
-          <span className="enku-seller-window__dots" aria-hidden="true">
-            <span className="enku-seller-window__dot" />
-            <span className="enku-seller-window__dot" />
-            <span className="enku-seller-window__dot" />
-          </span>
+        <div className="flex items-center gap-2">
           <Wallet className="h-4 w-4 text-[var(--seller-ink)]" aria-hidden="true" />
           <h2 className="text-base font-bold text-[var(--seller-ink)]">Settlement Ledger</h2>
         </div>

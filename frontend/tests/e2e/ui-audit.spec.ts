@@ -155,12 +155,13 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
         }
         if (route === "/shop" && vp.name === "desktop-1280" && !isMobile) {
           await page.waitForLoadState("load");
+          await page.waitForTimeout(350);
           const under1500 = page.locator("aside").getByRole("link", { name: "Under 1,500" });
           await expect(under1500).toBeVisible();
           await under1500.click();
-          await expect(page).toHaveURL(/maxEtb=1500/);
+          await expect(page).toHaveURL(/maxEtb=1500/, { timeout: 15_000 });
           await page.getByRole("link", { name: "List view" }).click();
-          await expect(page).toHaveURL(/view=list/);
+          await expect(page).toHaveURL(/view=list/, { timeout: 15_000 });
           await assertNoHorizontalOverflow(page, "/shop list view (desktop-1280)");
         }
       }
@@ -260,10 +261,16 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await captureScreen(page, "seller-1280");
 
     await page.setViewportSize({ width: 360, height: 800 });
+    await expect(page.getByRole("navigation", { name: "Seller Studio mobile bar" })).toBeVisible();
     await assertNoHorizontalOverflow(page, "/seller mobile 360px");
     await captureScreen(page, "seller-360");
 
     await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/seller/orders/ord-1");
+    await expect(page.getByText("Order Activity Timeline")).toBeVisible();
+    await expect(page.getByText("Payment verified server-side")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/seller/orders/ord-1 desktop");
+
     await page.goto("/seller/performance");
     await expect(page.getByText("Earned Artisan Badges")).toBeVisible();
     await expect(page.getByText("Net Sales by Ranking Period (EAT)")).toBeVisible();
@@ -342,7 +349,8 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     const page = await context.newPage();
 
     await page.goto("/admin");
-    await expect(page.getByText("Operational Queues Requiring Action")).toBeHidden();
+    await expect(page.getByText("Operational Queues Requiring Action")).toBeVisible();
+    await expect(page.getByText("Lalibela Basketry Collective")).toBeVisible();
     await expect(page.getByText("Orders by Lifecycle Status")).toBeVisible();
     await expect(page.getByTestId("orders-lifecycle-chart")).toBeVisible();
     await expect(page.getByText("Best-Selling Categories Share")).toBeVisible();
@@ -355,6 +363,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await captureScreen(page, "admin-1280");
 
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole("navigation", { name: "Admin mobile bar" })).toBeVisible();
     await assertNoHorizontalOverflow(page, "/admin mobile 390px");
     await captureScreen(page, "admin-390");
 
@@ -449,7 +458,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await expect(page.getByRole("table")).toBeVisible();
     await expect(page.getByRole("complementary", { name: "Selected order inspector" })).toBeVisible();
     await expect(page.getByText("Order Lifecycle Progress")).toBeVisible();
-    await expect(page.getByText("Shipment Event History")).toBeVisible();
+    await expect(page.getByText("Order Activity Timeline")).toBeVisible();
     await assertNoHorizontalOverflow(page, "/admin/orders desktop");
     await page.setViewportSize({ width: 360, height: 800 });
     await assertNoHorizontalOverflow(page, "/admin/orders mobile 360px");

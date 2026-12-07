@@ -140,7 +140,7 @@ export function SellerEnquiriesManager({ initialItems }: SellerEnquiriesManagerP
                   onClick={() => void sendReply(enq.id)}
                   className="bg-[var(--seller-ink)] text-white hover:opacity-90"
                 >
-                  {pendingId === enq.id ? "Sending..." : "Send reply"}
+                  {pendingId === enq.id ? t("seller.sendingReply") : t("seller.sendReply")}
                 </Button>
                 <Button
                   type="button"
@@ -150,7 +150,7 @@ export function SellerEnquiriesManager({ initialItems }: SellerEnquiriesManagerP
                   onClick={() => void closeEnquiry(enq.id)}
                   className="text-[var(--seller-ink)] hover:bg-[var(--seller-bg)]"
                 >
-                  Mark closed
+                  {t("seller.markClosed")}
                 </Button>
               </div>
             </div>

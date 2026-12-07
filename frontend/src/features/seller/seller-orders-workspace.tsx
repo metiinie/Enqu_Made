@@ -4,20 +4,18 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
-  CheckCircle2,
   Clock,
   MapPin,
   Package,
   RefreshCw,
   Search,
   ShoppingBag,
-  Truck,
 } from "lucide-react";
 
-import { SellerOrdersPipelineStage } from "@/components/stageshow/SellerOrdersPipelineStage";
 import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
+import { OrderTimeline } from "@/features/orders/order-timeline";
 import {
   SellerShipmentControls,
   ShipmentProgressStepper,
@@ -190,15 +188,10 @@ export function SellerOrdersWorkspace({
 
   return (
     <div className="space-y-6">
-      {/* Studio Hero Window + StageShow Pipeline Preview */}
+      {/* Studio Fulfilment Header + Static Pipeline Summary */}
       <section className="enku-seller-window enku-stage enku-seller-stage">
         <div className="enku-seller-window__chrome">
-          <div className="flex items-center gap-2.5">
-            <span className="enku-seller-window__dots" aria-hidden="true">
-              <span className="enku-seller-window__dot" />
-              <span className="enku-seller-window__dot" />
-              <span className="enku-seller-window__dot" />
-            </span>
+          <div className="flex items-center gap-2">
             <ShoppingBag className="h-4 w-4 text-[var(--seller-ink)]" aria-hidden="true" />
             <span className="text-xs font-bold text-[var(--seller-ink)]">
               Fulfilment Studio Desk · Africa/Addis_Ababa
@@ -269,13 +262,41 @@ export function SellerOrdersWorkspace({
             </div>
           </div>
 
-          <SellerOrdersPipelineStage
-            totalOrders={orders.length}
-            actionNeededCount={counts.action}
-            dispatchedCount={counts.transit}
-            deliveredCount={counts.delivered}
-            totalNetMinor={counts.netTotalMinor}
-          />
+          <div className="rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-bg)] p-4 sm:p-5 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--seller-muted-text)]">
+                Shipment Pipeline
+              </p>
+              <span className="rounded-full bg-[var(--seller-surface)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--seller-ink)] tabular-nums">
+                {orders.length} order(s)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div className="rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] p-3">
+                <p className="text-[11px] font-semibold text-[var(--seller-muted-text)]">Action</p>
+                <p className="mt-1 text-lg font-bold text-[var(--seller-ink)] tabular-nums">
+                  {counts.action}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] p-3">
+                <p className="text-[11px] font-semibold text-[var(--seller-muted-text)]">Dispatched</p>
+                <p className="mt-1 text-lg font-bold text-[var(--seller-ink)] tabular-nums">
+                  {counts.transit}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--seller-border)] bg-[var(--seller-ink)] p-3 text-white">
+                <p className="text-[11px] font-semibold text-white/75">Delivered</p>
+                <p className="mt-1 text-lg font-bold text-[var(--seller-accent)] tabular-nums">
+                  {counts.delivered}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-[var(--seller-muted-text)]">
+              Forward-only transitions: Accept → Preparing → Dispatched → Delivered.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -333,7 +354,7 @@ export function SellerOrdersWorkspace({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search EM-2026..."
-                className="h-11 w-full rounded-full border border-[var(--seller-border)] bg-[var(--seller-surface)] pr-4 pl-10 text-xs text-[var(--seller-ink)] placeholder:text-[var(--seller-muted)] focus:border-[var(--seller-ink)]"
+                className="h-11 w-full rounded-full border border-[var(--seller-border)] bg-[var(--seller-surface)] pr-4 pl-10 text-xs text-[var(--seller-ink)] placeholder:text-[var(--seller-muted-text)] focus:border-[var(--seller-ink)] focus-visible:outline-[var(--focus)]"
               />
             </div>
           </div>
@@ -460,11 +481,6 @@ export function SellerOrdersWorkspace({
                   <div className="enku-seller-window sticky top-24 overflow-hidden">
                     <div className="enku-seller-window__chrome">
                       <div className="flex items-center gap-2">
-                        <span className="enku-seller-window__dots" aria-hidden="true">
-                          <span className="enku-seller-window__dot" />
-                          <span className="enku-seller-window__dot" />
-                          <span className="enku-seller-window__dot" />
-                        </span>
                         <span className="font-mono text-xs font-bold text-[var(--seller-ink)]">
                           {selectedSummary.orderNumber}
                         </span>
@@ -598,32 +614,12 @@ export function SellerOrdersWorkspace({
                             )}
                           </div>
 
-                          {/* Shipment Log */}
-                          {detail.shipment && detail.shipment.events.length > 0 && (
-                            <div className="rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-surface)] p-4 text-xs space-y-2">
-                              <p className="flex items-center gap-1.5 font-bold uppercase tracking-wide text-[var(--seller-ink)]">
-                                <Truck className="h-3.5 w-3.5 text-[var(--seller-muted)]" aria-hidden="true" />
-                                Event Timeline
-                              </p>
-                              <ul className="space-y-1.5 text-[var(--seller-muted-text)]">
-                                {detail.shipment.events.map((ev) => (
-                                  <li key={ev.id} className="flex items-start gap-2">
-                                    <CheckCircle2
-                                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--seller-info)]"
-                                      aria-hidden="true"
-                                    />
-                                    <span>
-                                      <strong className="text-[var(--seller-ink)]">
-                                        {ev.status}
-                                      </strong>{" "}
-                                      · {formatEatDateTime(new Date(ev.createdAt))} EAT
-                                      {ev.note ? ` (${ev.note})` : ""}
-                                    </span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
+                          {/* Order Activity Timeline */}
+                          <OrderTimeline
+                            events={detail.events}
+                            shipments={detail.shipment ? [detail.shipment] : []}
+                            variant="seller"
+                          />
                         </>
                       ) : null}
                     </div>

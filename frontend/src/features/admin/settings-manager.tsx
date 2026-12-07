@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, SlidersHorizontal } from "lucide-react";
 
-import { Badge, Count } from "@/components/stageshow/kit";
+import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -178,7 +178,7 @@ export function SettingsManager() {
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="neutral">
               <SlidersHorizontal className="mr-1 h-3 w-3" aria-hidden="true" />
-              <Count value={settings.length} duration={250} /> rules
+              {settings.length} rules
             </Badge>
             <Badge tone={summary.unconfirmed > 0 ? "warning" : "success"}>
               {summary.unconfirmed > 0
@@ -318,7 +318,7 @@ export function SettingsManager() {
                         onChange={(e) =>
                           setDrafts((prev) => ({ ...prev, [item.key]: e.target.value }))
                         }
-                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                       >
                         <option value="true">Enabled (true)</option>
                         <option value="false">Disabled (false)</option>
@@ -330,7 +330,7 @@ export function SettingsManager() {
                         onChange={(e) =>
                           setDrafts((prev) => ({ ...prev, [item.key]: e.target.value }))
                         }
-                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                       >
                         {item.options.map((opt) => (
                           <option key={opt} value={opt}>
@@ -350,7 +350,7 @@ export function SettingsManager() {
                         onChange={(e) =>
                           setDrafts((prev) => ({ ...prev, [item.key]: e.target.value }))
                         }
-                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 font-mono text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 font-mono text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                       />
                     )}
                   </div>

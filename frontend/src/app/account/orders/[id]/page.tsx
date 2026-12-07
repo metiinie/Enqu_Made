@@ -8,6 +8,7 @@ import {
   computeOrderProgress,
   ORDER_LIFECYCLE_STEPS,
 } from "@/features/orders/order-progress";
+import { OrderTimeline } from "@/features/orders/order-timeline";
 import { RequestRefundForm } from "@/features/orders/request-refund-form";
 import { OrderItemReviewForm } from "@/features/reviews/order-item-review-form";
 import { ApiError } from "@/lib/api";
@@ -303,11 +304,11 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailPage
             <dd className="tabular-nums">{etb(order.subtotalMinor)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-[var(--muted)]">Delivery</dt>
+            <dt className="text-[var(--muted)]">{t("orders.deliveryLabel")}</dt>
             <dd className="tabular-nums">{etb(order.deliveryFeeMinor)}</dd>
           </div>
           <div className="flex justify-between text-base font-bold text-[var(--charcoal)]">
-            <dt>Total</dt>
+            <dt>{t("orders.totalLabel")}</dt>
             <dd className="tabular-nums">{etb(order.totalMinor)}</dd>
           </div>
         </dl>
@@ -316,7 +317,7 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailPage
       {/* Refund History if any */}
       {order.refunds && order.refunds.length > 0 && (
         <section className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 space-y-3 text-sm">
-          <h2 className="text-lg font-bold text-[var(--charcoal)]">Refund Requests</h2>
+          <h2 className="text-lg font-bold text-[var(--charcoal)]">{t("orders.refundRequestsHeading")}</h2>
           <ul className="space-y-2">
             {order.refunds.map((rf) => (
               <li
@@ -339,7 +340,7 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailPage
       {/* Shipping Address & Shipment History */}
       <div className="grid gap-6 md:grid-cols-2">
         <section className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 space-y-2 text-sm">
-          <h2 className="text-lg font-bold text-[var(--charcoal)]">Delivery Address</h2>
+          <h2 className="text-lg font-bold text-[var(--charcoal)]">{t("orders.deliveryAddressHeading")}</h2>
           <p className="font-semibold">{order.shippingAddress.fullName}</p>
           <p>{order.shippingAddress.line1}</p>
           <p>
@@ -349,47 +350,12 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailPage
           <p className="text-[var(--muted)]">{order.shippingAddress.phone}</p>
         </section>
 
-        <section className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 space-y-3 text-sm">
-          <h2 className="text-lg font-bold text-[var(--charcoal)]">
-            {t("orders.timelineHeading")}
-          </h2>
-          {order.events && order.events.length > 0 ? (
-            <ol className="space-y-2 text-xs text-[var(--charcoal)]">
-              {order.events.map((ev) => (
-                <li key={ev.id} className="border-l-2 border-[var(--sand-dark)] pl-3 py-0.5">
-                  <p className="font-semibold">
-                    {ev.toStatus ?? ev.type}
-                    {ev.actorRole ? ` · ${ev.actorRole}` : ""}
-                  </p>
-                  <p className="text-[var(--muted)]">
-                    {formatEatDateTime(new Date(ev.createdAt))} EAT
-                  </p>
-                  {ev.note && <p className="mt-0.5 text-[var(--charcoal)]/85">{ev.note}</p>}
-                </li>
-              ))}
-            </ol>
-          ) : (
-            order.shipments.map((sh) => (
-              <div
-                key={sh.id}
-                className="space-y-2 border-b border-[var(--sand)] pb-3 last:border-0"
-              >
-                <p className="text-xs font-semibold uppercase text-[var(--clay-strong)]">
-                  Shipment ({sh.method}) · {sh.status}
-                  {sh.trackingRef ? ` · Ref: ${sh.trackingRef}` : ""}
-                </p>
-                <ul className="space-y-1 text-xs text-[var(--charcoal)]/80">
-                  {sh.events.map((ev) => (
-                    <li key={ev.id}>
-                      <strong>{ev.status}</strong> — {formatEatDateTime(new Date(ev.createdAt))} EAT
-                      {ev.note ? ` (${ev.note})` : ""}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))
-          )}
-        </section>
+        <OrderTimeline
+          events={order.events}
+          shipments={order.shipments}
+          variant="default"
+          title={t("orders.timelineHeading")}
+        />
       </div>
     </div>
   );

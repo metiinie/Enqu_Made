@@ -222,14 +222,17 @@ describe("UI improvements and StageShow integration", () => {
       expect(source).toContain('pathname.startsWith("/admin/")');
     }
 
-    // Operational Queues Requiring Action is removed from the admin overview
+    // Actionable operational queues are restored on the admin overview and operational pages omit Count tickers
     const adminPageSource = readFileSync(resolve(SRC_ROOT, "app/admin/page.tsx"), "utf8");
     const adminVisualsSource = readFileSync(
       resolve(SRC_ROOT, "features/admin/admin-operations-visuals.tsx"),
       "utf8"
     );
-    expect(adminPageSource).not.toContain("AdminOperationalQueues");
-    expect(adminVisualsSource).not.toContain("AdminOperationalQueues");
+    const adminShellSource = readFileSync(resolve(SRC_ROOT, "features/admin/admin-shell.tsx"), "utf8");
+    expect(adminPageSource).toContain("AdminOperationalQueues");
+    expect(adminVisualsSource).toContain("AdminOperationalQueues");
+    expect(adminVisualsSource).not.toContain("<Count ");
     expect(adminVisualsSource).toContain('data-testid="orders-lifecycle-chart"');
+    expect(adminShellSource).toContain('aria-label="Admin mobile bar"');
   });
 });

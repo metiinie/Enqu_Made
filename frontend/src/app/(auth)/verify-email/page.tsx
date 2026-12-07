@@ -64,7 +64,7 @@ function VerifyEmailContent() {
 
           {state === "success" && (
             <div className="space-y-4" role="status" aria-live="polite">
-              <CheckCircle2 className="mx-auto h-10 w-10 text-[var(--green)]" aria-hidden="true" />
+              <CheckCircle2 className="mx-auto h-10 w-10 text-[var(--green-strong)]" aria-hidden="true" />
               <p className="text-sm text-[var(--charcoal)]">{message}</p>
               <div className="flex flex-wrap justify-center gap-3">
                 <Link href="/shop" className={cn(buttonVariants({ variant: "primary" }))}>

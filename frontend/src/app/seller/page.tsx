@@ -13,7 +13,6 @@ import {
   Wallet,
 } from "lucide-react";
 
-import { SellerStudioOverviewStage } from "@/components/stageshow/SellerStudioOverviewStage";
 import { Badge, Meter } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { SellerOverviewCharts } from "@/features/seller/seller-overview-charts";
@@ -44,15 +43,10 @@ export default async function SellerDashboardOverviewPage() {
 
   return (
     <div className="space-y-6">
-      {/* Pinterest Creator Studio Hero + Live StageShow Telemetry Window */}
-      <section className="enku-seller-window enku-stage enku-seller-stage">
+      {/* Studio Hero + Static Telemetry Snapshot */}
+      <section className="enku-seller-window">
         <div className="enku-seller-window__chrome">
-          <div className="flex items-center gap-2.5">
-            <span className="enku-seller-window__dots" aria-hidden="true">
-              <span className="enku-seller-window__dot" />
-              <span className="enku-seller-window__dot" />
-              <span className="enku-seller-window__dot" />
-            </span>
+          <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[var(--seller-ink)]" aria-hidden="true" />
             <span className="text-xs font-bold text-[var(--seller-ink)]">
               {t("seller.title")} · {shop.city}
@@ -130,16 +124,51 @@ export default async function SellerDashboardOverviewPage() {
             </div>
           </div>
 
-          <SellerStudioOverviewStage
-            shopName={shop.shopName}
-            availableBalanceMinor={dash.availableBalanceMinor}
-            netDeliveredSalesMinor={dash.netDeliveredSalesMinor}
-            completedOrdersCount={dash.completedOrdersCount}
-            pendingItemsCount={dash.pendingItemsCount}
-            publishedProductsCount={publishedCount}
-            weeklyRank={weekPeriod?.rank ?? null}
-            ratingAvg={weekPeriod?.ratingAvg ?? null}
-          />
+          <div className="rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-bg)] p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--seller-muted-text)]">
+                Studio Snapshot
+              </p>
+              <span className="rounded-full bg-[var(--seller-info)]/22 px-2.5 py-0.5 text-[11px] font-bold text-[var(--seller-ink)]">
+                EAT · ETB
+              </span>
+            </div>
+
+            <div className="rounded-2xl bg-[var(--seller-ink)] p-4 text-white">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-white/70">
+                Available Balance
+              </p>
+              <p className="mt-1 text-2xl font-bold text-white tabular-nums">
+                {etb(dash.availableBalanceMinor)}
+              </p>
+              <p className="mt-1 text-xs text-white/75 tabular-nums">
+                Delivered net: {etb(dash.netDeliveredSalesMinor)}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5 text-xs">
+              <div className="rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] p-3">
+                <p className="text-[11px] text-[var(--seller-muted-text)]">{t("seller.liveListingsLabel")}</p>
+                <p className="mt-0.5 text-base font-bold text-[var(--seller-ink)] tabular-nums">
+                  {publishedCount}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] p-3">
+                <p className="text-[11px] text-[var(--seller-muted-text)]">{t("seller.weeklyRankLabel")}</p>
+                <p className="mt-0.5 text-base font-bold text-[var(--seller-ink)] tabular-nums">
+                  {weekPeriod?.rank ? `#${weekPeriod.rank}` : "—"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] p-3">
+                <p className="text-[11px] text-[var(--seller-muted-text)]">{t("seller.ratingLabel")}</p>
+                <p className="mt-0.5 text-base font-bold text-[var(--seller-ink)] tabular-nums">
+                  {weekPeriod?.ratingAvg !== null && weekPeriod?.ratingAvg !== undefined
+                    ? weekPeriod.ratingAvg.toFixed(1)
+                    : "New"}
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -234,15 +263,10 @@ export default async function SellerDashboardOverviewPage() {
         </article>
       </div>
 
-      {/* Pinterest-Style Visual Catalogue Pinboard */}
+      {/* Visual Catalogue Pinboard */}
       <section className="enku-seller-window enku-stage enku-seller-stage">
         <div className="enku-seller-window__chrome">
-          <div className="flex items-center gap-2.5">
-            <span className="enku-seller-window__dots" aria-hidden="true">
-              <span className="enku-seller-window__dot" />
-              <span className="enku-seller-window__dot" />
-              <span className="enku-seller-window__dot" />
-            </span>
+          <div className="flex items-center gap-2">
             <Package className="h-4 w-4 text-[var(--seller-ink)]" aria-hidden="true" />
             <div>
               <h2 className="text-base font-bold text-[var(--seller-ink)]">
@@ -257,7 +281,7 @@ export default async function SellerDashboardOverviewPage() {
               href="/seller/products"
               className="inline-flex min-h-9 items-center gap-1 rounded-full bg-[var(--seller-bg)] px-3 text-xs font-semibold text-[var(--seller-ink)] transition-colors hover:bg-[var(--seller-border)]/60"
             >
-              <span>Manage all</span>
+              <span>{t("seller.manageAllLink")}</span>
               <ArrowUpRight className="h-3.5 w-3.5 text-[var(--seller-muted)]" aria-hidden="true" />
             </Link>
           </div>
@@ -269,12 +293,12 @@ export default async function SellerDashboardOverviewPage() {
           </p>
 
           <div className="enku-seller-pin-grid">
-            {/* Quick-Pin Create Card (Pinterest style) */}
+            {/* Quick-Pin Create Card */}
             <Link
               href="/seller/products/new"
               className="enku-seller-pin group flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--seller-border)] bg-[var(--seller-bg)]/55 p-6 text-center transition-colors hover:border-[var(--seller-ink)] hover:bg-[var(--seller-bg)]"
             >
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--seller-ink)] text-[var(--seller-accent)] transition-transform group-hover:scale-105">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--seller-ink)] text-[var(--seller-accent)]">
                 <Plus className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
@@ -304,7 +328,7 @@ export default async function SellerDashboardOverviewPage() {
                         <img
                           src={thumb}
                           alt={product.images[0]?.alt ?? product.title}
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          className="h-full w-full object-cover"
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-[var(--seller-muted)]">
@@ -362,12 +386,7 @@ export default async function SellerDashboardOverviewPage() {
       {/* Low Stock Alerts */}
       <section className="enku-seller-window enku-stage enku-seller-stage">
         <div className="enku-seller-window__chrome">
-          <div className="flex items-center gap-2.5">
-            <span className="enku-seller-window__dots" aria-hidden="true">
-              <span className="enku-seller-window__dot" />
-              <span className="enku-seller-window__dot" />
-              <span className="enku-seller-window__dot" />
-            </span>
+          <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-[var(--seller-ink)]" aria-hidden="true" />
             <h2 className="text-base font-bold text-[var(--seller-ink)]">
               {t("seller.lowStockHeading")}

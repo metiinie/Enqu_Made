@@ -285,7 +285,7 @@ export function CheckoutFlow() {
           <section className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="inline-flex items-center gap-2 text-lg font-bold text-[var(--charcoal)]">
-                <MapPin className="h-5 w-5 text-[var(--clay)]" aria-hidden="true" />
+                <MapPin className="h-5 w-5 text-[var(--clay-strong)]" aria-hidden="true" />
                 <span>{t("checkout.selectAddressHeading")}</span>
               </h2>
               {addresses.length > 0 && (

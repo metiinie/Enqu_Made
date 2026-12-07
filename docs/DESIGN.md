@@ -53,6 +53,20 @@ Rules: re-run the check whenever a token changes (add a Vitest test that compute
 }
 ```
 
+### Seller Studio Palette (`/seller/*`)
+The authenticated Seller Studio keeps a dedicated crisp light-neutral + ink + yellow/blue workspace palette in `frontend/src/app/globals.css` so artisans can read order numbers, stock, and ETB payouts effortlessly on low-end screens:
+
+| Token | Value | Use |
+|---|---|---|
+| `--seller-bg` | `#F4F4F6` | Studio canvas background |
+| `--seller-surface` | `#FFFFFF` | Cards, navigation rail, mobile bottom bar |
+| `--seller-ink` | `#111111` | Primary text, active nav pills, primary CTA fill |
+| `--seller-muted-text` | `#5C5C60` | AA secondary text on `--seller-surface` and `--seller-bg` |
+| `--seller-muted` | `#8E8E93` | Non-text icons only (never body text) |
+| `--seller-border` | `#E5E5EA` | Hairline borders |
+| `--seller-accent` | `#FACC15` | Status/verified highlights (always paired with `--seller-ink` text) |
+| `--seller-info` / `--seller-info-text` | `#60A5FA` / `#1D4ED8` | Order/balance highlights and links |
+
 ## 2. Typography
 - UI: a highly readable sans-serif (Inter or Noto Sans). Optional display face for headings (a warm serif or distinctive grotesk), used sparingly.
 - Load **Noto Sans Ethiopic** now as a fallback so Amharic renders correctly later; use `font-display: swap` and subset to Latin + Ethiopic to keep payloads small.
@@ -93,8 +107,8 @@ Every list-like component ships with **loading (skeleton), empty and error** sta
 | `/leaderboard`, `/how-rankings-work` | Rankings and transparency | Period tabs (Week/Month/All time), category + region filters |
 | `/cart`, `/checkout`, `/checkout/result` | Purchase | Sticky order summary; price + delivery + total visible before pay; returns/refund summary |
 | `/account/*` | Orders, order detail + timeline, addresses, wishlist, reviews, profile | |
-| `/become-a-seller`, `/seller/*` | Application, shop, products, orders, payouts, enquiries, performance | Photo guidance on new product |
-| `/admin/*` | Sellers, products, categories, settings, homepage, orders, refunds, payouts, reports, reviews, audit log | Queues first (what needs attention today) |
+| `/become-a-seller`, `/seller/*` | Application, shop, products, orders, payouts, enquiries, performance | Simplified 2-group rail + 5-tab mobile bar; dedicated Seller Studio palette; photo guidance on new product |
+| `/admin/*` | Sellers, products, orders, refunds, enquiries, payouts, reports, categories, users, homepage, content, delivery-zones, settings, audit-log | Queues first (what needs attention today) + 5-tab mobile bar |
 | `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email` | Auth | Clear, short forms |
 | `/about`, `/help`, `/policies/[slug]` | Content | `DRAFT: owner to confirm` banner while drafts |
 

@@ -15,7 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 
-import { Badge, Count } from "@/components/stageshow/kit";
+import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -170,7 +170,7 @@ export function HomepageCurationManager() {
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="accent">
             <Sparkles className="mr-1 h-3 w-3" aria-hidden="true" />
-            <Count value={lookups.activeCount} duration={250} /> active slots
+            {lookups.activeCount} active slots
           </Badge>
           <Badge tone="neutral">{lookups.banners.length} banners</Badge>
           <Badge tone="neutral">{lookups.productPins.length} pieces</Badge>
@@ -257,7 +257,7 @@ export function HomepageCurationManager() {
                   setFeatureType(e.target.value as FeatureType);
                   setRefId("");
                 }}
-                className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
               >
                 <option value="PRODUCT">Featured Product</option>
                 <option value="ARTISAN">Featured Artisan</option>
@@ -277,7 +277,7 @@ export function HomepageCurationManager() {
                   id="hp-product"
                   value={refId}
                   onChange={(e) => setRefId(e.target.value)}
-                  className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                  className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                 >
                   <option value="">Select product...</option>
                   {products.map((p) => (
@@ -326,7 +326,7 @@ export function HomepageCurationManager() {
                   id="hp-artisan"
                   value={refId}
                   onChange={(e) => setRefId(e.target.value)}
-                  className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                  className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                 >
                   <option value="">Select artisan...</option>
                   {artisans.map((a) => (
@@ -369,7 +369,7 @@ export function HomepageCurationManager() {
                     value={bannerTitle}
                     onChange={(e) => setBannerTitle(e.target.value)}
                     placeholder="e.g. Meskel Woven Collection"
-                    className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                    className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                   />
                 </div>
 
@@ -386,7 +386,7 @@ export function HomepageCurationManager() {
                     value={bannerSubtitle}
                     onChange={(e) => setBannerSubtitle(e.target.value)}
                     placeholder="Handspun Dorze & Gamo textiles"
-                    className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                    className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                   />
                 </div>
 
@@ -403,7 +403,7 @@ export function HomepageCurationManager() {
                       type="text"
                       value={bannerCtaLabel}
                       onChange={(e) => setBannerCtaLabel(e.target.value)}
-                      className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                      className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                     />
                   </div>
                   <div>
@@ -418,7 +418,7 @@ export function HomepageCurationManager() {
                       type="text"
                       value={bannerCtaHref}
                       onChange={(e) => setBannerCtaHref(e.target.value)}
-                      className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3 font-mono text-xs text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                      className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3 font-mono text-xs text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                     />
                   </div>
                 </div>

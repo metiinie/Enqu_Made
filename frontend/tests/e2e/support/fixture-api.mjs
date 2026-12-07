@@ -628,6 +628,85 @@ export function createFixtureApiServer() {
       ]);
     }
 
+    if (path.startsWith("/api/v1/seller/orders/")) {
+      const orderId = path.replace("/api/v1/seller/orders/", "").split("/")[0];
+      return sendJson(res, 200, {
+        orderId,
+        orderNumber: orderId === "ord-2" ? "EM-2026-1099" : "EM-2026-1042",
+        orderStatus: orderId === "ord-2" ? "COMPLETED" : "PAID",
+        paymentStatus: "SUCCESS",
+        sellerGrossMinor: 290000,
+        sellerRefundedMinor: 0,
+        sellerFeeMinor: 29000,
+        sellerNetMinor: 261000,
+        shippingAddress: {
+          fullName: "Dawit Tesfaye",
+          phone: "+251911000003",
+          city: "Addis Ababa",
+          subCity: "Bole",
+          line1: "Bole Medhanialem St 14",
+        },
+        customerNote: "Please wrap carefully for gifting.",
+        placedAt: NOW_ISO,
+        items: [
+          {
+            id: "item-1",
+            productId: "prod-1",
+            titleSnapshot: "Addis Terracotta Jebena",
+            unitPriceMinor: 145000,
+            quantity: 2,
+            lineTotalMinor: 290000,
+            platformFeeMinor: 29000,
+            refundedMinor: 0,
+            status: orderId === "ord-2" ? "DELIVERED" : "PREPARING",
+          },
+        ],
+        shipment: {
+          id: "ship-1",
+          sellerId: "seller-1",
+          method: "SELLER",
+          status: orderId === "ord-2" ? "DELIVERED" : "PREPARING",
+          trackingRef: "ETH-ADDIS-402",
+          events: [
+            {
+              id: "ev-1",
+              status: "PAID",
+              note: "Payment verified server-side",
+              createdAt: NOW_ISO,
+            },
+            {
+              id: "ev-2",
+              status: orderId === "ord-2" ? "DELIVERED" : "PREPARING",
+              note: "Packed by studio",
+              createdAt: NOW_ISO,
+            },
+          ],
+        },
+        events: [
+          {
+            id: "oev-1",
+            type: "PAYMENT_CONFIRMED",
+            fromStatus: "PENDING_PAYMENT",
+            toStatus: "PAID",
+            actorId: null,
+            actorRole: "SYSTEM",
+            note: "Payment verified server-side",
+            createdAt: NOW_ISO,
+          },
+          {
+            id: "oev-2",
+            type: "SHIPMENT_STATUS_UPDATED",
+            fromStatus: "ACCEPTED",
+            toStatus: orderId === "ord-2" ? "DELIVERED" : "PREPARING",
+            actorId: "u-seller-1",
+            actorRole: "SELLER",
+            note: "Packed by studio",
+            createdAt: NOW_ISO,
+          },
+        ],
+      });
+    }
+
     if (path === "/api/v1/seller/products") {
       return sendJson(
         res,
@@ -983,6 +1062,28 @@ export function createFixtureApiServer() {
                 createdAt: NOW_ISO,
               },
             ],
+          },
+        ],
+        events: [
+          {
+            id: "oev-1",
+            type: "PAYMENT_CONFIRMED",
+            fromStatus: "PENDING_PAYMENT",
+            toStatus: "PAID",
+            actorId: null,
+            actorRole: "SYSTEM",
+            note: "Payment verified server-side",
+            createdAt: NOW_ISO,
+          },
+          {
+            id: "oev-2",
+            type: "SHIPMENT_STATUS_UPDATED",
+            fromStatus: "ACCEPTED",
+            toStatus: orderId === "ord-2" ? "DELIVERED" : "PREPARING",
+            actorId: "u-seller-1",
+            actorRole: "SELLER",
+            note: "Packed by studio",
+            createdAt: NOW_ISO,
           },
         ],
         refunds: [],

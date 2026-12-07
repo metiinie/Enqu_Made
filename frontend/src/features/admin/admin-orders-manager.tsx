@@ -11,12 +11,12 @@ import {
   Receipt,
   RefreshCw,
   Search,
-  Truck,
   X,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { computeOrderProgress } from "@/features/orders/order-progress";
+import { OrderTimeline } from "@/features/orders/order-timeline";
 import { SellerOrderItemControls } from "@/features/seller/seller-order-item-controls";
 import { ApiError, apiFetch } from "@/lib/api";
 import type {
@@ -456,55 +456,12 @@ export function AdminOrdersManager() {
             </div>
           </div>
 
-          {/* Vertical Shipment Event Timeline */}
-          <div className="space-y-3 border-t border-[var(--sand-dark)]/70 pt-4">
-            <h3 className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
-              <Truck className="h-3.5 w-3.5 text-[var(--forest)]" aria-hidden="true" />
-              <span>Shipment Event History</span>
-            </h3>
-
-            {order.shipments.length === 0 ? (
-              <p className="text-xs text-[var(--muted)]">No shipments recorded yet.</p>
-            ) : (
-              <div className="space-y-3">
-                {order.shipments.map((sh) => (
-                  <div
-                    key={sh.id}
-                    className="rounded-xl border border-[var(--sand-dark)]/80 bg-[var(--offwhite)]/70 p-3.5 text-xs space-y-2.5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-[var(--forest)]">
-                        {sh.method} · {sh.status}
-                      </span>
-                      {sh.trackingRef && (
-                        <span className="rounded-md bg-white px-2 py-0.5 font-mono text-[11px] text-[var(--charcoal)] border border-[var(--sand-dark)]">
-                          Ref: {sh.trackingRef}
-                        </span>
-                      )}
-                    </div>
-
-                    <ul className="relative space-y-2.5 border-l-2 border-[var(--sand-dark)] pl-3.5">
-                      {sh.events.map((ev) => (
-                        <li key={ev.id} className="relative">
-                          <span
-                            className="absolute -left-[19px] top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-[var(--forest)]"
-                            aria-hidden="true"
-                          />
-                          <p className="font-semibold text-[var(--charcoal)]">{ev.status}</p>
-                          <p className="text-[11px] text-[var(--muted)] tabular-nums">
-                            {formatEatDateTime(new Date(ev.createdAt))} EAT
-                          </p>
-                          {ev.note && (
-                            <p className="mt-0.5 text-[var(--charcoal)]/85">{ev.note}</p>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          {/* Order Activity Timeline */}
+          <OrderTimeline
+            events={order.events}
+            shipments={order.shipments}
+            variant="default"
+          />
 
           {/* Refunds if present */}
           {order.refunds.length > 0 && (
@@ -688,7 +645,7 @@ export function AdminOrdersManager() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search order #EM-... or buyer..."
-            className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)]/60 pr-11 pl-10 text-sm text-[var(--charcoal)] placeholder:text-[var(--muted)]/80 focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+            className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)]/60 pr-11 pl-10 text-sm text-[var(--charcoal)] placeholder:text-[var(--muted)]/80 focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
           />
           {search && (
             <button

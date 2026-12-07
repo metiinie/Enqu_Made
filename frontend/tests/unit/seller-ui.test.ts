@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { isSellerNavActive, SELLER_NAV_ITEMS } from "@/features/seller/seller-nav";
+import { isSellerNavActive, SELLER_NAV_GROUPS, SELLER_NAV_ITEMS } from "@/features/seller/seller-nav";
 import { t } from "@/lib/i18n";
 import { contrastRatio } from "./contrast.test";
 
 const SRC_ROOT = resolve(__dirname, "../../src");
 
-describe("Seller Studio UI redesign & StageShow integration", () => {
-  it("defines the exact 8 Seller Studio navigation routes in requested order", () => {
+describe("Seller Studio UI redesign & palette compliance", () => {
+  it("defines the simplified 7 grouped Seller Studio navigation routes", () => {
     expect(
       SELLER_NAV_ITEMS.map((item) => ({
         href: item.href,
@@ -17,26 +17,45 @@ describe("Seller Studio UI redesign & StageShow integration", () => {
       }))
     ).toEqual([
       { href: "/seller", label: "Overview" },
-      { href: "/seller/products", label: "Products" },
-      { href: "/seller/products/new", label: "New Product" },
       { href: "/seller/orders", label: "Orders" },
-      { href: "/seller/performance", label: "Performance & Reviews" },
-      { href: "/seller/payouts", label: "Payouts" },
+      { href: "/seller/products", label: "Products" },
       { href: "/seller/enquiries", label: "Enquiries" },
+      { href: "/seller/payouts", label: "Payouts" },
+      { href: "/seller/performance", label: "Performance & Reviews" },
       { href: "/seller/shop", label: "Shop Profile" },
+    ]);
+
+    expect(SELLER_NAV_GROUPS).toHaveLength(2);
+    expect(SELLER_NAV_GROUPS.map((g) => t(g.labelKey))).toEqual([
+      "Daily Operations",
+      "Finance & Studio",
     ]);
   });
 
-  it("activates Products vs New Product accurately without overlap", () => {
+  it("activates Seller Studio sections cleanly and keeps operational pages animation-free", () => {
     expect(isSellerNavActive("/seller", "/seller")).toBe(true);
     expect(isSellerNavActive("/seller", "/seller/products")).toBe(false);
 
     expect(isSellerNavActive("/seller/products", "/seller/products")).toBe(true);
     expect(isSellerNavActive("/seller/products", "/seller/products/prod-123")).toBe(true);
-    expect(isSellerNavActive("/seller/products", "/seller/products/new")).toBe(false);
-
-    expect(isSellerNavActive("/seller/products/new", "/seller/products/new")).toBe(true);
+    expect(isSellerNavActive("/seller/products", "/seller/products/new")).toBe(true);
     expect(isSellerNavActive("/seller/orders", "/seller/orders/ord-99")).toBe(true);
+
+    const sellerShell = readFileSync(resolve(SRC_ROOT, "features/seller/seller-shell.tsx"), "utf8");
+    expect(sellerShell).toContain('aria-label="Seller Studio mobile bar"');
+    expect(sellerShell).not.toContain('variant="pills"');
+
+    for (const opRel of [
+      "app/seller/page.tsx",
+      "features/seller/seller-orders-workspace.tsx",
+      "app/seller/payouts/page.tsx",
+    ]) {
+      const source = readFileSync(resolve(SRC_ROOT, opRel), "utf8");
+      expect(source).not.toContain("SellerStudioOverviewStage");
+      expect(source).not.toContain("SellerOrdersPipelineStage");
+      expect(source).not.toContain("SellerPayoutsWalletStage");
+      expect(source).not.toContain("window__dots");
+    }
   });
 
   it("defines the requested Seller Studio color palette tokens in globals.css and satisfies AA contrast", () => {

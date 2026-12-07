@@ -103,12 +103,7 @@ export function SellerReviewsPanel({ initialReviews }: SellerReviewsPanelProps) 
   return (
     <section className="enku-seller-window enku-stage enku-seller-stage">
       <div className="enku-seller-window__chrome">
-        <div className="flex items-center gap-2.5">
-          <span className="enku-seller-window__dots" aria-hidden="true">
-            <span className="enku-seller-window__dot" />
-            <span className="enku-seller-window__dot" />
-            <span className="enku-seller-window__dot" />
-          </span>
+        <div className="flex items-center gap-2">
           <MessageCircle className="h-4 w-4 text-[var(--seller-ink)]" aria-hidden="true" />
           <h2 className="text-base font-bold text-[var(--seller-ink)]">Verified Buyer Reviews</h2>
         </div>
@@ -274,8 +269,8 @@ export function SellerReviewsPanel({ initialReviews }: SellerReviewsPanelProps) 
                           onChange={(e) =>
                             setDrafts((prev) => ({ ...prev, [rev.id]: e.target.value }))
                           }
-                          placeholder="Thank the buyer or address their feedback respectfully..."
-                          className="w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] p-3 text-xs text-[var(--seller-ink)] placeholder:text-[var(--seller-muted)] focus:border-[var(--seller-ink)]"
+                          placeholder={t("seller.replyPlaceholder")}
+                          className="w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] p-3 text-xs text-[var(--seller-ink)] placeholder:text-[var(--seller-muted-text)] focus:border-[var(--seller-ink)]"
                         />
                         <div className="flex flex-wrap items-center gap-2">
                           <Button
@@ -286,7 +281,7 @@ export function SellerReviewsPanel({ initialReviews }: SellerReviewsPanelProps) 
                             onClick={() => void submitReply(rev.id)}
                             className="bg-[var(--seller-ink)] text-white hover:opacity-90"
                           >
-                            {pendingId === rev.id ? "Publishing..." : "Publish reply"}
+                            {pendingId === rev.id ? t("seller.publishingReply") : t("seller.publishReply")}
                           </Button>
                           <button
                             type="button"
@@ -298,7 +293,7 @@ export function SellerReviewsPanel({ initialReviews }: SellerReviewsPanelProps) 
                             className="inline-flex min-h-10 items-center gap-1 rounded-full border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-xs font-semibold text-[var(--seller-ink)] hover:bg-[var(--seller-bg)]"
                           >
                             <X className="h-3.5 w-3.5 text-[var(--seller-muted)]" aria-hidden="true" />
-                            <span>Cancel</span>
+                            <span>{t("seller.cancelAction")}</span>
                           </button>
                         </div>
                       </div>

@@ -56,6 +56,23 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm e2e
 2. Paste the **kickoff prompt** from [`AGENTS.md`](AGENTS.md#7-kickoff-prompt-paste-into-the-ai-ide-to-start).
 3. Review each phase summary, then reply **"continue"**.
 
+## Seller Studio (`/seller/*`) Design & Palette
+The Seller Studio uses its own dedicated high-clarity workspace palette (defined in [`frontend/src/app/globals.css`](frontend/src/app/globals.css)) while keeping public storefront and Admin pages on the warm Ethiopian clay/sand/forest palette in [`docs/DESIGN.md`](docs/DESIGN.md).
+
+| Token | Value | Purpose |
+|---|---|---|
+| `--seller-bg` | `#F4F4F6` | Studio workspace canvas |
+| `--seller-surface` | `#FFFFFF` | Cards, sidebar rail, mobile bottom bar |
+| `--seller-ink` | `#111111` | Primary text, active sidebar pills, primary studio CTAs |
+| `--seller-muted-text` | `#5C5C60` | WCAG AA secondary text & labels on `#FFFFFF` / `#F4F4F6` |
+| `--seller-muted` | `#8E8E93` | Muted icons & non-text accents only |
+| `--seller-border` | `#E5E5EA` | 1 px hairline card and rail borders |
+| `--seller-accent` | `#FACC15` | Verified shop badge, active filter pills, primary CTA icon highlight (pair with `--seller-ink`) |
+| `--seller-info` / `--seller-info-text` | `#60A5FA` / `#1D4ED8` | Order/balance badges and action links |
+
+- **Navigation:** 2-group sidebar on desktop (`Daily Operations`: Overview, Orders, Products, Enquiries; `Finance & Studio`: Payouts, Performance & Reviews, Shop Profile) plus a top `+ New Product` CTA and a 5-tab mobile bottom bar (`Overview`, `Orders`, `Products`, `Payouts`, `More`).
+- **Operational clarity:** Authenticated `/seller/*` and `/admin/*` screens keep data static and immediate (no StageShow marketing animations or count-up tickers).
+
 ## Business settings awaiting owner confirmation
 Commission, payout schedule, delivery model, return window, ranking policy and similar rules are **settings marked `[CONFIRM]`**. The app runs with safe defaults and shows a warning in `/admin/settings` until each is confirmed. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md#open-decisions-to-ask-the-owner-do-not-guess).
 

@@ -71,7 +71,7 @@ function ResetPasswordForm() {
         <div
           role="status"
           aria-live="polite"
-          className="rounded-md border border-[var(--green)]/30 bg-[var(--green)]/10 px-4 py-3 text-sm text-[var(--green)]"
+          className="rounded-md border border-[var(--green-strong)]/30 bg-[var(--green)]/10 px-4 py-3 text-sm text-[var(--green-strong)]"
         >
           {successMessage}
         </div>

@@ -289,7 +289,7 @@ export function ContentPagesManager() {
                       required
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                      className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                     />
                   </div>
 
@@ -304,7 +304,7 @@ export function ContentPagesManager() {
                       id="content-status"
                       value={status}
                       onChange={(e) => setStatus(e.target.value as ContentStatus)}
-                      className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                      className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                     >
                       <option value="DRAFT">DRAFT (owner-to-confirm banner)</option>
                       <option value="PUBLISHED">PUBLISHED</option>
@@ -330,7 +330,7 @@ export function ContentPagesManager() {
                     required
                     value={bodyMarkdown}
                     onChange={(e) => setBodyMarkdown(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)]/35 p-3.5 font-mono text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                    className="mt-1.5 w-full rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)]/35 p-3.5 font-mono text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                   />
                 </div>
 

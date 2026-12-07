@@ -29,7 +29,7 @@ export function ProductCard({
       <div
         className={cn(
           "relative shrink-0 overflow-hidden bg-[var(--sand)]",
-          isList ? "aspect-square w-32 sm:w-44" : "aspect-[4/4.3] w-full"
+          isList ? "aspect-square w-32 sm:w-44" : "aspect-[4/5] w-full"
         )}
       >
         <Link href={`/products/${product.slug}`} className="block h-full w-full">
@@ -77,7 +77,7 @@ export function ProductCard({
         )}
       >
         <div className="min-w-0">
-          {product.ratingAvg !== null && (
+          {product.ratingAvg !== null ? (
             <p className="mb-1 inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-[var(--charcoal)]">
               <Star
                 className="h-3.5 w-3.5 fill-[var(--gold)] text-[var(--gold)]"
@@ -85,6 +85,10 @@ export function ProductCard({
               />
               <span>{product.ratingAvg.toFixed(1)}</span>
               <span className="font-normal text-[var(--muted)]">({product.ratingCount})</span>
+            </p>
+          ) : (
+            <p className="mb-1 truncate text-[11px] font-medium text-[var(--muted)]">
+              {t("card.notEnoughReviews")}
             </p>
           )}
 

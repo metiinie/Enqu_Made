@@ -691,6 +691,7 @@ export interface AdminOrderDetailDto {
   placedAt: string;
   items: OrderItemDto[];
   shipments: ShipmentDto[];
+  events?: OrderEventDto[];
   refunds: RefundDto[];
 }
 

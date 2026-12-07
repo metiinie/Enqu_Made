@@ -161,12 +161,7 @@ export function SellerPayoutMethodForm({ initialMethod }: SellerPayoutMethodForm
   return (
     <section aria-labelledby="seller-payout-method-heading" className="enku-seller-window">
       <div className="enku-seller-window__chrome">
-        <div className="flex items-center gap-2.5">
-          <span className="enku-seller-window__dots" aria-hidden="true">
-            <span className="enku-seller-window__dot" />
-            <span className="enku-seller-window__dot" />
-            <span className="enku-seller-window__dot" />
-          </span>
+        <div className="flex items-center gap-2">
           <Lock className="h-4 w-4 text-[var(--seller-ink)]" aria-hidden="true" />
           <h2
             id="seller-payout-method-heading"
@@ -427,7 +422,7 @@ export function SellerPayoutMethodForm({ initialMethod }: SellerPayoutMethodForm
                 onChange={(e) => setMakeDefault(e.target.checked)}
                 className="h-4 w-4 accent-[var(--seller-ink)]"
               />
-              <span>Set as default settlement account</span>
+              <span>{t("seller.setDefaultPayout")}</span>
             </label>
 
             <div className="flex flex-wrap gap-2">
@@ -437,7 +432,7 @@ export function SellerPayoutMethodForm({ initialMethod }: SellerPayoutMethodForm
                 disabled={saving}
                 className="bg-[var(--seller-ink)] text-white hover:opacity-90"
               >
-                {saving ? t("admin.savingAction") : "Save payout account"}
+                {saving ? t("admin.savingAction") : t("seller.savePayoutAccount")}
               </Button>
             </div>
           </form>

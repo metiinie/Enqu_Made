@@ -12,7 +12,7 @@ import {
   Wallet,
 } from "lucide-react";
 
-import { Badge, Count, Meter } from "@/components/stageshow/kit";
+import { Badge, Meter } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
 import { AdminAnalyticsCharts } from "@/features/admin/admin-operations-visuals";
@@ -220,12 +220,7 @@ export function AdminReportsAndPayouts({
             className="enku-admin-window enku-stage enku-admin-stage"
           >
             <div className="enku-admin-window__chrome">
-              <div className="flex items-center gap-2.5">
-                <span className="enku-admin-window__dots" aria-hidden="true">
-                  <span className="enku-admin-window__dot" />
-                  <span className="enku-admin-window__dot" />
-                  <span className="enku-admin-window__dot" />
-                </span>
+              <div className="flex items-center gap-2">
                 <Landmark className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
                 <span className="text-xs font-semibold text-[var(--charcoal)]">
                   Treasury Waterfall · Authoritative ETB Reconciliation
@@ -390,7 +385,7 @@ export function AdminReportsAndPayouts({
                 id="payout-seller"
                 value={sellerId}
                 onChange={(e) => setSellerId(e.target.value)}
-                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
               >
                 {sellers.length === 0 ? (
                   <option value="">No approved sellers</option>
@@ -419,7 +414,7 @@ export function AdminReportsAndPayouts({
                 value={amountEtb}
                 onChange={(e) => setAmountEtb(e.target.value)}
                 placeholder="e.g. 1250"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 font-mono text-sm font-semibold text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 font-mono text-sm font-semibold text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
               />
             </div>
 
@@ -436,7 +431,7 @@ export function AdminReportsAndPayouts({
                 required
                 value={method}
                 onChange={(e) => setMethod(e.target.value)}
-                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
               />
             </div>
 
@@ -453,7 +448,7 @@ export function AdminReportsAndPayouts({
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
                 placeholder="e.g. CBE-TX-99102"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 font-mono text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 font-mono text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
               />
             </div>
 
@@ -498,9 +493,7 @@ export function AdminReportsAndPayouts({
                 <h2 className="font-display text-base font-semibold text-[var(--forest)]">
                   Artisan Payout Ledger
                 </h2>
-                <Badge tone="neutral">
-                  <Count value={payouts.length} duration={250} /> entries
-                </Badge>
+                <Badge tone="neutral">{payouts.length} entries</Badge>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums">
                 <span className="text-[var(--muted)]">

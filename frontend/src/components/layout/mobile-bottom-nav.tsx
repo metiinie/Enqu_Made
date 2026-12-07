@@ -38,7 +38,7 @@ export function MobileBottomNav() {
 
   return (
     <nav
-      aria-label="Mobile app bar"
+      aria-label={t("nav.mobileAppBarAria")}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--sand-dark)] bg-[var(--offwhite)]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
     >
       <ul className="grid h-16 grid-cols-5">
@@ -60,6 +60,12 @@ export function MobileBottomNav() {
                     : "text-[var(--muted)] hover:text-[var(--charcoal)]"
                 )}
               >
+                {isActive && (
+                  <span
+                    className="absolute top-0 h-0.5 w-8 rounded-full bg-[var(--clay-strong)]"
+                    aria-hidden="true"
+                  />
+                )}
                 <span className="relative inline-flex items-center justify-center">
                   <Icon
                     className={cn("h-5 w-5", isActive && "stroke-[2.3]")}

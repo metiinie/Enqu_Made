@@ -49,7 +49,7 @@ export default async function BecomeASellerPage() {
           </div>
         ) : user.role === "SELLER" ? (
           <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 sm:p-8 space-y-4">
-            <p className="text-sm font-medium text-[var(--green)]">
+            <p className="text-sm font-medium text-[var(--green-strong)]">
               {t("sellerApply.alreadyApproved")}
             </p>
             <Link href="/seller" className={cn(buttonVariants({ variant: "primary" }))}>
