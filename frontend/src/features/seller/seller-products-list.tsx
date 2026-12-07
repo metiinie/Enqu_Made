@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { Package, Plus } from "lucide-react";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Badge } from "@/components/stageshow/kit";
+import "@/components/stageshow/enku-look.css";
+import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { SellerProductDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
@@ -96,13 +99,19 @@ export function SellerProductsList() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--seller-ink)] sm:text-3xl">
             {t("seller.productsTitle")}
           </h1>
-          <p className="mt-1 text-sm text-[var(--muted)]">{t("seller.productsSubtitle")}</p>
+          <p className="mt-1 text-sm text-[var(--seller-muted-text)]">
+            {t("seller.productsSubtitle")}
+          </p>
         </div>
-        <Link href="/seller/products/new" className={cn(buttonVariants({ variant: "primary" }))}>
-          {t("seller.navNewProduct")}
+        <Link
+          href="/seller/products/new"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--seller-ink)] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+        >
+          <Plus className="h-4 w-4 text-[var(--seller-accent)]" aria-hidden="true" />
+          <span>{t("seller.navNewProduct")}</span>
         </Link>
       </div>
 
@@ -124,10 +133,10 @@ export function SellerProductsList() {
                 aria-pressed={active}
                 onClick={() => setFilter(tab.key)}
                 className={cn(
-                  "min-h-11 rounded-full border px-4 text-xs font-semibold transition-colors",
+                  "min-h-11 rounded-full border px-4 text-xs font-bold transition-colors",
                   active
-                    ? "border-[var(--forest)] bg-[var(--forest)] text-white"
-                    : "border-[var(--sand-dark)] bg-white text-[var(--charcoal)] hover:bg-[var(--sand)]/60"
+                    ? "border-[var(--seller-accent)] bg-[var(--seller-accent)] text-[var(--seller-ink)] shadow-xs"
+                    : "border-[var(--seller-border)] bg-[var(--seller-surface)] text-[var(--seller-ink)] hover:bg-[var(--seller-bg)]"
                 )}
               >
                 {tab.label} ({tab.count})
@@ -140,7 +149,7 @@ export function SellerProductsList() {
       {error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
         >
           <span>
             {t("common.errorPrefix")} {error}
@@ -152,91 +161,124 @@ export function SellerProductsList() {
       )}
 
       {loading ? (
-        <div className="space-y-3" aria-busy="true">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="h-20 animate-pulse rounded-xl bg-[var(--sand)]" />
+            <div
+              key={n}
+              className="h-56 animate-pulse rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-surface)]"
+            />
           ))}
         </div>
       ) : products.length === 0 ? (
-        <div className="rounded-xl border border-[var(--sand-dark)] bg-white p-8 text-center space-y-4">
-          <p className="text-sm text-[var(--charcoal)]/75">{t("seller.productsEmpty")}</p>
-          <Link href="/seller/products/new" className={cn(buttonVariants({ variant: "primary" }))}>
-            {t("seller.navNewProduct")}
+        <div className="enku-seller-window space-y-4 p-10 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--seller-bg)] text-[var(--seller-muted)]">
+            <Package className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <p className="text-sm text-[var(--seller-muted-text)]">{t("seller.productsEmpty")}</p>
+          <Link
+            href="/seller/products/new"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--seller-ink)] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            <Plus className="h-4 w-4 text-[var(--seller-accent)]" aria-hidden="true" />
+            <span>{t("seller.navNewProduct")}</span>
           </Link>
         </div>
       ) : filteredProducts.length === 0 ? (
-        <div className="rounded-xl border border-[var(--sand-dark)] bg-white p-8 text-center">
-          <p className="text-sm text-[var(--charcoal)]/75">
+        <div className="enku-seller-window p-10 text-center">
+          <p className="text-sm text-[var(--seller-muted-text)]">
             {t("seller.productsFilterEmpty")}
           </p>
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filteredProducts.map((product) => {
             const busy = busyId === product.id;
             const thumb = product.images[0]?.url;
             return (
               <li
                 key={product.id}
-                className="flex flex-col gap-4 rounded-xl border border-[var(--sand-dark)] bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="enku-stage enku-seller-stage flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-surface)] transition-shadow hover:shadow-md"
               >
-                <div className="flex items-start gap-4">
-                  {thumb ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={thumb}
-                      alt={product.images[0]?.alt ?? product.title}
-                      className="h-16 w-16 shrink-0 rounded-lg object-cover"
-                    />
-                  ) : (
-                    <div className="h-16 w-16 shrink-0 rounded-lg bg-[var(--sand)]" />
-                  )}
+                <div>
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-[var(--seller-bg)]">
+                    {thumb ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={thumb}
+                        alt={product.images[0]?.alt ?? product.title}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-[var(--seller-muted)]">
+                        <Package className="h-8 w-8" aria-hidden="true" />
+                      </div>
+                    )}
 
-                  <div>
-                    <p className="font-semibold text-[var(--charcoal)]">{product.title}</p>
-                    <p className="text-xs text-[var(--charcoal)]/70">
-                      {product.categoryName} · {etb(product.priceMinor)} · Stock: {product.stock}
-                    </p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-[var(--sand)] px-2.5 py-0.5 text-xs font-semibold text-[var(--charcoal)]">
-                        {product.status}
-                      </span>
-                      {product.statusReason && (
-                        <span className="text-xs text-[var(--danger)]">{product.statusReason}</span>
+                    <span className="absolute top-3 left-3 rounded-full bg-[var(--seller-ink)]/90 px-3 py-1 text-xs font-bold text-white tabular-nums">
+                      {etb(product.priceMinor)}
+                    </span>
+
+                    <span
+                      className={cn(
+                        "absolute top-3 right-3 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase",
+                        product.status === "PUBLISHED"
+                          ? "bg-[var(--seller-accent)] text-[var(--seller-ink)]"
+                          : "bg-[var(--seller-surface)]/95 text-[var(--seller-ink)]"
                       )}
+                    >
+                      {product.status}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="line-clamp-2 text-base font-bold text-[var(--seller-ink)]">
+                        {product.title}
+                      </p>
                     </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--seller-muted-text)]">
+                      <span>{product.categoryName}</span>
+                      <span>·</span>
+                      <Badge tone={product.stock <= 5 ? "warning" : "accent"}>
+                        Stock: {product.stock}
+                      </Badge>
+                    </div>
+                    {product.statusReason && (
+                      <p className="text-xs font-medium text-[var(--danger)]">
+                        {product.statusReason}
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 border-t border-[var(--seller-border)] bg-[var(--seller-bg)]/45 p-3.5">
                   {(product.status === "DRAFT" ||
                     product.status === "PAUSED" ||
                     product.status === "REJECTED") && (
-                    <Button
+                    <button
                       type="button"
-                      size="sm"
                       disabled={busy}
                       onClick={() => void handlePublish(product.id)}
+                      className="inline-flex min-h-10 items-center rounded-full bg-[var(--seller-ink)] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
                     >
                       {t("seller.publishAction")}
-                    </Button>
+                    </button>
                   )}
 
                   {(product.status === "PUBLISHED" || product.status === "PENDING_REVIEW") && (
-                    <Button
+                    <button
                       type="button"
-                      size="sm"
-                      variant="secondary"
                       disabled={busy}
                       onClick={() => void handlePause(product.id)}
+                      className="inline-flex min-h-10 items-center rounded-full border border-[var(--seller-border)] bg-[var(--seller-surface)] px-4 text-xs font-semibold text-[var(--seller-ink)] transition-colors hover:bg-[var(--seller-bg)] disabled:opacity-50"
                     >
                       {t("seller.pauseAction")}
-                    </Button>
+                    </button>
                   )}
 
                   <Link
                     href={`/seller/products/${product.id}`}
-                    className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+                    className="inline-flex min-h-10 items-center rounded-full border border-[var(--seller-border)] bg-[var(--seller-surface)] px-4 text-xs font-semibold text-[var(--seller-ink)] transition-colors hover:bg-[var(--seller-bg)]"
                   >
                     {t("seller.editAction")}
                   </Link>
@@ -247,6 +289,7 @@ export function SellerProductsList() {
                     variant="danger"
                     disabled={busy}
                     onClick={() => void handleDelete(product.id)}
+                    className="ml-auto"
                   >
                     {t("seller.deleteAction")}
                   </Button>

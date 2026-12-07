@@ -1,7 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Banknote,
+  CheckCircle2,
+  Landmark,
+  Receipt,
+  ShieldAlert,
+  Wallet,
+} from "lucide-react";
 
+import { Badge, Count, Meter } from "@/components/stageshow/kit";
+import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
 import { AdminAnalyticsCharts } from "@/features/admin/admin-operations-visuals";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -11,10 +23,34 @@ import type {
   AdminSellerDto,
   AdminSellerListDto,
   PayoutDto,
+  PayoutStatus,
 } from "@/lib/auth-types";
 import { formatEatDateTime } from "@/lib/dates";
 import { t } from "@/lib/i18n";
 import { etb, parseEtbToMinor } from "@/lib/money";
+import { cn } from "@/lib/utils";
+
+type PayoutTab = "ALL" | PayoutStatus;
+
+function tryParseEtbMinor(raw: string): number | null {
+  if (!raw.trim()) return null;
+  try {
+    return parseEtbToMinor(raw);
+  } catch {
+    return null;
+  }
+}
+
+function payoutBadgeTone(status: PayoutStatus): "warning" | "success" | "danger" {
+  switch (status) {
+    case "PAID":
+      return "success";
+    case "PENDING":
+      return "warning";
+    case "CANCELLED":
+      return "danger";
+  }
+}
 
 export function AdminReportsAndPayouts() {
   const [reports, setReports] = useState<AdminReportsDto | null>(null);
@@ -24,7 +60,8 @@ export function AdminReportsAndPayouts() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Payout form state
+  // Payout desk filter & creation state
+  const [payoutTab, setPayoutTab] = useState<PayoutTab>("ALL");
   const [sellerId, setSellerId] = useState("");
   const [amountEtb, setAmountEtb] = useState("");
   const [method, setMethod] = useState("CBE Bank Transfer");
@@ -63,7 +100,7 @@ export function AdminReportsAndPayouts() {
 
   async function handleCreatePayout(e: React.FormEvent) {
     e.preventDefault();
-    const amountMinor = parseEtbToMinor(amountEtb);
+    const amountMinor = tryParseEtbMinor(amountEtb);
     if (!sellerId || amountMinor === null || amountMinor <= 0) {
       setError("Select an approved seller and enter a valid positive ETB amount.");
       return;
@@ -107,25 +144,62 @@ export function AdminReportsAndPayouts() {
     }
   }
 
+  const payoutStats = useMemo(() => {
+    const counts: Record<PayoutTab, number> = {
+      ALL: payouts.length,
+      PENDING: 0,
+      PAID: 0,
+      CANCELLED: 0,
+    };
+    let pendingMinor = 0;
+    let paidMinor = 0;
+    for (const p of payouts) {
+      counts[p.status] += 1;
+      if (p.status === "PENDING") pendingMinor += p.amountMinor;
+      if (p.status === "PAID") paidMinor += p.amountMinor;
+    }
+    return { counts, pendingMinor, paidMinor };
+  }, [payouts]);
+
+  const filteredPayouts = useMemo(
+    () => (payoutTab === "ALL" ? payouts : payouts.filter((p) => p.status === payoutTab)),
+    [payouts, payoutTab]
+  );
+
+  const selectedSeller = sellers.find((s) => s.id === sellerId) ?? null;
+  const draftAmountMinor = tryParseEtbMinor(amountEtb);
+
   if (loading) {
     return (
-      <div className="space-y-4" aria-busy="true">
+      <div className="space-y-5" aria-busy="true">
         <p className="text-sm text-[var(--charcoal)]/70">{t("common.loading")}</p>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="h-28 animate-pulse rounded-xl bg-[var(--sand)]" />
-          ))}
+        <div className="h-36 animate-pulse rounded-2xl bg-[var(--sand)]" />
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="h-64 animate-pulse rounded-2xl bg-[var(--sand)]" />
+          <div className="h-64 animate-pulse rounded-2xl bg-[var(--sand)]" />
         </div>
       </div>
     );
   }
+
+  const grossMinor = reports?.grossPaidMerchandiseMinor ?? 0;
+  const deliveryMinor = reports?.deliveryFeesCollectedMinor ?? 0;
+  const refundsMinor = reports?.processedRefundsMinor ?? 0;
+  const netMinor = reports?.netDeliveredMerchandiseMinor ?? 0;
+  const feesMinor = reports?.platformFeesEarnedMinor ?? 0;
+  const payoutsPaidMinor = reports?.payoutsPaidMinor ?? 0;
+  const estimatedPayableMinor = Math.max(0, netMinor - feesMinor - payoutsPaidMinor);
+
+  const deliveredRatio = grossMinor > 0 ? Math.min(1, Math.max(0, netMinor / grossMinor)) : 0;
+  const payoutCoverage =
+    netMinor - feesMinor > 0 ? Math.min(1, Math.max(0, payoutsPaidMinor / (netMinor - feesMinor))) : 0;
 
   return (
     <div className="space-y-8">
       {error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
         >
           <span>{error}</span>
           <Button type="button" variant="secondary" size="sm" onClick={() => void loadData()}>
@@ -136,220 +210,411 @@ export function AdminReportsAndPayouts() {
 
       {reports && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-5">
-              <p className="text-xs font-semibold uppercase text-[var(--muted)]">
-                Gross Paid Merchandise
-              </p>
-              <p className="mt-2 font-display text-2xl font-bold text-[var(--charcoal)] tabular-nums">
-                {etb(reports.grossPaidMerchandiseMinor)}
-              </p>
-              <p className="mt-1 text-xs text-[var(--muted)]">
-                Delivery fees collected: {etb(reports.deliveryFeesCollectedMinor)}
-              </p>
+          {/* 1. Executive Treasury & ETB Waterfall Window */}
+          <section
+            aria-label="Treasury waterfall"
+            className="enku-admin-window enku-stage enku-admin-stage"
+          >
+            <div className="enku-admin-window__chrome">
+              <div className="flex items-center gap-2.5">
+                <span className="enku-admin-window__dots" aria-hidden="true">
+                  <span className="enku-admin-window__dot" />
+                  <span className="enku-admin-window__dot" />
+                  <span className="enku-admin-window__dot" />
+                </span>
+                <Landmark className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
+                <span className="text-xs font-semibold text-[var(--charcoal)]">
+                  Treasury Waterfall · Authoritative ETB Reconciliation
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="neutral">{reports.approvedSellersCount} approved studios</Badge>
+                <Badge tone="success">{reports.publishedProductsCount} live listings</Badge>
+              </div>
             </div>
 
-            <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-5">
-              <p className="text-xs font-semibold uppercase text-[var(--muted)]">
-                Net Delivered Merchandise
-              </p>
-              <p className="mt-2 font-display text-2xl font-bold text-[var(--green-strong)] tabular-nums">
-                {etb(reports.netDeliveredMerchandiseMinor)}
-              </p>
-              <p className="mt-1 text-xs text-[var(--danger)]">
-                Processed refunds: {etb(reports.processedRefundsMinor)}
-              </p>
+            <div className="enku-admin-bento rounded-none border-0 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="enku-admin-bento__cell">
+                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  <span>1. Gross Paid GMV</span>
+                  <Banknote className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
+                </div>
+                <p className="mt-2 font-display text-2xl font-bold text-[var(--charcoal)] tabular-nums">
+                  {etb(grossMinor)}
+                </p>
+                <p className="mt-1.5 text-xs text-[var(--muted)] tabular-nums">
+                  + {etb(deliveryMinor)} delivery fees collected
+                </p>
+              </div>
+
+              <div className="enku-admin-bento__cell">
+                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  <span>2. Net Delivered</span>
+                  <CheckCircle2 className="h-4 w-4 text-[var(--green-strong)]" aria-hidden="true" />
+                </div>
+                <p className="mt-2 font-display text-2xl font-bold text-[var(--green-strong)] tabular-nums">
+                  {etb(netMinor)}
+                </p>
+                <p className="mt-1.5 text-xs text-[var(--danger)] tabular-nums">
+                  − {etb(refundsMinor)} refunds deducted
+                </p>
+              </div>
+
+              <div className="enku-admin-bento__cell enku-admin-bento__cell--tint">
+                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  <span>3. Artisan Settlements</span>
+                  <Wallet className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
+                </div>
+                <p className="mt-2 font-display text-2xl font-bold text-[var(--forest)] tabular-nums">
+                  {etb(payoutsPaidMinor)}
+                </p>
+                <p className="mt-1.5 text-xs text-[var(--muted)] tabular-nums">
+                  Remaining net pool: {etb(estimatedPayableMinor)}
+                </p>
+              </div>
+
+              <div className="enku-admin-bento__cell enku-admin-bento__cell--forest">
+                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-white/75">
+                  <span>4. Platform Commission</span>
+                  <ArrowUpRight className="h-4 w-4 text-[var(--gold)]" aria-hidden="true" />
+                </div>
+                <p className="mt-2 font-display text-2xl font-bold text-white tabular-nums">
+                  {etb(feesMinor)}
+                </p>
+                <p className="mt-1.5 text-xs text-white/75 tabular-nums">
+                  Delivered yield: {Math.round(deliveredRatio * 100)}% of paid GMV
+                </p>
+              </div>
             </div>
 
-            <div className="rounded-2xl border border-[var(--sand-dark)] bg-[var(--forest-deep)] p-5 text-white">
-              <p className="text-xs font-semibold uppercase text-white/75">
-                Platform Commission Earned
-              </p>
-              <p className="mt-2 font-display text-2xl font-bold tabular-nums">
-                {etb(reports.platformFeesEarnedMinor)}
-              </p>
-              <p className="mt-1 text-xs text-white/75">
-                Payouts settled: {etb(reports.payoutsPaidMinor)}
-              </p>
+            <div className="grid gap-4 border-t border-[var(--sand-dark)] bg-[var(--offwhite)]/70 px-5 py-3.5 md:grid-cols-2">
+              <div className="flex items-center gap-3 text-xs">
+                <span className="shrink-0 font-semibold text-[var(--charcoal)]">
+                  Delivered Conversion
+                </span>
+                <Meter value={deliveredRatio} tone="accent" className="h-2 flex-1" />
+                <span className="shrink-0 font-bold text-[var(--forest)] tabular-nums">
+                  {Math.round(deliveredRatio * 100)}%
+                </span>
+              </div>
+              <div className="flex items-center gap-3 text-xs">
+                <span className="shrink-0 font-semibold text-[var(--charcoal)]">
+                  Artisan Payout Coverage
+                </span>
+                <Meter value={payoutCoverage} tone="success" className="h-2 flex-1" />
+                <span className="shrink-0 font-bold text-[var(--green-strong)] tabular-nums">
+                  {Math.round(payoutCoverage * 100)}%
+                </span>
+              </div>
             </div>
-          </div>
+          </section>
 
+          {/* 2. Interactive Lifecycle & Category Share Analytics */}
           <AdminAnalyticsCharts reports={reports} />
         </>
       )}
 
-      {anomalies && (
-        <section className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 space-y-3">
-          <h2 className="text-lg font-bold text-[var(--charcoal)]">
-            {t("admin.anomaliesHeading")}
-          </h2>
-          {anomalies.items.length === 0 ? (
-            <p className="text-sm text-[var(--muted)]">{t("admin.anomaliesEmpty")}</p>
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {anomalies.items.map((anom, idx) => (
-                <li
-                  key={`${anom.sellerId}-${anom.kind}-${idx}`}
-                  className="rounded-xl border border-[var(--gold)] bg-[var(--gold)]/20 p-3 text-[var(--charcoal)]"
-                >
-                  <span className="font-mono text-xs font-bold uppercase">{anom.kind}</span> ·{" "}
-                  <strong>{anom.shopName}</strong>: {anom.detail}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-
-      {/* Manual Payout Creator & History */}
-      <section className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 space-y-5">
-        <h2 className="font-display text-lg font-semibold text-[var(--forest)]">
-          Record Manual Seller Payout
-        </h2>
-        <form onSubmit={(e) => void handleCreatePayout(e)} className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="payout-seller"
-              className="block text-xs font-semibold text-[var(--charcoal)]"
-            >
-              Approved Artisan Shop
-            </label>
-            <select
-              id="payout-seller"
-              value={sellerId}
-              onChange={(e) => setSellerId(e.target.value)}
-              className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
-            >
-              {sellers.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.shopName} ({s.city})
-                </option>
-              ))}
-            </select>
+      {/* 3. Settlement Workbench: Left Receipt Voucher + Right Ledger & Integrity */}
+      <div className="grid items-start gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
+        {/* Left: Receipt-style Payout Slip */}
+        <section
+          aria-label="Issue seller payout slip"
+          className="enku-admin-window enku-stage enku-admin-stage lg:sticky lg:top-20"
+        >
+          <div className="enku-admin-window__chrome">
+            <div className="flex items-center gap-2">
+              <Receipt className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
+              <h2 className="font-display text-base font-semibold text-[var(--forest)]">
+                Issue Payout Voucher
+              </h2>
+            </div>
+            <Badge tone="accent">Manual ETB</Badge>
           </div>
 
-          <div>
-            <label
-              htmlFor="payout-amount"
-              className="block text-xs font-semibold text-[var(--charcoal)]"
-            >
-              Amount (ETB)
-            </label>
-            <input
-              id="payout-amount"
-              type="text"
-              inputMode="decimal"
-              required
-              value={amountEtb}
-              onChange={(e) => setAmountEtb(e.target.value)}
-              placeholder="e.g. 1250"
-              className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
-            />
-          </div>
+          <form onSubmit={(e) => void handleCreatePayout(e)} className="space-y-4 p-5">
+            <div>
+              <label
+                htmlFor="payout-seller"
+                className="block text-xs font-semibold uppercase tracking-wide text-[var(--muted)]"
+              >
+                Approved Artisan Shop
+              </label>
+              <select
+                id="payout-seller"
+                value={sellerId}
+                onChange={(e) => setSellerId(e.target.value)}
+                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+              >
+                {sellers.length === 0 ? (
+                  <option value="">No approved sellers</option>
+                ) : (
+                  sellers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.shopName} ({s.city})
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
 
-          <div>
-            <label
-              htmlFor="payout-method"
-              className="block text-xs font-semibold text-[var(--charcoal)]"
-            >
-              Payout Method
-            </label>
-            <input
-              id="payout-method"
-              type="text"
-              required
-              value={method}
-              onChange={(e) => setMethod(e.target.value)}
-              className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
-            />
-          </div>
+            <div>
+              <label
+                htmlFor="payout-amount"
+                className="block text-xs font-semibold uppercase tracking-wide text-[var(--muted)]"
+              >
+                Amount (ETB)
+              </label>
+              <input
+                id="payout-amount"
+                type="text"
+                inputMode="decimal"
+                required
+                value={amountEtb}
+                onChange={(e) => setAmountEtb(e.target.value)}
+                placeholder="e.g. 1250"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 font-mono text-sm font-semibold text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+              />
+            </div>
 
-          <div>
-            <label
-              htmlFor="payout-ref"
-              className="block text-xs font-semibold text-[var(--charcoal)]"
-            >
-              Transfer Reference (optional)
-            </label>
-            <input
-              id="payout-ref"
-              type="text"
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-              placeholder="e.g. CBE-TX-99102"
-              className="mt-1 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
-            />
-          </div>
+            <div>
+              <label
+                htmlFor="payout-method"
+                className="block text-xs font-semibold uppercase tracking-wide text-[var(--muted)]"
+              >
+                Settlement Channel
+              </label>
+              <input
+                id="payout-method"
+                type="text"
+                required
+                value={method}
+                onChange={(e) => setMethod(e.target.value)}
+                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+              />
+            </div>
 
-          <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3">
-            <label className="flex items-center gap-2 text-xs font-medium">
+            <div>
+              <label
+                htmlFor="payout-ref"
+                className="block text-xs font-semibold uppercase tracking-wide text-[var(--muted)]"
+              >
+                Bank / Telebirr Reference (optional)
+              </label>
+              <input
+                id="payout-ref"
+                type="text"
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+                placeholder="e.g. CBE-TX-99102"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 font-mono text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
+              />
+            </div>
+
+            {/* Live Voucher Preview */}
+            <div className="rounded-xl border border-dashed border-[var(--sand-dark)] bg-[var(--offwhite)] p-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2 text-[var(--muted)]">
+                <span>Recipient studio</span>
+                <span className="truncate font-semibold text-[var(--charcoal)]">
+                  {selectedSeller ? selectedSeller.shopName : "—"}
+                </span>
+              </div>
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-[var(--muted)]">
+                <span>Transfer total</span>
+                <span className="font-mono text-sm font-bold text-[var(--forest)] tabular-nums">
+                  {draftAmountMinor && draftAmountMinor > 0 ? etb(draftAmountMinor) : "ETB 0"}
+                </span>
+              </div>
+            </div>
+
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--sand-dark)]/80 bg-[var(--offwhite)]/60 px-3.5 text-xs font-medium text-[var(--charcoal)]">
               <input
                 type="checkbox"
                 checked={markPaid}
                 onChange={(e) => setMarkPaid(e.target.checked)}
+                className="h-4 w-4 accent-[var(--forest)]"
               />
-              Mark as PAID immediately
+              Mark as PAID immediately upon recording
             </label>
-            <Button type="submit" variant="primary" disabled={submitting}>
-              {submitting ? "Saving..." : "Record Payout"}
-            </Button>
-          </div>
-        </form>
 
-        <div className="border-t border-[var(--sand-dark)] pt-4 space-y-3">
-          <h3 className="text-sm font-bold text-[var(--charcoal)]">Payout Ledger</h3>
-          {payouts.length === 0 ? (
-            <p className="text-sm text-[var(--charcoal)]/70">No payouts recorded yet.</p>
-          ) : (
-            <div className="space-y-2">
-              {payouts.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--sand)] p-3 text-sm"
-                >
-                  <div>
-                    <p className="font-semibold text-[var(--charcoal)]">
-                      {p.sellerShopName} · {etb(p.amountMinor)}
-                    </p>
-                    <p className="text-xs text-[var(--charcoal)]/70">
-                      {p.method ?? "Manual"}
-                      {p.reference ? ` · Ref: ${p.reference}` : ""} ·{" "}
-                      {formatEatDateTime(new Date(p.createdAt))} EAT
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-[var(--sand)] px-2.5 py-0.5 text-xs font-bold">
-                      {p.status}
-                    </span>
-                    {p.status === "PENDING" && (
-                      <>
-                        <Button
-                          type="button"
-                          variant="primary"
-                          size="sm"
-                          disabled={submitting}
-                          onClick={() => void markPayoutStatus(p.id, "PAID")}
-                        >
-                          Mark Paid
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={submitting}
-                          onClick={() => void markPayoutStatus(p.id, "CANCELLED")}
-                        >
-                          Cancel
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
+            <Button type="submit" variant="primary" className="w-full" disabled={submitting}>
+              {submitting ? "Saving voucher..." : "Record Seller Payout"}
+            </Button>
+          </form>
+        </section>
+
+        {/* Right: Ledger History + Ranking Integrity Watch */}
+        <div className="min-w-0 space-y-6">
+          {/* Payout Ledger Window */}
+          <section className="enku-admin-window enku-stage enku-admin-stage">
+            <div className="enku-admin-window__chrome">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-base font-semibold text-[var(--forest)]">
+                  Artisan Payout Ledger
+                </h2>
+                <Badge tone="neutral">
+                  <Count value={payouts.length} duration={250} /> entries
+                </Badge>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums">
+                <span className="text-[var(--muted)]">
+                  Pending: <strong className="text-[var(--charcoal)]">{etb(payoutStats.pendingMinor)}</strong>
+                </span>
+                <span className="text-[var(--muted)]">·</span>
+                <span className="text-[var(--green-strong)]">
+                  Paid: <strong>{etb(payoutStats.paidMinor)}</strong>
+                </span>
+              </div>
             </div>
+
+            {/* Filter Tabs */}
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--sand-dark)] bg-[var(--offwhite)]/55 px-4 py-3">
+              {(["ALL", "PENDING", "PAID", "CANCELLED"] as const).map((tab) => {
+                const active = payoutTab === tab;
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setPayoutTab(tab)}
+                    className={cn(
+                      "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors",
+                      active
+                        ? "bg-[var(--forest)] text-white shadow-xs"
+                        : "bg-white text-[var(--charcoal)] ring-1 ring-[var(--sand-dark)] hover:bg-[var(--sand)]"
+                    )}
+                  >
+                    <span>{tab === "ALL" ? "All vouchers" : tab}</span>
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.2 text-[10px] tabular-nums",
+                        active ? "bg-white/20 text-white" : "bg-[var(--sand)] text-[var(--muted)]"
+                      )}
+                    >
+                      {payoutStats.counts[tab]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="p-4 sm:p-5">
+              {filteredPayouts.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[var(--sand-dark)] bg-[var(--offwhite)]/60 p-8 text-center text-sm text-[var(--muted)]">
+                  {payouts.length === 0
+                    ? "No payouts recorded yet. Use the voucher form to settle an approved studio."
+                    : `No ${payoutTab.toLowerCase()} payout vouchers match this filter.`}
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {filteredPayouts.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex flex-col gap-3 rounded-xl border border-[var(--sand-dark)]/80 bg-[var(--offwhite)]/45 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-semibold text-[var(--charcoal)]">
+                            {p.sellerShopName}
+                          </p>
+                          <Badge tone={payoutBadgeTone(p.status)}>{p.status}</Badge>
+                        </div>
+                        <p className="text-xs text-[var(--muted)] tabular-nums">
+                          <span>{p.method ?? "Manual"}</span>
+                          {p.reference ? (
+                            <span className="ml-2 rounded bg-[var(--sand)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--charcoal)]">
+                              {p.reference}
+                            </span>
+                          ) : null}
+                          <span className="ml-2">
+                            {formatEatDateTime(new Date(p.createdAt))} EAT
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+                        <span className="font-display text-base font-bold text-[var(--forest)] tabular-nums">
+                          {etb(p.amountMinor)}
+                        </span>
+                        {p.status === "PENDING" && (
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              disabled={submitting}
+                              onClick={() => void markPayoutStatus(p.id, "PAID")}
+                            >
+                              Mark Paid
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={submitting}
+                              onClick={() => void markPayoutStatus(p.id, "CANCELLED")}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Ranking Integrity & Anomaly Watch */}
+          {anomalies && (
+            <section className="enku-admin-window enku-stage enku-admin-stage">
+              <div className="enku-admin-window__chrome">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
+                  <h2 className="font-display text-base font-semibold text-[var(--forest)]">
+                    {t("admin.anomaliesHeading")}
+                  </h2>
+                </div>
+                <Badge tone={anomalies.items.length === 0 ? "success" : "warning"}>
+                  {anomalies.items.length === 0
+                    ? "Clean"
+                    : `${anomalies.items.length} flagged`}
+                </Badge>
+              </div>
+              <div className="p-4 sm:p-5">
+                {anomalies.items.length === 0 ? (
+                  <div className="flex items-center gap-2 text-sm text-[var(--green-strong)]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <p>{t("admin.anomaliesEmpty")}</p>
+                  </div>
+                ) : (
+                  <ul className="space-y-2.5 text-sm">
+                    {anomalies.items.map((anom, idx) => (
+                      <li
+                        key={`${anom.sellerId}-${anom.kind}-${idx}`}
+                        className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-[var(--gold)]/70 bg-[var(--gold)]/15 p-3.5 text-[var(--charcoal)]"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <AlertTriangle
+                            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--charcoal)]"
+                            aria-hidden="true"
+                          />
+                          <div>
+                            <p className="font-semibold">{anom.shopName}</p>
+                            <p className="text-xs text-[var(--charcoal)]/85">{anom.detail}</p>
+                          </div>
+                        </div>
+                        <span className="rounded-full bg-white/80 px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase text-[var(--charcoal)]">
+                          {anom.kind}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </section>
           )}
         </div>
-      </section>
+      </div>
     </div>
   );
 }

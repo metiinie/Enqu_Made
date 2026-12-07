@@ -5,7 +5,7 @@ import hmac
 import secrets
 
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import Argon2Error
 
 _password_hasher = PasswordHasher()
 
@@ -33,7 +33,7 @@ def hash_password(plain_password: str) -> str:
 def verify_password(plain_password: str, password_hash: str) -> bool:
     try:
         return _password_hasher.verify(password_hash, plain_password)
-    except VerifyMismatchError:
+    except Argon2Error:
         return False
 
 

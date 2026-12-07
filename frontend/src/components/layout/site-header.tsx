@@ -64,7 +64,12 @@ export function SiteHeader() {
   const accountHref = !ready || isAuthenticated ? "/account" : "/login";
   const accountLabel = !ready || isAuthenticated ? t("nav.account") : t("nav.signIn");
 
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+  if (
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/seller" ||
+    pathname.startsWith("/seller/")
+  ) {
     return null;
   }
 

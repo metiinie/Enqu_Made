@@ -190,23 +190,32 @@ export function ProductForm({ productId }: { productId?: string }) {
   }
 
   if (loading) {
-    return <div className="h-56 animate-pulse rounded-2xl bg-[var(--sand)]" aria-busy="true" />;
+    return (
+      <div
+        className="h-56 animate-pulse rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-surface)]"
+        aria-busy="true"
+      />
+    );
   }
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
-        {isEditing ? t("seller.editProductTitle") : t("seller.newProductTitle")}
-      </h1>
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--seller-ink)] sm:text-3xl">
+          {isEditing ? t("seller.editProductTitle") : t("seller.newProductTitle")}
+        </h1>
+      </div>
 
       {/* Photography guidance from docs/DESIGN.md */}
-      <div className="flex items-start gap-3 rounded-xl border border-[var(--sand-dark)] bg-[var(--sand)] p-4">
-        <Camera className="mt-0.5 h-5 w-5 shrink-0 text-[var(--clay)]" aria-hidden="true" />
+      <div className="flex items-start gap-3 rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-surface)] p-4">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--seller-accent)] text-[var(--seller-ink)]">
+          <Camera className="h-4 w-4" aria-hidden="true" />
+        </span>
         <div>
-          <p className="text-sm font-semibold text-[var(--charcoal)]">
+          <p className="text-sm font-bold text-[var(--seller-ink)]">
             {t("seller.photoGuidanceTitle")}
           </p>
-          <p className="mt-0.5 text-xs text-[var(--charcoal)]/80">
+          <p className="mt-0.5 text-xs text-[var(--seller-muted-text)]">
             {t("seller.photoGuidanceBody")}
           </p>
         </div>
@@ -215,7 +224,7 @@ export function ProductForm({ productId }: { productId?: string }) {
       {statusInfo?.reason && (
         <div
           role="alert"
-          className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
+          className="rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
         >
           <strong>{statusInfo.status}:</strong> {statusInfo.reason}
         </div>
@@ -224,7 +233,7 @@ export function ProductForm({ productId }: { productId?: string }) {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
+          className="rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
         >
           {error}
         </div>
@@ -235,13 +244,13 @@ export function ProductForm({ productId }: { productId?: string }) {
           e.preventDefault();
           void saveProduct(false);
         }}
-        className="space-y-5 rounded-2xl border border-[var(--sand-dark)] bg-white p-6 sm:p-8"
+        className="enku-seller-window space-y-5 p-6 sm:p-8"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label
               htmlFor="prod-title"
-              className="block text-sm font-medium text-[var(--charcoal)]"
+              className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
             >
               {t("seller.productTitleLabel")}
             </label>
@@ -250,14 +259,14 @@ export function ProductForm({ productId }: { productId?: string }) {
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+              className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
             />
           </div>
 
           <div>
             <label
               htmlFor="prod-category"
-              className="block text-sm font-medium text-[var(--charcoal)]"
+              className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
             >
               {t("seller.productCategoryLabel")}
             </label>
@@ -265,7 +274,7 @@ export function ProductForm({ productId }: { productId?: string }) {
               id="prod-category"
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+              className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
             >
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
@@ -280,7 +289,7 @@ export function ProductForm({ productId }: { productId?: string }) {
           <div>
             <label
               htmlFor="prod-price"
-              className="block text-sm font-medium text-[var(--charcoal)]"
+              className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
             >
               {t("seller.productPriceLabel")}
             </label>
@@ -291,14 +300,14 @@ export function ProductForm({ productId }: { productId?: string }) {
               placeholder="e.g. 1250"
               value={priceEtb}
               onChange={(e) => setPriceEtb(e.target.value)}
-              className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+              className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
             />
           </div>
 
           <div>
             <label
               htmlFor="prod-stock"
-              className="block text-sm font-medium text-[var(--charcoal)]"
+              className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
             >
               {t("seller.productStockLabel")}
             </label>
@@ -309,7 +318,7 @@ export function ProductForm({ productId }: { productId?: string }) {
               step={1}
               value={stock}
               onChange={(e) => setStock(e.target.value)}
-              className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+              className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
             />
           </div>
         </div>
@@ -317,7 +326,7 @@ export function ProductForm({ productId }: { productId?: string }) {
         <div>
           <label
             htmlFor="prod-lead-time"
-            className="block text-sm font-medium text-[var(--charcoal)]"
+            className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
           >
             {t("seller.productLeadTimeLabel")}
           </label>
@@ -330,12 +339,15 @@ export function ProductForm({ productId }: { productId?: string }) {
             placeholder="Leave blank if ready to ship"
             value={leadTimeDays}
             onChange={(e) => setLeadTimeDays(e.target.value)}
-            className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm sm:max-w-xs"
+            className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)] sm:max-w-xs"
           />
         </div>
 
         <div>
-          <label htmlFor="prod-desc" className="block text-sm font-medium text-[var(--charcoal)]">
+          <label
+            htmlFor="prod-desc"
+            className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
+          >
             {t("seller.productDescLabel")}
           </label>
           <textarea
@@ -343,7 +355,7 @@ export function ProductForm({ productId }: { productId?: string }) {
             rows={4}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="mt-1 w-full rounded-md border border-[var(--charcoal)]/25 bg-white p-3 text-sm"
+            className="mt-1.5 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] p-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
           />
         </div>
 
@@ -351,7 +363,7 @@ export function ProductForm({ productId }: { productId?: string }) {
           <div>
             <label
               htmlFor="prod-materials"
-              className="block text-sm font-medium text-[var(--charcoal)]"
+              className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
             >
               {t("seller.productMaterialsLabel")}
             </label>
@@ -360,14 +372,14 @@ export function ProductForm({ productId }: { productId?: string }) {
               type="text"
               value={materials}
               onChange={(e) => setMaterials(e.target.value)}
-              className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+              className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
             />
           </div>
 
           <div>
             <label
               htmlFor="prod-dimensions"
-              className="block text-sm font-medium text-[var(--charcoal)]"
+              className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
             >
               {t("seller.productDimensionsLabel")}
             </label>
@@ -376,19 +388,19 @@ export function ProductForm({ productId }: { productId?: string }) {
               type="text"
               value={dimensions}
               onChange={(e) => setDimensions(e.target.value)}
-              className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+              className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
             />
           </div>
         </div>
 
         {/* Multi-image uploader */}
-        <div className="space-y-3 rounded-xl bg-[var(--sand)]/60 p-4">
+        <div className="space-y-3 rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-bg)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-medium text-[var(--charcoal)]">
+            <p className="text-sm font-bold text-[var(--seller-ink)]">
               {t("seller.productImagesLabel")}
             </p>
-            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md bg-[var(--charcoal)] px-4 py-2 text-xs font-semibold text-white hover:opacity-90">
-              <Upload className="h-4 w-4" aria-hidden="true" />
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-[var(--seller-ink)] px-4 py-2 text-xs font-semibold text-white hover:opacity-90">
+              <Upload className="h-4 w-4 text-[var(--seller-accent)]" aria-hidden="true" />
               <span>{uploadingImage ? t("sellerApply.uploading") : "Add photo"}</span>
               <input
                 type="file"
@@ -405,13 +417,13 @@ export function ProductForm({ productId }: { productId?: string }) {
               {images.map((img, idx) => (
                 <li
                   key={`${img.url}-${idx}`}
-                  className="flex flex-col gap-3 rounded-lg bg-white p-3 sm:flex-row sm:items-center"
+                  className="flex flex-col gap-3 rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] p-3 sm:flex-row sm:items-center"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={img.url}
                     alt={img.alt || title || "Product photo"}
-                    className="h-16 w-16 rounded-md object-cover"
+                    className="h-16 w-16 rounded-lg object-cover"
                   />
                   <input
                     type="text"
@@ -423,13 +435,13 @@ export function ProductForm({ productId }: { productId?: string }) {
                         prev.map((item, i) => (i === idx ? { ...item, alt: e.target.value } : item))
                       )
                     }
-                    className="h-10 flex-1 rounded-md border border-[var(--charcoal)]/20 px-3 text-xs"
+                    className="h-10 flex-1 rounded-xl border border-[var(--seller-border)] px-3 text-xs text-[var(--seller-ink)]"
                   />
                   <button
                     type="button"
                     aria-label={`Remove photo ${idx + 1}`}
                     onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-md text-[var(--danger)] hover:bg-[var(--sand)]"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--danger)] hover:bg-[var(--seller-bg)]"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -440,7 +452,12 @@ export function ProductForm({ productId }: { productId?: string }) {
         </div>
 
         <div className="flex flex-wrap gap-3 pt-2">
-          <Button type="submit" variant="secondary" disabled={submitting || uploadingImage}>
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={submitting || uploadingImage}
+            className="border-[var(--seller-border)] text-[var(--seller-ink)] hover:bg-[var(--seller-bg)]"
+          >
             {isEditing ? t("seller.saveChangesBtn") : t("seller.saveDraftBtn")}
           </Button>
           <Button
@@ -448,6 +465,7 @@ export function ProductForm({ productId }: { productId?: string }) {
             variant="primary"
             disabled={submitting || uploadingImage}
             onClick={() => void saveProduct(true)}
+            className="bg-[var(--seller-ink)] text-white hover:opacity-90"
           >
             {t("seller.submitPublishBtn")}
           </Button>

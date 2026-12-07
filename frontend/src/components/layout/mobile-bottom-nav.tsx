@@ -12,10 +12,12 @@ export function MobileBottomNav() {
   const pathname = usePathname();
   const { ready, isAuthenticated, user, totalUnits } = useCartSnapshot();
 
-  // Hide on admin workspace and pages that already own a dedicated sticky mobile bottom action bar
+  // Hide on admin/seller workspaces and pages that already own a dedicated sticky mobile bottom action bar
   if (
     pathname === "/admin" ||
     pathname.startsWith("/admin/") ||
+    pathname === "/seller" ||
+    pathname.startsWith("/seller/") ||
     pathname.startsWith("/products/") ||
     pathname.startsWith("/checkout")
   ) {

@@ -25,6 +25,17 @@
   --card: var(--sand);
   --primary: var(--clay);
   --primary-foreground: #ffffff;
+
+  /* Seller Studio palette */
+  --seller-bg: #f4f4f6;
+  --seller-surface: #ffffff;
+  --seller-ink: #111111;
+  --seller-muted: #8e8e93;
+  --seller-muted-text: #5c5c60;
+  --seller-border: #e5e5ea;
+  --seller-accent: #facc15;
+  --seller-info: #60a5fa;
+  --seller-info-text: #1d4ed8;
 }
 
 @theme inline {

@@ -1,12 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, CheckCircle2, SlidersHorizontal } from "lucide-react";
 
+import { Badge, Count } from "@/components/stageshow/kit";
+import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { SettingItem } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 function serializeDraft(item: SettingItem): string {
   if (item.value === null || item.value === undefined) return "";
@@ -63,9 +66,17 @@ function parseDraftValue(item: SettingItem, raw: string): unknown {
   return trimmed;
 }
 
+function formatGroupTitle(group: string): string {
+  if (!group) return "General";
+  return group
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
 export function SettingsManager() {
   const [settings, setSettings] = useState<SettingItem[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [activeGroup, setActiveGroup] = useState<string>("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
@@ -141,19 +152,47 @@ export function SettingsManager() {
     .filter((s) => s.key === "fees.commissionBps" || s.key === "fees.commissionFixedMinor")
     .every((s) => s.value === null);
 
+  const summary = useMemo(() => {
+    const groups = Array.from(new Set(settings.map((s) => s.group || "general")));
+    const unconfirmed = settings.filter((s) => s.requiresConfirmation && !s.isConfirmed).length;
+    const confirmed = settings.filter((s) => s.requiresConfirmation && s.isConfirmed).length;
+    return { groups, unconfirmed, confirmed };
+  }, [settings]);
+
+  const visibleSettings = useMemo(() => {
+    if (activeGroup === "ALL") return settings;
+    return settings.filter((s) => (s.group || "general") === activeGroup);
+  }, [settings, activeGroup]);
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
-          {t("admin.settingsTitle")}
-        </h1>
-        <p className="mt-1 text-sm text-[var(--muted)]">{t("admin.settingsSubtitle")}</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
+            {t("admin.settingsTitle")}
+          </h1>
+          <p className="mt-1 text-sm text-[var(--muted)]">{t("admin.settingsSubtitle")}</p>
+        </div>
+
+        {!loading && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="neutral">
+              <SlidersHorizontal className="mr-1 h-3 w-3" aria-hidden="true" />
+              <Count value={settings.length} duration={250} /> rules
+            </Badge>
+            <Badge tone={summary.unconfirmed > 0 ? "warning" : "success"}>
+              {summary.unconfirmed > 0
+                ? `${summary.unconfirmed} awaiting owner confirm`
+                : `${summary.confirmed} confirmed`}
+            </Badge>
+          </div>
+        )}
       </div>
 
       {!loading && commissionUnset && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl border border-[var(--gold)] bg-[var(--gold)]/20 p-4"
+          className="flex items-start gap-3 rounded-2xl border border-[var(--gold)] bg-[var(--gold)]/20 p-4"
         >
           <AlertTriangle
             className="mt-0.5 h-5 w-5 shrink-0 text-[var(--charcoal)]"
@@ -175,46 +214,99 @@ export function SettingsManager() {
         </div>
       )}
 
+      {/* Group Tabs */}
+      {!loading && summary.groups.length > 1 && (
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Rule groups">
+          <button
+            type="button"
+            onClick={() => setActiveGroup("ALL")}
+            className={cn(
+              "min-h-10 rounded-full px-4 text-xs font-semibold transition-colors",
+              activeGroup === "ALL"
+                ? "bg-[var(--forest)] text-white shadow-xs"
+                : "bg-white text-[var(--charcoal)] ring-1 ring-[var(--sand-dark)] hover:bg-[var(--sand)]"
+            )}
+          >
+            All rules ({settings.length})
+          </button>
+          {summary.groups.map((grp) => {
+            const count = settings.filter((s) => (s.group || "general") === grp).length;
+            const active = activeGroup === grp;
+            return (
+              <button
+                key={grp}
+                type="button"
+                onClick={() => setActiveGroup(grp)}
+                className={cn(
+                  "min-h-10 rounded-full px-4 text-xs font-semibold transition-colors",
+                  active
+                    ? "bg-[var(--forest)] text-white shadow-xs"
+                    : "bg-white text-[var(--charcoal)] ring-1 ring-[var(--sand-dark)] hover:bg-[var(--sand)]"
+                )}
+              >
+                {formatGroupTitle(grp)} ({count})
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {loading ? (
-        <div className="space-y-3" aria-busy="true">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <div key={n} className="h-24 animate-pulse rounded-xl bg-[var(--sand)]" />
+        <div className="grid gap-4 lg:grid-cols-2" aria-busy="true">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="h-44 animate-pulse rounded-2xl bg-[var(--sand)]" />
           ))}
         </div>
       ) : (
-        <div className="space-y-4">
-          {settings.map((item) => {
+        <div className="grid gap-4 lg:grid-cols-2">
+          {visibleSettings.map((item) => {
             const draft = drafts[item.key] ?? "";
             const isSaving = savingKey === item.key;
+            const unconfirmed = item.requiresConfirmation && !item.isConfirmed;
 
             return (
-              <div
+              <article
                 key={item.key}
-                className="rounded-2xl border border-[var(--sand-dark)] bg-white p-5 shadow-sm"
+                className={cn(
+                  "flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-2xs",
+                  unconfirmed
+                    ? "border-[var(--gold)] border-l-4"
+                    : "border-[var(--sand-dark)]"
+                )}
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="font-semibold text-[var(--charcoal)]">{item.label}</p>
-                    <p className="font-mono text-xs text-[var(--charcoal)]/65">{item.key}</p>
+                <div>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded bg-[var(--offwhite)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] ring-1 ring-[var(--sand-dark)]">
+                          {formatGroupTitle(item.group)}
+                        </span>
+                        <span className="font-mono text-[11px] text-[var(--muted)]">{item.valueType}</span>
+                      </div>
+                      <h2 className="mt-1.5 font-semibold text-[var(--charcoal)]">{item.label}</h2>
+                      <p className="font-mono text-xs text-[var(--muted)]">{item.key}</p>
+                    </div>
+
+                    {unconfirmed ? (
+                      <Badge tone="warning">
+                        <AlertTriangle className="mr-1 h-3 w-3" aria-hidden="true" />
+                        {t("admin.confirmBadge")}
+                      </Badge>
+                    ) : item.requiresConfirmation ? (
+                      <Badge tone="success">
+                        <CheckCircle2 className="mr-1 h-3 w-3" aria-hidden="true" />
+                        {t("admin.confirmedBadge")}
+                      </Badge>
+                    ) : null}
                   </div>
 
-                  {item.requiresConfirmation && !item.isConfirmed ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--gold)] px-3 py-1 text-xs font-semibold text-[var(--charcoal)]">
-                      <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                      {t("admin.confirmBadge")}
-                    </span>
-                  ) : item.requiresConfirmation ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--green)] px-3 py-1 text-xs font-semibold text-white">
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      {t("admin.confirmedBadge")}
-                    </span>
-                  ) : null}
+                  <p className="mt-2.5 text-sm leading-relaxed text-[var(--charcoal)]/80">
+                    {item.description}
+                  </p>
                 </div>
 
-                <p className="mt-2 text-sm text-[var(--charcoal)]/80">{item.description}</p>
-
-                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="flex-1">
+                <div className="mt-4 space-y-3 border-t border-[var(--sand-dark)]/60 pt-4">
+                  <div>
                     <label htmlFor={`setting-${item.key}`} className="sr-only">
                       {item.label}
                     </label>
@@ -226,7 +318,7 @@ export function SettingsManager() {
                         onChange={(e) =>
                           setDrafts((prev) => ({ ...prev, [item.key]: e.target.value }))
                         }
-                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)] sm:max-w-xs"
+                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
                       >
                         <option value="true">Enabled (true)</option>
                         <option value="false">Disabled (false)</option>
@@ -238,7 +330,7 @@ export function SettingsManager() {
                         onChange={(e) =>
                           setDrafts((prev) => ({ ...prev, [item.key]: e.target.value }))
                         }
-                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)] sm:max-w-xs"
+                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
                       >
                         {item.options.map((opt) => (
                           <option key={opt} value={opt}>
@@ -258,7 +350,7 @@ export function SettingsManager() {
                         onChange={(e) =>
                           setDrafts((prev) => ({ ...prev, [item.key]: e.target.value }))
                         }
-                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)] sm:max-w-sm"
+                        className="h-11 w-full rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 font-mono text-sm text-[var(--charcoal)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--forest)]"
                       />
                     )}
                   </div>
@@ -272,7 +364,7 @@ export function SettingsManager() {
                     >
                       {isSaving ? t("admin.savingAction") : t("admin.confirmAndSave")}
                     </Button>
-                    {item.requiresConfirmation && !item.isConfirmed && (
+                    {unconfirmed && (
                       <Button
                         type="button"
                         variant="secondary"
@@ -294,7 +386,7 @@ export function SettingsManager() {
                     )}
                   </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>

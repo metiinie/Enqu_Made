@@ -13,13 +13,19 @@ export default function SellerError({
   return (
     <div
       role="alert"
-      className="rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-6 space-y-3"
+      className="space-y-3 rounded-2xl border border-[var(--danger)]/30 bg-[var(--seller-surface)] p-6"
     >
       <h2 className="text-lg font-bold text-[var(--danger)]">Artisan Studio error</h2>
-      <p className="text-sm text-[var(--charcoal)]/80">
+      <p className="text-sm text-[var(--seller-muted-text)]">
         {error.message || "Unable to load studio data."}
       </p>
-      <Button type="button" size="sm" variant="secondary" onClick={reset}>
+      <Button
+        type="button"
+        size="sm"
+        variant="primary"
+        onClick={reset}
+        className="bg-[var(--seller-ink)] text-white hover:opacity-90"
+      >
         {t("common.retry")}
       </Button>
     </div>

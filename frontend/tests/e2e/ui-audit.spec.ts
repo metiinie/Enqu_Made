@@ -452,6 +452,57 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
     await page.setViewportSize({ width: 360, height: 800 });
     await assertNoHorizontalOverflow(page, "/admin/reviews mobile 360px");
 
+    // Check Finance & Directory (/admin/categories, /admin/users)
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/admin/categories");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("Craft Department Showcase")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin/categories desktop");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page, "/admin/categories mobile 360px");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/admin/users");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("Tigist Pottery Studio")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin/users desktop");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page, "/admin/users mobile 360px");
+
+    // Check Storefront & Governance (/admin/homepage, /admin/content, /admin/settings, /admin/audit-log)
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/admin/homepage");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("Meskel Artisans Showcase")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin/homepage desktop");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page, "/admin/homepage mobile 360px");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/admin/content");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("Live Buyer Page Preview")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin/content desktop");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page, "/admin/content mobile 360px");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/admin/settings");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Marketplace Commission (bps)" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Addis Ababa Metro" })).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin/settings desktop");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page, "/admin/settings mobile 360px");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/admin/audit-log");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("SETTING_UPDATED")).toBeVisible();
+    await assertNoHorizontalOverflow(page, "/admin/audit-log desktop");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page, "/admin/audit-log mobile 360px");
+
     await context.close();
   });
 

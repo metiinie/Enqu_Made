@@ -1,3 +1,5 @@
+"use client";
+
 import { createContext, useContext, useEffect, useState } from 'react'
 
 // Static stages settle motion parts too, even without an OS preference.

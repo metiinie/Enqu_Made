@@ -1025,6 +1025,205 @@ export function createFixtureApiServer() {
       });
     }
 
+    if (path === "/api/v1/admin/categories") {
+      return sendJson(
+        res,
+        200,
+        CATEGORIES.map((c, idx) => ({
+          id: c.id,
+          name: c.name,
+          slug: c.slug,
+          parentId: idx === 2 ? CATEGORIES[0].id : null,
+          position: idx + 1,
+          isActive: true,
+          createdAt: NOW_ISO,
+        }))
+      );
+    }
+
+    if (path === "/api/v1/admin/users") {
+      return sendJson(res, 200, {
+        items: [
+          {
+            id: "u-admin-1",
+            name: "Enku Made Admin",
+            email: "admin@enkumade.test",
+            phone: "+251911000001",
+            role: "ADMIN",
+            status: "ACTIVE",
+            sellerStatus: null,
+            sellerShopName: null,
+            createdAt: NOW_ISO,
+          },
+          {
+            id: "u-seller-1",
+            name: "Tigist Bekele",
+            email: "tigist@enkumade.test",
+            phone: "+251911000002",
+            role: "SELLER",
+            status: "ACTIVE",
+            sellerStatus: "APPROVED",
+            sellerShopName: "Tigist Pottery Studio",
+            createdAt: NOW_ISO,
+          },
+          {
+            id: "u-buyer-1",
+            name: "Dawit Tesfaye",
+            email: "dawit@enkumade.test",
+            phone: "+251911000003",
+            role: "CUSTOMER",
+            status: "ACTIVE",
+            sellerStatus: null,
+            sellerShopName: null,
+            createdAt: NOW_ISO,
+          },
+        ],
+        total: 3,
+        limit: 50,
+        offset: 0,
+      });
+    }
+
+    if (path === "/api/v1/admin/homepage") {
+      return sendJson(res, 200, [
+        {
+          id: "hp-1",
+          type: "BANNER",
+          refId: null,
+          payload: {
+            title: "Meskel Artisans Showcase",
+            subtitle: "Direct from Ethiopian family studios",
+            ctaLabel: "Shop crafts",
+            ctaHref: "/shop",
+          },
+          position: 1,
+          isActive: true,
+          createdAt: NOW_ISO,
+        },
+        {
+          id: "hp-2",
+          type: "PRODUCT",
+          refId: "prod-1",
+          payload: null,
+          position: 2,
+          isActive: true,
+          createdAt: NOW_ISO,
+        },
+        {
+          id: "hp-3",
+          type: "ARTISAN",
+          refId: "seller-1",
+          payload: null,
+          position: 3,
+          isActive: true,
+          createdAt: NOW_ISO,
+        },
+      ]);
+    }
+
+    if (path === "/api/v1/admin/content") {
+      return sendJson(res, 200, [
+        {
+          slug: "returns",
+          title: "Returns & Refunds Policy",
+          bodyMarkdown: "# Returns\n\n- 7-day inspection window\n- Chapa escrow verified",
+          status: "DRAFT",
+          isDraft: true,
+          updatedAt: NOW_ISO,
+        },
+        {
+          slug: "about",
+          title: "About Enku Made",
+          bodyMarkdown: "## Ethiopian Craft Marketplace\n\nDirect support for independent workshops.",
+          status: "PUBLISHED",
+          isDraft: false,
+          updatedAt: NOW_ISO,
+        },
+      ]);
+    }
+
+    if (path === "/api/v1/admin/settings") {
+      return sendJson(res, 200, [
+        {
+          key: "fees.commissionBps",
+          value: null,
+          defaultValue: 1000,
+          valueType: "int_or_null",
+          options: [],
+          group: "fees",
+          label: "Marketplace Commission (bps)",
+          description: "Platform fee basis points deducted from delivered seller merchandise.",
+          requiresConfirmation: true,
+          isConfirmed: false,
+          updatedById: null,
+          updatedAt: null,
+        },
+        {
+          key: "ranking.scoreEnabled",
+          value: true,
+          defaultValue: true,
+          valueType: "bool",
+          options: [],
+          group: "rankings",
+          label: "Enable Composite Performance Score",
+          description: "Display transparency performance index alongside net sales rank.",
+          requiresConfirmation: false,
+          isConfirmed: true,
+          updatedById: "u-admin-1",
+          updatedAt: NOW_ISO,
+        },
+      ]);
+    }
+
+    if (path === "/api/v1/admin/delivery-zones") {
+      return sendJson(res, 200, [
+        {
+          id: "zone-1",
+          name: "Addis Ababa Metro",
+          cities: ["Addis Ababa", "Bishoftu", "Adama"],
+          feeMinor: 15000,
+          isActive: true,
+          createdAt: NOW_ISO,
+        },
+      ]);
+    }
+
+    if (path === "/api/v1/admin/audit-logs") {
+      return sendJson(res, 200, {
+        items: [
+          {
+            id: "aud-1",
+            actorId: "u-admin-1",
+            actorEmail: "admin@enkumade.test",
+            actorName: "Enku Made Admin",
+            action: "SETTING_UPDATED",
+            entityType: "SETTING",
+            entityId: "ranking.scoreEnabled",
+            details: { value: true },
+            metadata: null,
+            requestId: "req-e2e-12345678",
+            createdAt: NOW_ISO,
+          },
+          {
+            id: "aud-2",
+            actorId: "u-admin-1",
+            actorEmail: "admin@enkumade.test",
+            actorName: "Enku Made Admin",
+            action: "SELLER_APPROVED",
+            entityType: "SELLER",
+            entityId: "seller-1",
+            details: { shopName: "Tigist Pottery Studio" },
+            metadata: null,
+            requestId: "req-e2e-87654321",
+            createdAt: NOW_ISO,
+          },
+        ],
+        total: 2,
+        limit: 50,
+        offset: 0,
+      });
+    }
+
     // Cart & Checkout endpoints
     if (path === "/api/v1/cart") {
       return sendJson(res, 200, {

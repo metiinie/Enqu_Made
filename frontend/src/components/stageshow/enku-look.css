@@ -401,3 +401,131 @@
   background: color-mix(in srgb, var(--charcoal) 18%, transparent);
 }
 
+/* ---------------- StageShow Seller Studio Look ---------------- */
+
+.enku-seller-stage .ss-stage {
+  --ss-font: var(--font-sans, "Noto Sans", "Noto Sans Ethiopic", system-ui, sans-serif);
+  --ss-accent: var(--seller-info);
+  --ss-accent-2: var(--seller-accent);
+  --ss-accent-text: var(--seller-ink);
+  --ss-accent-soft: color-mix(in srgb, var(--seller-info) 18%, transparent);
+  --ss-canvas: var(--seller-bg);
+  --ss-surface: var(--seller-surface);
+  --ss-raised: var(--seller-surface);
+  --ss-chrome: var(--seller-surface);
+  --ss-well: var(--seller-bg);
+  --ss-text: var(--seller-muted-text);
+  --ss-text-strong: var(--seller-ink);
+  --ss-text-faint: var(--seller-muted);
+  --ss-icon: var(--seller-muted);
+  --ss-icon-faint: color-mix(in srgb, var(--seller-muted) 65%, transparent);
+  --ss-line: var(--seller-border);
+  --ss-line-faint: color-mix(in srgb, var(--seller-border) 65%, transparent);
+  --ss-ink-1: color-mix(in srgb, var(--seller-ink) 4%, transparent);
+  --ss-ink-2: color-mix(in srgb, var(--seller-ink) 7%, transparent);
+  --ss-ink-3: color-mix(in srgb, var(--seller-ink) 12%, transparent);
+  --ss-ink-4: color-mix(in srgb, var(--seller-ink) 16%, transparent);
+  --ss-ink-5: color-mix(in srgb, var(--seller-ink) 24%, transparent);
+  --ss-fill: var(--seller-border);
+  --ss-success-text: var(--seller-ink);
+  --ss-success-soft: color-mix(in srgb, var(--seller-info) 20%, transparent);
+  --ss-warning-text: var(--seller-ink);
+  --ss-warning-soft: color-mix(in srgb, var(--seller-accent) 32%, transparent);
+  --ss-radius-window: 18px;
+  --ss-radius-card: 16px;
+  --ss-radius-chip: 999px;
+  overflow: hidden;
+  background: transparent;
+}
+
+.enku-seller-stage .ss-stage .ss-ground {
+  --ss-orb-1: color-mix(in srgb, var(--seller-info) 22%, var(--seller-bg));
+  --ss-orb-2: color-mix(in srgb, var(--seller-accent) 24%, var(--seller-bg));
+  --ss-orb-3: var(--seller-surface);
+  --ss-ground-radius: 20px;
+}
+
+.enku-seller-window {
+  overflow: hidden;
+  border: 1px solid var(--seller-border);
+  border-radius: 22px;
+  background: var(--seller-surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--seller-ink) 4%, transparent);
+}
+
+.enku-seller-window__chrome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--seller-border);
+  background: var(--seller-surface);
+}
+
+.enku-seller-window__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.enku-seller-window__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--seller-border);
+}
+
+.enku-seller-bento {
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--seller-border);
+  border-radius: 22px;
+  background: var(--seller-border);
+}
+
+.enku-seller-bento__cell {
+  background: var(--seller-surface);
+  padding: 20px;
+}
+
+.enku-seller-bento__cell--tint {
+  background: color-mix(in srgb, var(--seller-bg) 55%, var(--seller-surface));
+}
+
+.enku-seller-bento__cell--dark {
+  background: var(--seller-ink);
+  color: var(--seller-surface);
+}
+
+.enku-seller-pin-grid {
+  columns: 1;
+  column-gap: 16px;
+}
+
+@media (min-width: 560px) {
+  .enku-seller-pin-grid {
+    columns: 2;
+  }
+}
+
+@media (min-width: 920px) {
+  .enku-seller-pin-grid {
+    columns: 3;
+  }
+}
+
+@media (min-width: 1180px) {
+  .enku-seller-pin-grid {
+    columns: 4;
+  }
+}
+
+.enku-seller-pin {
+  break-inside: avoid;
+  margin-bottom: 16px;
+}
+
+

@@ -26,7 +26,12 @@ const policyLinks = [
 
 export function SiteFooter() {
   const pathname = usePathname() ?? "/";
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+  if (
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/seller" ||
+    pathname.startsWith("/seller/")
+  ) {
     return null;
   }
 

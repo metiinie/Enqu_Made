@@ -764,7 +764,7 @@ export function SellersReviewQueue() {
           )}
         </div>
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_410px]">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_370px] xl:grid-cols-[minmax(0,1.25fr)_400px]">
           {/* Left Master List: Table (md+) / Cards (mobile or Grid mode) */}
           <div className="min-w-0">
             {viewMode === "table" && (
@@ -774,14 +774,9 @@ export function SellersReviewQueue() {
                     <thead>
                       <tr className="border-b border-[var(--sand-dark)] bg-[var(--offwhite)] text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
                         <th className="px-4 py-3.5">Artisan Studio</th>
-                        <th className="px-4 py-3.5">Owner</th>
-                        <th className="px-4 py-3.5">Specialties</th>
-                        <th className="px-4 py-3.5">Docs</th>
-                        <th className="px-4 py-3.5">Status</th>
+                        <th className="px-3 py-3.5">Owner</th>
+                        <th className="px-3 py-3.5">Status</th>
                         <th className="px-4 py-3.5 text-right">Applied</th>
-                        <th className="px-4 py-3.5 text-right">
-                          <span className="sr-only">Inspect</span>
-                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--sand-dark)]/60">
@@ -811,10 +806,10 @@ export function SellersReviewQueue() {
                                   {initial}
                                 </span>
                                 <div className="min-w-0">
-                                  <p className="truncate font-semibold text-[var(--charcoal)]">
+                                  <p className="max-w-[165px] truncate font-semibold text-[var(--charcoal)]">
                                     {s.shopName}
                                   </p>
-                                  <p className="inline-flex items-center gap-1 text-xs text-[var(--muted)]">
+                                  <p className="inline-flex items-center gap-1 text-xs text-[var(--muted)] whitespace-nowrap">
                                     <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
                                     <span className="truncate">{s.city}</span>
                                   </p>
@@ -822,56 +817,29 @@ export function SellersReviewQueue() {
                               </div>
                             </td>
 
-                            <td className="px-4 py-3.5">
-                              <p className="font-medium text-[var(--charcoal)]">
+                            <td className="max-w-[160px] px-3 py-3.5">
+                              <p className="truncate font-medium text-[var(--charcoal)]">
                                 {s.applicantName}
                               </p>
-                              <p className="max-w-[180px] truncate text-xs text-[var(--muted)]">
+                              <p className="truncate text-xs text-[var(--muted)]">
                                 {s.applicantEmail}
                               </p>
                             </td>
 
-                            <td className="px-4 py-3.5">
-                              <div className="flex flex-wrap gap-1">
-                                {s.categories.slice(0, 2).map((c) => (
-                                  <span
-                                    key={c.id}
-                                    className="rounded-md border border-[var(--sand-dark)] bg-[var(--offwhite)] px-2 py-0.5 text-[11px] font-medium text-[var(--charcoal)]"
-                                  >
-                                    {c.name}
-                                  </span>
-                                ))}
-                                {s.categories.length > 2 && (
-                                  <span className="rounded-md bg-[var(--sand)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--muted)]">
-                                    +{s.categories.length - 2}
-                                  </span>
-                                )}
+                            <td className="px-3 py-3.5 whitespace-nowrap">
+                              <div className="flex flex-col items-start gap-1">
+                                <StatusPill status={s.status} />
+                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--muted)] tabular-nums">
+                                  <FileCheck2 className="h-3 w-3" aria-hidden="true" />
+                                  {s.documents.length} doc(s)
+                                </span>
                               </div>
                             </td>
 
-                            <td className="px-4 py-3.5">
-                              <span
-                                className={cn(
-                                  "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold tabular-nums",
-                                  s.documents.length > 0
-                                    ? "bg-[var(--forest)]/8 text-[var(--forest)]"
-                                    : "text-[var(--muted)]"
-                                )}
-                              >
-                                <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                {s.documents.length}
-                              </span>
-                            </td>
-
-                            <td className="px-4 py-3.5">
-                              <StatusPill status={s.status} />
-                            </td>
-
-                            <td className="px-4 py-3.5 text-right text-xs text-[var(--muted)] tabular-nums whitespace-nowrap">
-                              {formatEatDate(new Date(s.appliedAt))}
-                            </td>
-
-                            <td className="px-4 py-3.5 text-right">
+                            <td className="px-4 py-3.5 text-right tabular-nums whitespace-nowrap">
+                              <p className="text-xs font-medium text-[var(--charcoal)]">
+                                {formatEatDate(new Date(s.appliedAt))}
+                              </p>
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -880,14 +848,14 @@ export function SellersReviewQueue() {
                                 }}
                                 aria-label={`Inspect ${s.shopName}`}
                                 className={cn(
-                                  "inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-xs font-semibold transition-colors",
+                                  "mt-0.5 inline-flex items-center gap-0.5 text-[11px] font-semibold",
                                   isSelected
-                                    ? "bg-[var(--forest)] text-white"
-                                    : "border border-[var(--sand-dark)] bg-white text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                                    ? "text-[var(--forest)]"
+                                    : "text-[var(--muted)] hover:text-[var(--forest)]"
                                 )}
                               >
                                 <span>{isSelected ? "Active" : "Review"}</span>
-                                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                <ChevronRight className="h-3 w-3" aria-hidden="true" />
                               </button>
                             </td>
                           </tr>

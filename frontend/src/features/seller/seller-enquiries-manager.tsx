@@ -61,8 +61,8 @@ export function SellerEnquiriesManager({ initialItems }: SellerEnquiriesManagerP
 
   if (items.length === 0) {
     return (
-      <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-8 text-center">
-        <p className="text-sm text-[var(--charcoal)]/75">{t("seller.enquiriesEmpty")}</p>
+      <div className="enku-seller-window p-10 text-center">
+        <p className="text-sm text-[var(--seller-muted-text)]">{t("seller.enquiriesEmpty")}</p>
       </div>
     );
   }
@@ -72,40 +72,46 @@ export function SellerEnquiriesManager({ initialItems }: SellerEnquiriesManagerP
       {error && (
         <p
           role="alert"
-          className="rounded-lg bg-[var(--danger)]/10 p-3 text-sm text-[var(--danger)]"
+          className="rounded-xl bg-[var(--danger)]/10 p-3 text-sm text-[var(--danger)]"
         >
           {error}
         </p>
       )}
 
       {items.map((enq) => (
-        <article
-          key={enq.id}
-          className="rounded-2xl border border-[var(--sand-dark)] bg-white p-5 space-y-3"
-        >
+        <article key={enq.id} className="enku-seller-window space-y-3 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="font-semibold text-[var(--charcoal)]">
-                {enq.name} <span className="text-xs font-normal">({enq.email})</span>
+              <p className="font-bold text-[var(--seller-ink)]">
+                {enq.name}{" "}
+                <span className="text-xs font-normal text-[var(--seller-muted-text)]">
+                  ({enq.email})
+                </span>
               </p>
-              <p className="text-xs text-[var(--charcoal)]/65">
+              <p className="text-xs text-[var(--seller-muted-text)]">
                 {formatEatDateTime(new Date(enq.createdAt))} EAT
                 {enq.productTitle ? ` · Product: ${enq.productTitle}` : ""}
               </p>
             </div>
-            <span className="rounded-full bg-[var(--sand)] px-2.5 py-0.5 text-xs font-semibold">
+            <span
+              className={
+                enq.status === "OPEN"
+                  ? "rounded-full bg-[var(--seller-accent)] px-3 py-0.5 text-xs font-bold text-[var(--seller-ink)]"
+                  : "rounded-full bg-[var(--seller-bg)] px-3 py-0.5 text-xs font-bold text-[var(--seller-ink)]"
+              }
+            >
               {enq.status}
             </span>
           </div>
 
-          <p className="rounded-lg bg-[var(--offwhite)] p-3 text-sm text-[var(--charcoal)]">
+          <p className="rounded-xl bg-[var(--seller-bg)] p-3.5 text-sm text-[var(--seller-ink)]">
             {enq.message}
           </p>
 
           {enq.reply && (
-            <div className="rounded-lg border border-[var(--green-strong)]/30 bg-[var(--green)]/5 p-3 text-sm">
-              <p className="text-xs font-semibold text-[var(--green-strong)]">Your reply:</p>
-              <p className="mt-1 text-[var(--charcoal)]">{enq.reply}</p>
+            <div className="rounded-xl border border-[var(--seller-info)]/40 bg-[var(--seller-info)]/12 p-3.5 text-sm">
+              <p className="text-xs font-bold text-[var(--seller-ink)]">Your reply:</p>
+              <p className="mt-1 text-[var(--seller-ink)]">{enq.reply}</p>
             </div>
           )}
 
@@ -113,7 +119,7 @@ export function SellerEnquiriesManager({ initialItems }: SellerEnquiriesManagerP
             <div className="space-y-2 pt-1">
               <label
                 htmlFor={`reply-${enq.id}`}
-                className="block text-xs font-semibold text-[var(--charcoal)]"
+                className="block text-xs font-semibold text-[var(--seller-ink)]"
               >
                 {enq.reply ? "Send follow-up reply" : "Reply to customer"}
               </label>
@@ -123,7 +129,7 @@ export function SellerEnquiriesManager({ initialItems }: SellerEnquiriesManagerP
                 value={draftReplies[enq.id] ?? ""}
                 onChange={(e) => setDraftReplies((prev) => ({ ...prev, [enq.id]: e.target.value }))}
                 placeholder="Write a helpful response..."
-                className="w-full rounded-lg border border-[var(--sand-dark)] p-2.5 text-sm"
+                className="w-full rounded-xl border border-[var(--seller-border)] p-3 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
               />
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -132,6 +138,7 @@ export function SellerEnquiriesManager({ initialItems }: SellerEnquiriesManagerP
                   size="sm"
                   disabled={pendingId === enq.id}
                   onClick={() => void sendReply(enq.id)}
+                  className="bg-[var(--seller-ink)] text-white hover:opacity-90"
                 >
                   {pendingId === enq.id ? "Sending..." : "Send reply"}
                 </Button>
@@ -141,6 +148,7 @@ export function SellerEnquiriesManager({ initialItems }: SellerEnquiriesManagerP
                   size="sm"
                   disabled={pendingId === enq.id}
                   onClick={() => void closeEnquiry(enq.id)}
+                  className="text-[var(--seller-ink)] hover:bg-[var(--seller-bg)]"
                 >
                   Mark closed
                 </Button>

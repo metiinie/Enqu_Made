@@ -720,7 +720,7 @@ export function AdminOrdersManager() {
           )}
         </div>
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.95fr)]">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(340px,0.85fr)]">
           {/* Left Master Orders Table (md+) & Compact Mobile Stack */}
           <div className="min-w-0">
             <div className="hidden overflow-hidden rounded-2xl border border-[var(--sand-dark)] bg-white shadow-xs md:block">
@@ -729,13 +729,9 @@ export function AdminOrdersManager() {
                   <thead>
                     <tr className="border-b border-[var(--sand-dark)] bg-[var(--offwhite)] text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
                       <th className="px-4 py-3.5">Order</th>
-                      <th className="px-4 py-3.5">Customer</th>
-                      <th className="px-4 py-3.5">Status</th>
-                      <th className="px-4 py-3.5">Payment</th>
+                      <th className="px-3 py-3.5">Customer</th>
+                      <th className="px-3 py-3.5">Status</th>
                       <th className="px-4 py-3.5 text-right">Total</th>
-                      <th className="px-4 py-3.5 text-right">
-                        <span className="sr-only">Inspect</span>
-                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--sand-dark)]/60">
@@ -752,74 +748,69 @@ export function AdminOrdersManager() {
                               : "hover:bg-[var(--offwhite)]/90"
                           )}
                         >
-                          <td className="relative px-4 py-3.5">
+                          <td className="relative px-4 py-3.5 whitespace-nowrap">
                             {isSelected && (
                               <span
                                 className="absolute inset-y-0 left-0 w-1 bg-[var(--forest)]"
                                 aria-hidden="true"
                               />
                             )}
-                            <p className="font-mono text-xs font-bold text-[var(--forest)]">
+                            <p className="font-mono text-xs font-bold text-[var(--forest)] whitespace-nowrap">
                               {ord.orderNumber}
                             </p>
-                            <p className="mt-0.5 text-[11px] text-[var(--muted)] tabular-nums">
+                            <p className="mt-0.5 text-[11px] text-[var(--muted)] tabular-nums whitespace-nowrap">
                               {formatEatDateTime(new Date(ord.placedAt))} · {ord.itemCount} unit(s)
                             </p>
                           </td>
 
-                          <td className="px-4 py-3.5">
-                            <p className="font-medium text-[var(--charcoal)]">
+                          <td className="max-w-[170px] px-3 py-3.5">
+                            <p className="truncate font-medium text-[var(--charcoal)]">
                               {ord.customerName}
                             </p>
-                            <p className="max-w-[170px] truncate text-xs text-[var(--muted)]">
+                            <p className="truncate text-xs text-[var(--muted)]">
                               {ord.customerEmail}
                             </p>
                           </td>
 
-                          <td className="px-4 py-3.5">
-                            <OrderStatusPill status={ord.status} />
-                          </td>
-
-                          <td className="px-4 py-3.5">
-                            <span
-                              className={cn(
-                                "inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold uppercase",
-                                paymentStatusClass(ord.paymentStatus)
-                              )}
-                            >
-                              {ord.paymentStatus}
-                            </span>
+                          <td className="px-3 py-3.5 whitespace-nowrap">
+                            <div className="flex flex-col items-start gap-1">
+                              <OrderStatusPill status={ord.status} />
+                              <span
+                                className={cn(
+                                  "inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase",
+                                  paymentStatusClass(ord.paymentStatus)
+                                )}
+                              >
+                                {ord.paymentStatus}
+                              </span>
+                            </div>
                           </td>
 
                           <td className="px-4 py-3.5 text-right tabular-nums whitespace-nowrap">
                             <p className="font-bold text-[var(--charcoal)]">
                               {etb(ord.totalMinor)}
                             </p>
-                            {ord.refundedMinor > 0 && (
+                            {ord.refundedMinor > 0 ? (
                               <p className="text-[11px] font-medium text-[var(--danger)]">
                                 -{etb(ord.refundedMinor)}
                               </p>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void inspectOrder(ord.id, true);
+                                }}
+                                aria-label={`Inspect ${ord.orderNumber}`}
+                                className={cn(
+                                  "mt-0.5 inline-flex items-center gap-0.5 text-[11px] font-semibold",
+                                  isSelected ? "text-[var(--forest)]" : "text-[var(--muted)] hover:text-[var(--forest)]"
+                                )}
+                              >
+                                <span>{isSelected ? "Inspecting" : "Inspect"}</span>
+                                <ChevronRight className="h-3 w-3" aria-hidden="true" />
+                              </button>
                             )}
-                          </td>
-
-                          <td className="px-4 py-3.5 text-right">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void inspectOrder(ord.id, true);
-                              }}
-                              aria-label={`Inspect ${ord.orderNumber}`}
-                              className={cn(
-                                "inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-xs font-semibold transition-colors",
-                                isSelected
-                                  ? "bg-[var(--forest)] text-white"
-                                  : "border border-[var(--sand-dark)] bg-white text-[var(--charcoal)] hover:bg-[var(--sand)]"
-                              )}
-                            >
-                              <span>{isSelected ? "Active" : "Inspect"}</span>
-                              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
                           </td>
                         </tr>
                       );

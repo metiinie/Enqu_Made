@@ -115,25 +115,30 @@ export function ShopProfileEditor() {
   }
 
   if (loading) {
-    return <div className="h-48 animate-pulse rounded-2xl bg-[var(--sand)]" aria-busy="true" />;
+    return (
+      <div
+        className="h-48 animate-pulse rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-surface)]"
+        aria-busy="true"
+      />
+    );
   }
 
   return (
     <form
       onSubmit={(e) => void handleSave(e)}
-      className="space-y-5 rounded-2xl border border-[var(--sand-dark)] bg-white p-6 sm:p-8"
+      className="enku-seller-window space-y-5 p-6 sm:p-8"
     >
       <div>
-        <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--seller-ink)] sm:text-3xl">
           {t("seller.shopTitle")}
         </h1>
-        <p className="mt-1 text-sm text-[var(--muted)]">{t("seller.shopSubtitle")}</p>
+        <p className="mt-1 text-sm text-[var(--seller-muted-text)]">{t("seller.shopSubtitle")}</p>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
+          className="rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
         >
           {error}
         </div>
@@ -143,7 +148,7 @@ export function ShopProfileEditor() {
         <div
           role="status"
           aria-live="polite"
-          className="rounded-xl border border-[var(--green)]/30 bg-[var(--green)]/10 p-4 text-sm font-medium text-[var(--green)]"
+          className="rounded-2xl border border-[var(--seller-info)]/50 bg-[var(--seller-info)]/15 p-4 text-sm font-semibold text-[var(--seller-ink)]"
         >
           {t("seller.shopSaved")}
         </div>
@@ -151,7 +156,10 @@ export function ShopProfileEditor() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="shop-name" className="block text-sm font-medium text-[var(--charcoal)]">
+          <label
+            htmlFor="shop-name"
+            className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
+          >
             {t("sellerApply.shopNameLabel")}
           </label>
           <input
@@ -159,12 +167,15 @@ export function ShopProfileEditor() {
             type="text"
             value={shopName}
             onChange={(e) => setShopName(e.target.value)}
-            className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+            className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
           />
         </div>
 
         <div>
-          <label htmlFor="shop-city" className="block text-sm font-medium text-[var(--charcoal)]">
+          <label
+            htmlFor="shop-city"
+            className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
+          >
             {t("sellerApply.cityLabel")}
           </label>
           <input
@@ -172,14 +183,17 @@ export function ShopProfileEditor() {
             type="text"
             value={city}
             onChange={(e) => setCity(e.target.value)}
-            className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+            className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
           />
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="shop-region" className="block text-sm font-medium text-[var(--charcoal)]">
+          <label
+            htmlFor="shop-region"
+            className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
+          >
             {t("sellerApply.regionLabel")}
           </label>
           <input
@@ -187,14 +201,14 @@ export function ShopProfileEditor() {
             type="text"
             value={region}
             onChange={(e) => setRegion(e.target.value)}
-            className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+            className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
           />
         </div>
 
         <div>
           <label
             htmlFor="shop-contact"
-            className="block text-sm font-medium text-[var(--charcoal)]"
+            className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
           >
             {t("sellerApply.contactPrefLabel")}
           </label>
@@ -203,13 +217,16 @@ export function ShopProfileEditor() {
             type="text"
             value={contactPreference}
             onChange={(e) => setContactPreference(e.target.value)}
-            className="mt-1 h-11 w-full rounded-md border border-[var(--charcoal)]/25 bg-white px-3 text-sm"
+            className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
           />
         </div>
       </div>
 
       <div>
-        <label htmlFor="shop-bio" className="block text-sm font-medium text-[var(--charcoal)]">
+        <label
+          htmlFor="shop-bio"
+          className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
+        >
           {t("sellerApply.bioLabel")}
         </label>
         <textarea
@@ -217,13 +234,13 @@ export function ShopProfileEditor() {
           rows={4}
           value={bio}
           onChange={(e) => setBio(e.target.value)}
-          className="mt-1 w-full rounded-md border border-[var(--charcoal)]/25 bg-white p-3 text-sm"
+          className="mt-1.5 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] p-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
         />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl bg-[var(--sand)]/60 p-4">
-          <p className="text-sm font-medium text-[var(--charcoal)]">
+        <div className="rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-bg)] p-4">
+          <p className="text-sm font-bold text-[var(--seller-ink)]">
             {t("seller.profileImageLabel")}
           </p>
           {profileImageUrl && (
@@ -231,11 +248,11 @@ export function ShopProfileEditor() {
             <img
               src={profileImageUrl}
               alt={shopName}
-              className="mt-2 h-20 w-20 rounded-full object-cover"
+              className="mt-2 h-20 w-20 rounded-full object-cover ring-2 ring-[var(--seller-surface)]"
             />
           )}
-          <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md bg-white px-3 py-2 text-xs font-semibold text-[var(--charcoal)] border border-[var(--charcoal)]/20">
-            <Upload className="h-4 w-4" aria-hidden="true" />
+          <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-[var(--seller-border)] bg-[var(--seller-surface)] px-4 py-2 text-xs font-semibold text-[var(--seller-ink)] hover:bg-[var(--seller-bg)]">
+            <Upload className="h-4 w-4 text-[var(--seller-muted)]" aria-hidden="true" />
             <span>
               {uploadingField === "profile" ? t("sellerApply.uploading") : "Upload photo"}
             </span>
@@ -249,8 +266,8 @@ export function ShopProfileEditor() {
           </label>
         </div>
 
-        <div className="rounded-xl bg-[var(--sand)]/60 p-4">
-          <p className="text-sm font-medium text-[var(--charcoal)]">
+        <div className="rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-bg)] p-4">
+          <p className="text-sm font-bold text-[var(--seller-ink)]">
             {t("seller.coverImageLabel")}
           </p>
           {coverImageUrl && (
@@ -258,11 +275,11 @@ export function ShopProfileEditor() {
             <img
               src={coverImageUrl}
               alt={`${shopName} cover`}
-              className="mt-2 h-20 w-full rounded-lg object-cover"
+              className="mt-2 h-20 w-full rounded-xl object-cover"
             />
           )}
-          <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md bg-white px-3 py-2 text-xs font-semibold text-[var(--charcoal)] border border-[var(--charcoal)]/20">
-            <Upload className="h-4 w-4" aria-hidden="true" />
+          <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-[var(--seller-border)] bg-[var(--seller-surface)] px-4 py-2 text-xs font-semibold text-[var(--seller-ink)] hover:bg-[var(--seller-bg)]">
+            <Upload className="h-4 w-4 text-[var(--seller-muted)]" aria-hidden="true" />
             <span>{uploadingField === "cover" ? t("sellerApply.uploading") : "Upload cover"}</span>
             <input
               type="file"
@@ -276,7 +293,7 @@ export function ShopProfileEditor() {
       </div>
 
       <fieldset>
-        <legend className="text-sm font-medium text-[var(--charcoal)]">
+        <legend className="text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]">
           {t("sellerApply.categoriesLabel")}
         </legend>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -285,7 +302,11 @@ export function ShopProfileEditor() {
             return (
               <label
                 key={cat.id}
-                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-[var(--sand-dark)] px-3 py-2 text-sm"
+                className={
+                  checked
+                    ? "flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-[var(--seller-accent)] bg-[var(--seller-accent)]/35 px-3.5 py-2 text-xs font-bold text-[var(--seller-ink)]"
+                    : "flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 py-2 text-xs font-medium text-[var(--seller-ink)]"
+                }
               >
                 <input
                   type="checkbox"
@@ -295,7 +316,7 @@ export function ShopProfileEditor() {
                       prev.includes(cat.id) ? prev.filter((id) => id !== cat.id) : [...prev, cat.id]
                     )
                   }
-                  className="h-4 w-4 accent-[var(--clay)]"
+                  className="h-4 w-4 accent-[var(--seller-ink)]"
                 />
                 <span>{cat.name}</span>
               </label>
@@ -304,7 +325,11 @@ export function ShopProfileEditor() {
         </div>
       </fieldset>
 
-      <Button type="submit" disabled={saving || uploadingField !== null}>
+      <Button
+        type="submit"
+        disabled={saving || uploadingField !== null}
+        className="bg-[var(--seller-ink)] text-white hover:opacity-90"
+      >
         {saving ? t("admin.savingAction") : t("seller.saveShopBtn")}
       </Button>
     </form>

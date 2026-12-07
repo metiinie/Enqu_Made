@@ -649,6 +649,10 @@ const enMessages = {
   "shop.priceOver3000": "Over 3,000",
   "shop.viewGridAria": "Grid view",
   "shop.viewListAria": "List view",
+  "seller.pinboardTitle": "Studio Catalogue Pinboard",
+  "seller.pinboardSubtitle": "Visual overview of your handmade listings, pricing, and stock levels.",
+  "seller.pinboardEmpty": "Pin your first handmade craft to start showcasing it to buyers.",
+  "seller.studioStageAria": "Interactive preview of your artisan studio balance, fulfilment progress, and weekly ranking",
 } as const;
 
 export type MessageKey = keyof typeof enMessages;

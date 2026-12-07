@@ -599,7 +599,7 @@ export function AdminRefundsManager() {
           )}
         </div>
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.85fr)]">
           {/* Desktop Table */}
           <div className="min-w-0">
             <div className="hidden overflow-hidden rounded-2xl border border-[var(--sand-dark)] bg-white shadow-xs md:block">
@@ -608,12 +608,9 @@ export function AdminRefundsManager() {
                   <thead>
                     <tr className="border-b border-[var(--sand-dark)] bg-[var(--offwhite)] text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
                       <th className="px-4 py-3.5">Order &amp; Item</th>
-                      <th className="px-4 py-3.5">Reason</th>
-                      <th className="px-4 py-3.5">Status</th>
+                      <th className="px-3 py-3.5">Reason</th>
+                      <th className="px-3 py-3.5">Status</th>
                       <th className="px-4 py-3.5 text-right">Amount</th>
-                      <th className="px-4 py-3.5 text-right">
-                        <span className="sr-only">Resolve</span>
-                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--sand-dark)]/60">
@@ -630,39 +627,38 @@ export function AdminRefundsManager() {
                               : "hover:bg-[var(--offwhite)]/90"
                           )}
                         >
-                          <td className="relative px-4 py-3.5">
+                          <td className="relative px-4 py-3.5 whitespace-nowrap">
                             {isSelected && (
                               <span
                                 className="absolute inset-y-0 left-0 w-1 bg-[var(--forest)]"
                                 aria-hidden="true"
                               />
                             )}
-                            <p className="font-mono text-xs font-bold text-[var(--forest)]">
+                            <p className="font-mono text-xs font-bold text-[var(--forest)] whitespace-nowrap">
                               {rf.orderNumber}
                             </p>
-                            <p className="mt-0.5 max-w-[180px] truncate text-xs font-medium text-[var(--charcoal)]">
+                            <p className="mt-0.5 max-w-[175px] truncate text-xs font-medium text-[var(--charcoal)]">
                               {rf.itemTitle ?? "Order refund"}
                             </p>
-                            <p className="text-[11px] text-[var(--muted)] tabular-nums">
+                            <p className="text-[11px] text-[var(--muted)] tabular-nums whitespace-nowrap">
                               {formatEatDateTime(new Date(rf.createdAt))}
                             </p>
                           </td>
 
-                          <td className="px-4 py-3.5">
-                            <p className="line-clamp-2 max-w-[240px] text-xs text-[var(--charcoal)]/85">
+                          <td className="px-3 py-3.5">
+                            <p className="line-clamp-2 max-w-[190px] text-xs text-[var(--charcoal)]/85">
                               {rf.reason}
                             </p>
                           </td>
 
-                          <td className="px-4 py-3.5">
+                          <td className="px-3 py-3.5 whitespace-nowrap">
                             <RefundStatusPill status={rf.status} />
                           </td>
 
-                          <td className="px-4 py-3.5 text-right font-bold text-[var(--charcoal)] tabular-nums whitespace-nowrap">
-                            {etb(rf.amountMinor)}
-                          </td>
-
-                          <td className="px-4 py-3.5 text-right">
+                          <td className="px-4 py-3.5 text-right tabular-nums whitespace-nowrap">
+                            <p className="font-bold text-[var(--charcoal)]">
+                              {etb(rf.amountMinor)}
+                            </p>
                             <button
                               type="button"
                               onClick={(e) => {
@@ -671,14 +667,14 @@ export function AdminRefundsManager() {
                               }}
                               aria-label={`Resolve refund for ${rf.orderNumber}`}
                               className={cn(
-                                "inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-xs font-semibold transition-colors",
+                                "mt-0.5 inline-flex items-center gap-0.5 text-[11px] font-semibold",
                                 isSelected
-                                  ? "bg-[var(--forest)] text-white"
-                                  : "border border-[var(--sand-dark)] bg-white text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                                  ? "text-[var(--forest)]"
+                                  : "text-[var(--muted)] hover:text-[var(--forest)]"
                               )}
                             >
-                              <span>{isSelected ? "Active" : "Resolve"}</span>
-                              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{isSelected ? "Resolving" : "Resolve"}</span>
+                              <ChevronRight className="h-3 w-3" aria-hidden="true" />
                             </button>
                           </td>
                         </tr>

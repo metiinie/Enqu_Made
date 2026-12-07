@@ -9,10 +9,12 @@ export default async function SellerEnquiriesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--seller-ink)] sm:text-3xl">
           {t("seller.enquiriesTitle")}
         </h1>
-        <p className="mt-1 text-sm text-[var(--muted)]">{t("seller.enquiriesSubtitle")}</p>
+        <p className="mt-1 text-sm text-[var(--seller-muted-text)]">
+          {t("seller.enquiriesSubtitle")}
+        </p>
       </div>
       <SellerEnquiriesManager initialItems={enquiries} />
     </div>
