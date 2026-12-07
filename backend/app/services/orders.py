@@ -137,7 +137,9 @@ def to_order_summary_response(order: Order) -> OrderSummaryResponse:
 
 def to_order_detail_response(order: Order) -> OrderDetailResponse:
     sorted_payments = sorted(order.payments, key=lambda p: (coerce_utc(p.created_at), p.id))
-    latest_tx_ref = sorted_payments[-1].tx_ref if sorted_payments else None
+    latest_payment = sorted_payments[-1] if sorted_payments else None
+    latest_tx_ref = latest_payment.tx_ref if latest_payment else None
+    latest_provider = latest_payment.provider if latest_payment else None
     ordered_shipments = sorted(order.shipments, key=lambda s: (coerce_utc(s.created_at), s.id))
     ordered_events = sorted(order.events, key=lambda e: (coerce_utc(e.created_at), e.id))
     return OrderDetailResponse(
@@ -156,6 +158,7 @@ def to_order_detail_response(order: Order) -> OrderDetailResponse:
         reserved_until=order.reserved_until,
         placed_at=order.placed_at,
         tx_ref=latest_tx_ref,
+        payment_provider=latest_provider,
         items=[
             OrderItemResponse(
                 id=item.id,

@@ -4,10 +4,6 @@ import type { AuthUser } from "@/lib/auth-types";
 import { evaluateRouteAccess } from "@/lib/route-access";
 
 const SESSION_COOKIE_NAME = "enku_session";
-const SESSION_CACHE_TTL_MS = 10_000;
-const SESSION_CACHE_MAX = 200;
-
-const verifiedSessionCache = new Map<string, { user: AuthUser; expiresAt: number }>();
 
 function getInternalApiCandidates(): string[] {
   const raw = (
@@ -21,29 +17,6 @@ function getInternalApiCandidates(): string[] {
     return [ipv4First, raw];
   }
   return [ipv4First];
-}
-
-function readCachedUser(token: string): AuthUser | null {
-  const entry = verifiedSessionCache.get(token);
-  if (!entry) return null;
-  if (entry.expiresAt <= Date.now()) {
-    verifiedSessionCache.delete(token);
-    return null;
-  }
-  return entry.user;
-}
-
-function writeCachedUser(token: string, user: AuthUser): void {
-  if (verifiedSessionCache.size >= SESSION_CACHE_MAX) {
-    const firstKey = verifiedSessionCache.keys().next().value;
-    if (firstKey !== undefined) {
-      verifiedSessionCache.delete(firstKey);
-    }
-  }
-  verifiedSessionCache.set(token, {
-    user,
-    expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
-  });
 }
 
 export async function middleware(request: NextRequest) {
@@ -60,41 +33,25 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  let user: AuthUser | null = readCachedUser(sessionCookie);
+  let user: AuthUser | null = null;
   let networkError = false;
 
-  if (!user) {
-    for (const base of getInternalApiCandidates()) {
-      try {
-        const res = await fetch(`${base}/api/v1/auth/me`, {
-          method: "GET",
-          headers: {
-            Cookie: `${SESSION_COOKIE_NAME}=${sessionCookie}`,
-          },
-          cache: "no-store",
-        });
-        networkError = false;
-        if (res.ok) {
-          user = (await res.json()) as AuthUser;
-          writeCachedUser(sessionCookie, user);
-        } else {
-          verifiedSessionCache.delete(sessionCookie);
-        }
-        break;
-      } catch {
-        networkError = true;
+  for (const base of getInternalApiCandidates()) {
+    try {
+      const res = await fetch(`${base}/api/v1/auth/me`, {
+        method: "GET",
+        headers: {
+          Cookie: `${SESSION_COOKIE_NAME}=${sessionCookie}`,
+        },
+        cache: "no-store",
+      });
+      networkError = false;
+      if (res.ok) {
+        user = (await res.json()) as AuthUser;
       }
-    }
-  }
-
-  if (networkError && !user) {
-    const isAdminOrSeller =
-      pathname === "/admin" ||
-      pathname.startsWith("/admin/") ||
-      pathname === "/seller" ||
-      pathname.startsWith("/seller/");
-    if (!isAdminOrSeller) {
-      return NextResponse.next();
+      break;
+    } catch {
+      networkError = true;
     }
   }
 

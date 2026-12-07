@@ -70,7 +70,11 @@ export default async function AccountOrderDetailPage({ params }: OrderDetailPage
         <div className="flex flex-wrap items-center gap-2">
           {order.status === "PENDING_PAYMENT" && order.txRef && (
             <Link
-              href={`/checkout/result?txRef=${encodeURIComponent(order.txRef)}&provider=mock`}
+              href={`/checkout/result?txRef=${encodeURIComponent(order.txRef)}${
+                order.paymentProvider
+                  ? `&provider=${encodeURIComponent(order.paymentProvider)}`
+                  : ""
+              }`}
               className={cn(buttonVariants({ variant: "primary", size: "sm" }))}
             >
               Complete payment

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
 import { t } from "@/lib/i18n";
-import { etb } from "@/lib/money";
+import { etb, formatMinorForInput, parseEtbToMinor } from "@/lib/money";
 
 type RefundReasonOption = "DAMAGED" | "NOT_AS_DESCRIBED" | "NOT_DELIVERED" | "OTHER";
 
@@ -30,6 +30,7 @@ export function RequestRefundForm({
 }: RequestRefundFormProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [amountEtb, setAmountEtb] = useState(() => formatMinorForInput(maxRefundableMinor));
   const [reasonCode, setReasonCode] = useState<RefundReasonOption>("DAMAGED");
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
@@ -46,13 +47,34 @@ export function RequestRefundForm({
       setError("Please describe the issue (at least 5 characters).");
       return;
     }
+
+    let parsedMinor: number;
+    try {
+      parsedMinor = parseEtbToMinor(amountEtb);
+      if (parsedMinor <= 0 || parsedMinor > maxRefundableMinor) {
+        setError(
+          t("orders.refundAmountInvalid", {
+            maxEtb: formatMinorForInput(maxRefundableMinor),
+          })
+        );
+        return;
+      }
+    } catch {
+      setError(
+        t("orders.refundAmountInvalid", {
+          maxEtb: formatMinorForInput(maxRefundableMinor),
+        })
+      );
+      return;
+    }
+
     setPending(true);
     setError(null);
     try {
       await apiFetch(`/api/v1/account/orders/${orderId}/items/${orderItemId}/refund-request`, {
         method: "POST",
         body: JSON.stringify({
-          amountMinor: maxRefundableMinor,
+          amountMinor: parsedMinor,
           reasonCode,
           note: note.trim() || null,
         }),
@@ -92,6 +114,23 @@ export function RequestRefundForm({
       onSubmit={(e) => void handleSubmit(e)}
       className="mt-3 rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)] p-3 space-y-2.5"
     >
+      <div>
+        <label
+          htmlFor={`refund-amount-${orderItemId}`}
+          className="block text-xs font-semibold text-[var(--charcoal)]"
+        >
+          {t("orders.refundAmountLabel", { maxEtb: formatMinorForInput(maxRefundableMinor) })}
+        </label>
+        <input
+          id={`refund-amount-${orderItemId}`}
+          type="text"
+          inputMode="decimal"
+          value={amountEtb}
+          onChange={(e) => setAmountEtb(e.target.value)}
+          className="mt-1 h-10 w-full rounded-md border border-[var(--sand-dark)] bg-white px-2.5 text-xs text-[var(--charcoal)]"
+        />
+      </div>
+
       <div>
         <label
           htmlFor={`refund-code-${orderItemId}`}

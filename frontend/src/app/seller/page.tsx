@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { Badge, Meter } from "@/components/stageshow/kit";
+import { ServerLoadError } from "@/components/ui/server-load-error";
 import "@/components/stageshow/enku-look.css";
 import { SellerOverviewCharts } from "@/features/seller/seller-overview-charts";
 import type {
@@ -29,13 +30,27 @@ import { serverApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
 export default async function SellerDashboardOverviewPage() {
-  const [shop, dash, performance, orders, products] = await Promise.all([
-    serverApiFetch<SellerProfileDto>("/api/v1/seller/shop"),
-    serverApiFetch<SellerDashboardDto>("/api/v1/seller/dashboard"),
-    serverApiFetch<SellerPerformanceDto>("/api/v1/seller/performance").catch(() => null),
-    serverApiFetch<SellerOrderSummaryDto[]>("/api/v1/seller/orders").catch(() => []),
-    serverApiFetch<SellerProductDto[]>("/api/v1/seller/products").catch(() => []),
-  ]);
+  let shop: SellerProfileDto;
+  let dash: SellerDashboardDto;
+  let performance: SellerPerformanceDto | null;
+  let orders: SellerOrderSummaryDto[];
+  let products: SellerProductDto[];
+  try {
+    [shop, dash, performance, orders, products] = await Promise.all([
+      serverApiFetch<SellerProfileDto>("/api/v1/seller/shop"),
+      serverApiFetch<SellerDashboardDto>("/api/v1/seller/dashboard"),
+      serverApiFetch<SellerPerformanceDto>("/api/v1/seller/performance").catch(() => null),
+      serverApiFetch<SellerOrderSummaryDto[]>("/api/v1/seller/orders").catch(() => []),
+      serverApiFetch<SellerProductDto[]>("/api/v1/seller/products").catch(() => []),
+    ]);
+  } catch (err) {
+    return (
+      <ServerLoadError
+        surface="seller"
+        message={err instanceof Error ? err.message : t("seller.errorFallback")}
+      />
+    );
+  }
 
   const weekPeriod = performance?.periods.find((p) => p.period === "WEEK") ?? performance?.periods[0];
   const publishedCount = products.filter((p) => p.status === "PUBLISHED").length;

@@ -194,15 +194,21 @@ def submit_seller_application(
         existing.applied_at = now
         existing.categories = categories
 
-        db.execute(sa.delete(SellerDocument).where(SellerDocument.seller_id == existing.id))
-        for kind, file_key in validated_docs:
-            db.add(SellerDocument(seller_id=existing.id, kind=kind, file_key=file_key))
+        if validated_docs:
+            db.execute(sa.delete(SellerDocument).where(SellerDocument.seller_id == existing.id))
+            for kind, file_key in validated_docs:
+                db.add(SellerDocument(seller_id=existing.id, kind=kind, file_key=file_key))
+        elif not existing.documents:
+            raise ValidationAppError("Upload at least one verification document.")
 
         db.flush()
         db.expire(existing, ["documents", "categories"])
         refreshed = get_seller_profile_for_user(db, user.id)
         assert refreshed is not None
         return refreshed
+
+    if not validated_docs:
+        raise ValidationAppError("Upload at least one verification document.")
 
     slug = _unique_shop_slug(db, data.shop_name)
     profile = SellerProfile(

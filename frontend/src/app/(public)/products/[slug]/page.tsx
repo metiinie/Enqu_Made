@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin, ShieldCheck, Sparkles, Star, Truck } from "lucide-react";
 
+import { ServerLoadError } from "@/components/ui/server-load-error";
 import { AddToCartButton } from "@/features/cart/add-to-cart-button";
 import { ProductImageGallery } from "@/features/catalogue/product-image-gallery";
 import { WishlistButton } from "@/features/catalogue/wishlist-button";
@@ -55,10 +56,22 @@ export async function generateMetadata({ params }: ProductDetailPageProps): Prom
 
 export default async function ProductDetailPage({ params }: ProductDetailPageProps) {
   const { slug } = await params;
-  const [product, reviewList] = await Promise.all([
-    fetchProduct(slug),
-    publicApiFetch<PublicReviewListDto>(`/api/v1/products/${encodeURIComponent(slug)}/reviews`, 15),
-  ]);
+  let product: PublicProductDetailDto | null;
+  let reviewList: PublicReviewListDto;
+  try {
+    [product, reviewList] = await Promise.all([
+      fetchProduct(slug),
+      publicApiFetch<PublicReviewListDto>(`/api/v1/products/${encodeURIComponent(slug)}/reviews`, 15),
+    ]);
+  } catch (err) {
+    return (
+      <ServerLoadError
+        message={err instanceof Error ? err.message : t("product.loadError")}
+        actionHref="/shop"
+        actionLabel={t("home.exploreShop")}
+      />
+    );
+  }
   if (!product) {
     notFound();
   }

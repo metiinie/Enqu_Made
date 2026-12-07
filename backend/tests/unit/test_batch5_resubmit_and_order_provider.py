@@ -14,8 +14,25 @@ from app.core.security import hash_password
 from app.db.seed import seed_phase1
 from app.db.session import get_db, unit_of_work
 from app.main import create_app
-from app.models import Base, Category, Order, OrderItem, Payment, Product, SellerDocument, SellerProfile, User
-from app.models.enums import OrderStatus, PaymentStatus, ProductStatus, Role, SellerStatus, UserStatus
+from app.models import (
+    Base,
+    Category,
+    Order,
+    OrderItem,
+    Payment,
+    Product,
+    SellerDocument,
+    SellerProfile,
+    User,
+)
+from app.models.enums import (
+    OrderStatus,
+    PaymentStatus,
+    ProductStatus,
+    Role,
+    SellerStatus,
+    UserStatus,
+)
 from app.services.settings import invalidate_settings_cache
 
 
@@ -143,7 +160,7 @@ def test_seller_resubmit_reuses_existing_documents_when_none_uploaded(
     )
     assert res_reuse.status_code == 201, res_reuse.text
     payload = res_reuse.json()
-    assert payload["status"] == "PENDING_VERIFICATION"
+    assert payload["status"] == "PENDING"
     assert payload["documentCount"] == 1
 
     with session_local() as db:
@@ -221,7 +238,7 @@ def test_order_detail_exposes_actual_payment_provider(
             subtotal_minor=150000,
             delivery_fee_minor=15000,
             total_minor=165000,
-            shipping_address_snapshot={"fullName": "Buyer One", "city": "Addis Ababa"},
+            shipping_address={"fullName": "Buyer One", "city": "Addis Ababa"},
         )
         db.add(order)
         db.flush()
@@ -233,7 +250,6 @@ def test_order_detail_exposes_actual_payment_provider(
                 title_snapshot=product.title,
                 unit_price_minor=150000,
                 quantity=1,
-                line_total_minor=150000,
                 platform_fee_minor=15000,
                 initial_platform_fee_minor=15000,
             )

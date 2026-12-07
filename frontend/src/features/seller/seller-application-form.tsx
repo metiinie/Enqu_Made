@@ -113,6 +113,8 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
     }
   }
 
+  const hasReusableDocs = Boolean(existing && existing.documentCount > 0);
+
   async function onSubmit(values: SellerApplyFormValues) {
     setError(null);
     setSubmitted(false);
@@ -120,7 +122,7 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
       setError("Select at least one craft category.");
       return;
     }
-    if (docs.length === 0) {
+    if (docs.length === 0 && !hasReusableDocs) {
       setError("Upload at least one verification document (ID or business license).");
       return;
     }
@@ -326,6 +328,11 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
         {/* Private document upload */}
         <div className="rounded-xl bg-[var(--sand)]/60 p-4 space-y-3">
           <p className="text-sm font-medium text-[var(--charcoal)]">{t("sellerApply.docsLabel")}</p>
+          {hasReusableDocs && existing && docs.length === 0 && (
+            <p className="text-xs text-[var(--charcoal)]/80">
+              {t("sellerApply.existingDocsNote", { count: existing.documentCount })}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-3">
             <label htmlFor="doc-kind-select" className="sr-only">
               {t("sellerApply.docKindLabel")}

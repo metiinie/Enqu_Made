@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   ChevronRight,
@@ -209,6 +209,11 @@ export function AdminOrdersManager() {
     }
   }, []);
 
+  const selectedOrderIdRef = useRef<string | null>(selectedOrderId);
+  useEffect(() => {
+    selectedOrderIdRef.current = selectedOrderId;
+  }, [selectedOrderId]);
+
   const loadOrders = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -223,9 +228,10 @@ export function AdminOrdersManager() {
 
       const firstItem = res.items[0];
       if (firstItem) {
+        const currentSelected = selectedOrderIdRef.current;
         const keepId =
-          selectedOrderId && res.items.some((i) => i.id === selectedOrderId)
-            ? selectedOrderId
+          currentSelected && res.items.some((i) => i.id === currentSelected)
+            ? currentSelected
             : firstItem.id;
         void inspectOrder(keepId, false);
       } else {
@@ -237,13 +243,11 @@ export function AdminOrdersManager() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, search, selectedOrderId, inspectOrder]);
+  }, [statusFilter, search, inspectOrder]);
 
   useEffect(() => {
     void loadOrders();
-    // Intentionally omit selectedOrderId so clicking a row doesn't trigger a list reload
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, search]);
+  }, [loadOrders]);
 
   useEffect(() => {
     if (!mobileDrawerOpen) return;

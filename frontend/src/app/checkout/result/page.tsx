@@ -210,7 +210,8 @@ function CheckoutResultContent() {
               </section>
 
               {/* Dev/Test Mock Provider controls when provider == mock & order is still PENDING_PAYMENT */}
-              {provider === "mock" && order.status === "PENDING_PAYMENT" && (
+              {(provider ?? order.paymentProvider) === "mock" &&
+                order.status === "PENDING_PAYMENT" && (
                 <div className="rounded-xl border border-[var(--sand-dark)] bg-[var(--sand)]/60 p-4 space-y-3">
                   <p className="text-xs font-bold uppercase tracking-wide text-[var(--charcoal)]">
                     {t("checkout.mockSandboxTitle")}

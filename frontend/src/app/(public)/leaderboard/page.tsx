@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Award, MapPin, Star } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
+import { ServerLoadError } from "@/components/ui/server-load-error";
 import { ArtisanCard } from "@/features/artisans/artisan-card";
 import type {
   CategoryItem,
@@ -42,12 +43,26 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
   if (category) qs.set("category", category);
   if (city) qs.set("city", city);
 
-  const [board, categories, cities, newArtisans] = await Promise.all([
-    publicApiFetch<LeaderboardDto>(`/api/v1/leaderboard?${qs.toString()}`, 20),
-    publicApiFetch<CategoryItem[]>("/api/v1/categories", 60),
-    publicApiFetch<string[]>("/api/v1/catalogue/locations", 60),
-    publicApiFetch<PublicArtisanSummaryDto[]>("/api/v1/leaderboard/new-artisans", 30),
-  ]);
+  let board: LeaderboardDto;
+  let categories: CategoryItem[];
+  let cities: string[];
+  let newArtisans: PublicArtisanSummaryDto[];
+  try {
+    [board, categories, cities, newArtisans] = await Promise.all([
+      publicApiFetch<LeaderboardDto>(`/api/v1/leaderboard?${qs.toString()}`, 20),
+      publicApiFetch<CategoryItem[]>("/api/v1/categories", 60),
+      publicApiFetch<string[]>("/api/v1/catalogue/locations", 60),
+      publicApiFetch<PublicArtisanSummaryDto[]>("/api/v1/leaderboard/new-artisans", 30),
+    ]);
+  } catch (err) {
+    return (
+      <ServerLoadError
+        message={err instanceof Error ? err.message : t("leaderboard.loadError")}
+        actionHref="/shop"
+        actionLabel={t("home.exploreShop")}
+      />
+    );
+  }
 
   function buildHref(overrides: { period?: RankPeriod; category?: string; city?: string }) {
     const nextPeriod = overrides.period ?? periodParam;

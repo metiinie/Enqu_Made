@@ -140,7 +140,7 @@ describe("Batch 5 remediation checks", () => {
 
     render(<ProductForm productId="prod-1" />);
 
-    const leadInput = await screen.findByLabelText(/Lead time/i);
+    const leadInput = await screen.findByPlaceholderText("Leave blank if ready to ship");
     expect((leadInput as HTMLInputElement).value).toBe("7");
 
     fireEvent.change(leadInput, { target: { value: "" } });
@@ -159,34 +159,44 @@ describe("Batch 5 remediation checks", () => {
   });
 
   it("allows NEEDS_INFO seller resubmission to reuse previously uploaded documents", async () => {
-    apiFetchMock.mockResolvedValue({ id: "sel-1", status: "PENDING_VERIFICATION" });
+    apiFetchMock.mockImplementation((path: string, opts?: RequestInit) => {
+      if (path === "/api/v1/sellers/my-application") {
+        return Promise.resolve({
+          application: {
+            id: "sel-1",
+            userId: "u-1",
+            shopName: "Lalibela Loom",
+            slug: "lalibela-loom",
+            bio: "Handwoven cotton goods crafted in Lalibela.",
+            city: "Lalibela",
+            region: "Amhara",
+            profileImageUrl: null,
+            coverImageUrl: null,
+            contactPreference: null,
+            status: "NEEDS_INFO",
+            statusReason: "Please clarify craft origin.",
+            appliedAt: "2026-12-01T00:00:00Z",
+            approvedAt: null,
+            verifiedAt: null,
+            categories: [{ id: "cat-1", name: "Textiles", slug: "textiles" }],
+            documentCount: 2,
+          },
+        });
+      }
+      if (path === "/api/v1/sellers/apply" && opts?.method === "POST") {
+        return Promise.resolve({ id: "sel-1", status: "PENDING" });
+      }
+      return Promise.resolve({});
+    });
 
     render(
       <SellerApplicationForm
-        categories={[{ id: "cat-1", name: "Textiles", slug: "textiles" }]}
-        existing={{
-          id: "sel-1",
-          userId: "u-1",
-          shopName: "Lalibela Loom",
-          slug: "lalibela-loom",
-          bio: "Handwoven cotton goods crafted in Lalibela.",
-          city: "Lalibela",
-          region: "Amhara",
-          profileImageUrl: null,
-          coverImageUrl: null,
-          contactPreference: null,
-          status: "NEEDS_INFO",
-          statusReason: "Please clarify craft origin.",
-          appliedAt: "2026-12-01T00:00:00Z",
-          approvedAt: null,
-          verifiedAt: null,
-          categories: [{ id: "cat-1", name: "Textiles", slug: "textiles" }],
-          documentCount: 2,
-        }}
+        categories={[{ id: "cat-1", name: "Textiles", slug: "textiles", parentId: null, slugPath: "textiles" } as never]}
       />
     );
 
-    const submitBtn = screen.getByRole("button", { name: /Resubmit application/i });
+    const submitBtn = await screen.findByRole("button", { name: /Resubmit application/i });
+    expect(screen.getByText(/2 previously uploaded verification document/i)).toBeTruthy();
     fireEvent.click(submitBtn);
 
     await waitFor(() => {

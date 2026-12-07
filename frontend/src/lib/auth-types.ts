@@ -503,6 +503,7 @@ export interface OrderDetailDto {
   reservedUntil: string | null;
   placedAt: string;
   txRef: string | null;
+  paymentProvider?: string | null;
   items: OrderItemDto[];
   shipments: ShipmentDto[];
   events?: OrderEventDto[];

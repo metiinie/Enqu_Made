@@ -735,6 +735,24 @@ const enMessages = {
   "seller.notConfigured": "Not configured",
   "seller.pendingPayoutsLabel": "Pending payouts",
   "admin.openSettingsLink": "Open settings",
+  "notFound.eyebrow": "404 · Page Not Found",
+  "notFound.title": "We could not find that page.",
+  "notFound.body":
+    "The craft listing, studio, or page you requested may have moved or is no longer available.",
+  "notFound.homeCta": "Return home",
+  "notFound.shopCta": "Browse marketplace",
+  "globalError.title": "Something unexpected happened",
+  "globalError.body":
+    "Enku Made ran into an unexpected error loading this view. Your cart and orders are safe.",
+  "globalError.retryBtn": "Try again",
+  "globalError.homeCta": "Return home",
+  "sellerApply.existingDocsNote":
+    "{count} previously uploaded verification document(s) are already on file and will be reused unless you upload replacements.",
+  "orders.refundAmountLabel": "Refund amount (ETB, max {maxEtb})",
+  "orders.refundAmountInvalid": "Enter a valid ETB refund amount between 0.01 and {maxEtb}.",
+  "leaderboard.loadError": "Unable to load the artisan leaderboard right now.",
+  "product.loadError": "Unable to load this craft listing right now.",
+  "artisan.loadError": "Unable to load this artisan studio right now.",
 } as const;
 
 export type MessageKey = keyof typeof enMessages;

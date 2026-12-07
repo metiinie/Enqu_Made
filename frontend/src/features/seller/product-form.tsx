@@ -155,6 +155,7 @@ export function ProductForm({ productId }: { productId?: string }) {
             priceMinor,
             stock: parsedStock,
             leadTimeDays: parsedLeadTimeDays,
+            clearLeadTime: parsedLeadTimeDays === null,
             images: imagePayload,
           }),
         });

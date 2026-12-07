@@ -146,32 +146,53 @@ export async function refreshCartSnapshot(): Promise<CartSnapshotState> {
 
   inflightRefresh = (async () => {
     try {
-      const user = await apiFetch<AuthUser>("/api/v1/auth/me");
-      const leftoverGuest = readGuestCart();
-      const cartPromise =
-        leftoverGuest.length > 0
-          ? apiFetch<CartDto>("/api/v1/cart/merge", {
-              method: "POST",
-              body: JSON.stringify({ items: leftoverGuest }),
-            }).then((merged) => {
-              if (merged.warnings && merged.warnings.length > 0) {
-                pushCartMergeWarnings(merged.warnings);
-              }
-              clearGuestCart();
-              return merged;
-            })
-          : apiFetch<CartDto>("/api/v1/cart");
+      let user: AuthUser;
+      try {
+        user = await apiFetch<AuthUser>("/api/v1/auth/me");
+      } catch {
+        currentState = buildStateFromGuestStorage();
+        emitChange();
+        return currentState;
+      }
 
-      const wishlistPromise = apiFetch<PublicProductSummaryDto[]>("/api/v1/account/wishlist")
+      const leftoverGuest = readGuestCart();
+      let accountCart: CartDto | null = null;
+      if (leftoverGuest.length > 0) {
+        try {
+          const merged = await apiFetch<CartDto>("/api/v1/cart/merge", {
+            method: "POST",
+            body: JSON.stringify({ items: leftoverGuest }),
+          });
+          if (merged.warnings && merged.warnings.length > 0) {
+            pushCartMergeWarnings(merged.warnings);
+          }
+          clearGuestCart();
+          accountCart = merged;
+        } catch {
+          accountCart = await apiFetch<CartDto>("/api/v1/cart").catch(() => null);
+        }
+      } else {
+        accountCart = await apiFetch<CartDto>("/api/v1/cart").catch(() => null);
+      }
+
+      const wishlistSet = await apiFetch<PublicProductSummaryDto[]>("/api/v1/account/wishlist")
         .then((items) => new Set(items.map((i) => i.id)))
         .catch(() => new Set<string>());
 
-      const [accountCart, wishlistSet] = await Promise.all([cartPromise, wishlistPromise]);
-      currentState = buildStateFromCartDto(user, accountCart, wishlistSet);
-      emitChange();
-      return currentState;
-    } catch {
-      currentState = buildStateFromGuestStorage();
+      if (accountCart) {
+        currentState = buildStateFromCartDto(user, accountCart, wishlistSet);
+      } else {
+        currentState = {
+          ready: true,
+          user,
+          isAuthenticated: true,
+          quantitiesByProduct: currentState.isAuthenticated
+            ? currentState.quantitiesByProduct
+            : {},
+          totalUnits: currentState.isAuthenticated ? currentState.totalUnits : 0,
+          wishlistedIds: wishlistSet,
+        };
+      }
       emitChange();
       return currentState;
     } finally {

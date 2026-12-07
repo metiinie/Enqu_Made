@@ -284,6 +284,7 @@ class OrderDetailResponse(CamelModel):
     reserved_until: datetime | None
     placed_at: datetime
     tx_ref: str | None = None
+    payment_provider: str | None = None
     items: list[OrderItemResponse]
     shipments: list[ShipmentResponse]
     events: list[OrderEventResponse] = Field(default_factory=list)

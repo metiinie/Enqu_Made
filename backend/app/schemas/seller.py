@@ -23,7 +23,7 @@ class SellerApplicationRequest(CamelModel):
     bio: str = Field(min_length=10, max_length=2000)
     category_ids: list[str] = Field(min_length=1, max_length=10)
     contact_preference: str | None = Field(default=None, max_length=120)
-    documents: list[SellerDocumentInput] = Field(min_length=1, max_length=5)
+    documents: list[SellerDocumentInput] = Field(default_factory=list, max_length=5)
 
     @field_validator("shop_name", "city", "bio")
     @classmethod

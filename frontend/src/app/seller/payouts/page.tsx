@@ -1,6 +1,7 @@
 import { Lock, Wallet } from "lucide-react";
 
 import { Badge } from "@/components/stageshow/kit";
+import { ServerLoadError } from "@/components/ui/server-load-error";
 import "@/components/stageshow/enku-look.css";
 import { SellerPayoutMethodForm } from "@/features/seller/seller-payout-method-form";
 import { SellerPayoutsHistory } from "@/features/seller/seller-payouts-history";
@@ -10,11 +11,23 @@ import { etb } from "@/lib/money";
 import { serverApiFetch } from "@/lib/server-api";
 
 export default async function SellerPayoutsPage() {
-  const [payouts, dash, payoutMethod] = await Promise.all([
-    serverApiFetch<PayoutDto[]>("/api/v1/seller/payouts"),
-    serverApiFetch<SellerDashboardDto>("/api/v1/seller/dashboard"),
-    serverApiFetch<SellerPayoutMethodDto>("/api/v1/seller/payout-method"),
-  ]);
+  let payouts: PayoutDto[];
+  let dash: SellerDashboardDto;
+  let payoutMethod: SellerPayoutMethodDto;
+  try {
+    [payouts, dash, payoutMethod] = await Promise.all([
+      serverApiFetch<PayoutDto[]>("/api/v1/seller/payouts"),
+      serverApiFetch<SellerDashboardDto>("/api/v1/seller/dashboard"),
+      serverApiFetch<SellerPayoutMethodDto>("/api/v1/seller/payout-method"),
+    ]);
+  } catch (err) {
+    return (
+      <ServerLoadError
+        surface="seller"
+        message={err instanceof Error ? err.message : t("seller.errorFallback")}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">

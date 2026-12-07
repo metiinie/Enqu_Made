@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Award, MapPin, ShieldCheck, Star } from "lucide-react";
 
+import { ServerLoadError } from "@/components/ui/server-load-error";
 import { ArtisanEnquiryForm } from "@/features/artisans/enquiry-form";
 import { ProductCard } from "@/features/catalogue/product-card";
 import { ReviewList } from "@/features/reviews/review-list";
@@ -45,11 +46,24 @@ export async function generateMetadata({ params }: ArtisanShopPageProps): Promis
 
 export default async function ArtisanShopPage({ params }: ArtisanShopPageProps) {
   const { slug } = await params;
-  const [artisan, reviewList, user] = await Promise.all([
-    fetchArtisan(slug),
-    publicApiFetch<PublicReviewListDto>(`/api/v1/artisans/${encodeURIComponent(slug)}/reviews`, 20),
-    getServerSessionUser(),
-  ]);
+  let artisan: PublicArtisanDetailDto | null;
+  let reviewList: PublicReviewListDto;
+  let user: Awaited<ReturnType<typeof getServerSessionUser>>;
+  try {
+    [artisan, reviewList, user] = await Promise.all([
+      fetchArtisan(slug),
+      publicApiFetch<PublicReviewListDto>(`/api/v1/artisans/${encodeURIComponent(slug)}/reviews`, 20),
+      getServerSessionUser(),
+    ]);
+  } catch (err) {
+    return (
+      <ServerLoadError
+        message={err instanceof Error ? err.message : t("artisan.loadError")}
+        actionHref="/artisans"
+        actionLabel={t("home.viewAllArtisans")}
+      />
+    );
+  }
   if (!artisan) {
     notFound();
   }
