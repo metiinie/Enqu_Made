@@ -231,3 +231,112 @@ def test_full_marketplace_seed_idempotency_and_no_frontend_secrets(
             text = ts_file.read_text(encoding="utf-8")
             for tok in forbidden_public_tokens:
                 assert tok not in text, f"Forbidden secret {tok} found in {ts_file}"
+
+
+def test_seller_multi_payout_accounts_encrypted_and_isolated(
+    phase7_env: tuple[TestClient, sessionmaker[Session]],
+) -> None:
+    client, session_factory = phase7_env
+
+    _login(client, "seller@enkumade.et", "SellerPass!2026")
+
+    # 1. Add first account -> automatically becomes default
+    first = client.post(
+        "/api/v1/seller/payout-accounts",
+        json={
+            "method": "BANK_TRANSFER",
+            "bankOrProvider": "Commercial Bank of Ethiopia",
+            "accountName": "Selam Weaving PLC",
+            "accountNumber": "100011223344",
+            "label": "Main Studio CBE",
+        },
+    )
+    assert first.status_code == 201, first.text
+    first_data = first.json()
+    assert first_data["isDefault"] is True
+    assert first_data["label"] == "Main Studio CBE"
+    assert first_data["maskedAccountNumber"] == "********3344"
+
+    # 2. Add second account (Telebirr) without replacing first as default
+    second = client.post(
+        "/api/v1/seller/payout-accounts",
+        json={
+            "method": "TELEBIRR",
+            "bankOrProvider": "Ethio Telecom Telebirr",
+            "accountName": "Selam Bekele",
+            "accountNumber": "0911223344",
+            "label": "Mobile Wallet",
+            "isDefault": False,
+        },
+    )
+    assert second.status_code == 201, second.text
+    second_data = second.json()
+    assert second_data["isDefault"] is False
+    assert second_data["maskedAccountNumber"] == "******3344"
+
+    # Duplicate account is rejected with 409
+    dup = client.post(
+        "/api/v1/seller/payout-accounts",
+        json={
+            "method": "TELEBIRR",
+            "bankOrProvider": "Ethio Telecom Telebirr",
+            "accountName": "Selam Bekele",
+            "accountNumber": "0911223344",
+        },
+    )
+    assert dup.status_code == 409
+
+    listed = client.get("/api/v1/seller/payout-accounts").json()
+    assert len(listed) == 2
+
+    # 3. Verify encrypted at rest with zero plaintext account numbers in DB
+    with session_factory() as db:
+        seller_row = db.execute(
+            sa.select(SellerProfile).where(SellerProfile.slug == "selam-weaving-studio")
+        ).scalar_one()
+        assert seller_row.payout_info is not None
+        assert "ciphertext" in seller_row.payout_info
+        raw_db_text = str(seller_row.payout_info)
+        assert "100011223344" not in raw_db_text
+        assert "0911223344" not in raw_db_text
+
+    # 4. Set second account as default
+    switched = client.post(f"/api/v1/seller/payout-accounts/{second_data['id']}/default")
+    assert switched.status_code == 200
+    assert any(a["id"] == second_data["id"] and a["isDefault"] for a in switched.json())
+
+    summary = client.get("/api/v1/seller/payout-method").json()
+    assert summary["configured"] is True
+    assert summary["method"] == "TELEBIRR"
+    assert len(summary["accounts"]) == 2
+
+    # 5. Legacy PUT /seller/payout-method updates default account while preserving other accounts
+    legacy_upd = client.put(
+        "/api/v1/seller/payout-method",
+        json={
+            "method": "TELEBIRR",
+            "bankOrProvider": "Telebirr SuperApp",
+            "accountName": "Selam Bekele",
+            "accountNumber": "0911998877",
+        },
+    )
+    assert legacy_upd.status_code == 200
+    assert legacy_upd.json()["maskedAccountNumber"] == "******8877"
+    assert len(legacy_upd.json()["accounts"]) == 2
+
+    # 6. Deleting default account promotes the remaining account; deleting final clears payout_info
+    after_del_one = client.delete(f"/api/v1/seller/payout-accounts/{second_data['id']}")
+    assert after_del_one.status_code == 200
+    assert len(after_del_one.json()) == 1
+    assert after_del_one.json()[0]["id"] == first_data["id"]
+    assert after_del_one.json()[0]["isDefault"] is True
+
+    after_del_all = client.delete(f"/api/v1/seller/payout-accounts/{first_data['id']}")
+    assert after_del_all.status_code == 200
+    assert after_del_all.json() == []
+
+    summary_empty = client.get("/api/v1/seller/payout-method").json()
+    assert summary_empty["configured"] is False
+    assert summary_empty["accounts"] == []
+
+    assert client.delete("/api/v1/seller/payout-accounts/missing-id").status_code == 404

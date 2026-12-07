@@ -188,6 +188,19 @@ class SellerPayoutMethodRequest(CamelModel):
     bank_or_provider: str = Field(min_length=2, max_length=120)
     account_name: str = Field(min_length=2, max_length=160)
     account_number: str = Field(min_length=4, max_length=80)
+    label: str | None = Field(default=None, max_length=60)
+    is_default: bool = False
+
+
+class SellerPayoutAccountResponse(CamelModel):
+    id: str
+    label: str | None = None
+    method: str
+    bank_or_provider: str
+    account_name: str
+    masked_account_number: str
+    is_default: bool = False
+    created_at: datetime | None = None
 
 
 class SellerPayoutMethodResponse(CamelModel):
@@ -196,3 +209,4 @@ class SellerPayoutMethodResponse(CamelModel):
     bank_or_provider: str | None = None
     account_name: str | None = None
     masked_account_number: str | None = None
+    accounts: list[SellerPayoutAccountResponse] = Field(default_factory=list)

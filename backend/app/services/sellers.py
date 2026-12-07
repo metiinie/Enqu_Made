@@ -1,6 +1,6 @@
 """Seller onboarding, shop profile editing, admin verification queue, and public directory."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import sqlalchemy as sa
@@ -11,6 +11,7 @@ from app.core.crypto import decrypt_sensitive_dict, encrypt_sensitive_dict
 from app.core.dates import EPOCH_UTC, coerce_utc, now_utc
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationAppError
 from app.core.slug import slugify
+from app.db.base import new_id
 from app.models.catalogue import Category, Product
 from app.models.commerce import Order, OrderItem
 from app.models.enums import (
@@ -36,6 +37,7 @@ from app.schemas.seller import (
     AdminSellerItem,
     PublicArtisanSummary,
     SellerApplicationRequest,
+    SellerPayoutAccountResponse,
     SellerPayoutMethodRequest,
     SellerPayoutMethodResponse,
     SellerProfileResponse,
@@ -627,6 +629,9 @@ def get_public_artisan_by_slug(db: Session, slug: str) -> SellerProfile:
     return seller
 
 
+_MAX_PAYOUT_ACCOUNTS = 10
+
+
 def _mask_account_number(raw: str) -> str:
     cleaned = raw.strip()
     if len(cleaned) <= 4:
@@ -634,18 +639,247 @@ def _mask_account_number(raw: str) -> str:
     return f"{'*' * (len(cleaned) - 4)}{cleaned[-4:]}"
 
 
-def get_seller_payout_method(seller: SellerProfile) -> SellerPayoutMethodResponse:
+def _normalize_payout_account_record(raw: dict[str, Any], index: int) -> dict[str, Any]:
+    acct_id = str(raw.get("id") or f"acct-{index + 1}").strip()
+    label_raw = raw.get("label")
+    label = str(label_raw).strip() if isinstance(label_raw, str) and label_raw.strip() else None
+    created_at_raw = raw.get("createdAt")
+    return {
+        "id": acct_id,
+        "label": label,
+        "method": str(raw.get("method", "")).strip(),
+        "bankOrProvider": str(raw.get("bankOrProvider", "")).strip(),
+        "accountName": str(raw.get("accountName", "")).strip(),
+        "accountNumber": str(raw.get("accountNumber", "")).strip(),
+        "isDefault": bool(raw.get("isDefault", False)),
+        "createdAt": str(created_at_raw) if isinstance(created_at_raw, str) else None,
+    }
+
+
+def _read_payout_accounts(seller: SellerProfile) -> list[dict[str, Any]]:
     decrypted = decrypt_sensitive_dict(seller.payout_info)
     if not decrypted:
-        return SellerPayoutMethodResponse(configured=False)
-    acct_num = str(decrypted.get("accountNumber", ""))
+        return []
+
+    raw_accounts = decrypted.get("accounts")
+    accounts: list[dict[str, Any]] = []
+    if isinstance(raw_accounts, list):
+        for idx, item in enumerate(raw_accounts):
+            if isinstance(item, dict) and str(item.get("accountNumber", "")).strip():
+                accounts.append(_normalize_payout_account_record(item, idx))
+    elif str(decrypted.get("accountNumber", "")).strip():
+        # Legacy single-account payload support
+        legacy = _normalize_payout_account_record(decrypted, 0)
+        legacy["id"] = "primary"
+        legacy["isDefault"] = True
+        accounts.append(legacy)
+
+    if accounts and not any(a["isDefault"] for a in accounts):
+        accounts[0]["isDefault"] = True
+    elif sum(1 for a in accounts if a["isDefault"]) > 1:
+        seen_default = False
+        for acct in accounts:
+            if acct["isDefault"] and not seen_default:
+                seen_default = True
+            else:
+                acct["isDefault"] = False
+    return accounts
+
+
+def _to_payout_account_response(raw: dict[str, Any]) -> SellerPayoutAccountResponse:
+    acct_num = str(raw.get("accountNumber", ""))
+    created_at: datetime | None = None
+    created_raw = raw.get("createdAt")
+    if isinstance(created_raw, str) and created_raw:
+        try:
+            created_at = datetime.fromisoformat(created_raw)
+        except ValueError:
+            created_at = None
+    return SellerPayoutAccountResponse(
+        id=str(raw["id"]),
+        label=raw.get("label"),
+        method=str(raw.get("method", "")),
+        bank_or_provider=str(raw.get("bankOrProvider", "")),
+        account_name=str(raw.get("accountName", "")),
+        masked_account_number=_mask_account_number(acct_num) if acct_num else "****",
+        is_default=bool(raw.get("isDefault", False)),
+        created_at=created_at,
+    )
+
+
+def _save_payout_accounts(
+    db: Session,
+    *,
+    seller: SellerProfile,
+    accounts: list[dict[str, Any]],
+    audit_action: str,
+    audit_details: dict[str, Any],
+) -> None:
+    if not accounts:
+        seller.payout_info = None
+    else:
+        if not any(a["isDefault"] for a in accounts):
+            accounts[0]["isDefault"] = True
+        seller.payout_info = encrypt_sensitive_dict({"accounts": accounts})
+
+    record_audit(
+        db,
+        actor_id=seller.user_id,
+        action=audit_action,
+        entity_type="SellerProfile",
+        entity_id=seller.id,
+        details=audit_details,
+    )
+    db.flush()
+
+
+def _validate_payout_fields(data: SellerPayoutMethodRequest) -> dict[str, Any]:
+    method = data.method.strip()
+    bank = data.bank_or_provider.strip()
+    holder = data.account_name.strip()
+    acct_num = data.account_number.strip()
+    label = data.label.strip() if data.label and data.label.strip() else None
+    if len(method) < 2 or len(bank) < 2 or len(holder) < 2 or len(acct_num) < 4:
+        raise ValidationAppError("All payout account fields must meet minimum length requirements.")
+    return {
+        "label": label,
+        "method": method,
+        "bankOrProvider": bank,
+        "accountName": holder,
+        "accountNumber": acct_num,
+    }
+
+
+def get_seller_payout_method(seller: SellerProfile) -> SellerPayoutMethodResponse:
+    accounts = _read_payout_accounts(seller)
+    if not accounts:
+        return SellerPayoutMethodResponse(configured=False, accounts=[])
+    default_acct = next((a for a in accounts if a["isDefault"]), accounts[0])
+    resp_accounts = [_to_payout_account_response(a) for a in accounts]
+    acct_num = str(default_acct.get("accountNumber", ""))
     return SellerPayoutMethodResponse(
         configured=True,
-        method=str(decrypted.get("method", "")),
-        bank_or_provider=str(decrypted.get("bankOrProvider", "")),
-        account_name=str(decrypted.get("accountName", "")),
+        method=str(default_acct.get("method", "")),
+        bank_or_provider=str(default_acct.get("bankOrProvider", "")),
+        account_name=str(default_acct.get("accountName", "")),
         masked_account_number=_mask_account_number(acct_num) if acct_num else None,
+        accounts=resp_accounts,
     )
+
+
+def list_seller_payout_accounts(seller: SellerProfile) -> list[SellerPayoutAccountResponse]:
+    return [_to_payout_account_response(a) for a in _read_payout_accounts(seller)]
+
+
+def add_seller_payout_account(
+    db: Session,
+    *,
+    seller: SellerProfile,
+    data: SellerPayoutMethodRequest,
+) -> SellerPayoutAccountResponse:
+    accounts = _read_payout_accounts(seller)
+    if len(accounts) >= _MAX_PAYOUT_ACCOUNTS:
+        raise ValidationAppError(f"You can save at most {_MAX_PAYOUT_ACCOUNTS} payout accounts.")
+
+    cleaned = _validate_payout_fields(data)
+    for existing in accounts:
+        if (
+            existing["method"].lower() == cleaned["method"].lower()
+            and existing["bankOrProvider"].lower() == cleaned["bankOrProvider"].lower()
+            and existing["accountNumber"] == cleaned["accountNumber"]
+        ):
+            raise ConflictError("This payout account is already saved.")
+
+    make_default = data.is_default or len(accounts) == 0
+    if make_default:
+        for acct in accounts:
+            acct["isDefault"] = False
+
+    new_record = {
+        "id": new_id(),
+        "label": cleaned["label"],
+        "method": cleaned["method"],
+        "bankOrProvider": cleaned["bankOrProvider"],
+        "accountName": cleaned["accountName"],
+        "accountNumber": cleaned["accountNumber"],
+        "isDefault": make_default,
+        "createdAt": now_utc().isoformat(),
+    }
+    accounts.append(new_record)
+
+    _save_payout_accounts(
+        db,
+        seller=seller,
+        accounts=accounts,
+        audit_action="seller.payout_account_added",
+        audit_details={
+            "accountId": new_record["id"],
+            "method": new_record["method"],
+            "bankOrProvider": new_record["bankOrProvider"],
+            "maskedAccountNumber": _mask_account_number(new_record["accountNumber"]),
+            "isDefault": make_default,
+        },
+    )
+    return _to_payout_account_response(new_record)
+
+
+def set_default_seller_payout_account(
+    db: Session,
+    *,
+    seller: SellerProfile,
+    account_id: str,
+) -> list[SellerPayoutAccountResponse]:
+    accounts = _read_payout_accounts(seller)
+    target = next((a for a in accounts if a["id"] == account_id), None)
+    if target is None:
+        raise NotFoundError("Payout account not found.")
+
+    for acct in accounts:
+        acct["isDefault"] = acct["id"] == account_id
+
+    _save_payout_accounts(
+        db,
+        seller=seller,
+        accounts=accounts,
+        audit_action="seller.payout_account_default_set",
+        audit_details={
+            "accountId": account_id,
+            "method": target["method"],
+            "bankOrProvider": target["bankOrProvider"],
+            "maskedAccountNumber": _mask_account_number(target["accountNumber"]),
+        },
+    )
+    return [_to_payout_account_response(a) for a in accounts]
+
+
+def delete_seller_payout_account(
+    db: Session,
+    *,
+    seller: SellerProfile,
+    account_id: str,
+) -> list[SellerPayoutAccountResponse]:
+    accounts = _read_payout_accounts(seller)
+    target = next((a for a in accounts if a["id"] == account_id), None)
+    if target is None:
+        raise NotFoundError("Payout account not found.")
+
+    remaining = [a for a in accounts if a["id"] != account_id]
+    if remaining and target["isDefault"]:
+        remaining[0]["isDefault"] = True
+
+    _save_payout_accounts(
+        db,
+        seller=seller,
+        accounts=remaining,
+        audit_action="seller.payout_account_deleted",
+        audit_details={
+            "accountId": account_id,
+            "method": target["method"],
+            "bankOrProvider": target["bankOrProvider"],
+            "maskedAccountNumber": _mask_account_number(target["accountNumber"]),
+        },
+    )
+    return [_to_payout_account_response(a) for a in remaining]
 
 
 def update_seller_payout_method(
@@ -654,26 +888,42 @@ def update_seller_payout_method(
     seller: SellerProfile,
     data: SellerPayoutMethodRequest,
 ) -> SellerPayoutMethodResponse:
-    plain = {
-        "method": data.method.strip(),
-        "bankOrProvider": data.bank_or_provider.strip(),
-        "accountName": data.account_name.strip(),
-        "accountNumber": data.account_number.strip(),
-    }
-    seller.payout_info = encrypt_sensitive_dict(plain)
-    record_audit(
+    cleaned = _validate_payout_fields(data)
+    accounts = _read_payout_accounts(seller)
+
+    if not accounts:
+        accounts.append(
+            {
+                "id": new_id(),
+                "label": cleaned["label"],
+                "method": cleaned["method"],
+                "bankOrProvider": cleaned["bankOrProvider"],
+                "accountName": cleaned["accountName"],
+                "accountNumber": cleaned["accountNumber"],
+                "isDefault": True,
+                "createdAt": now_utc().isoformat(),
+            }
+        )
+    else:
+        default_acct = next((a for a in accounts if a["isDefault"]), accounts[0])
+        default_acct["method"] = cleaned["method"]
+        default_acct["bankOrProvider"] = cleaned["bankOrProvider"]
+        default_acct["accountName"] = cleaned["accountName"]
+        default_acct["accountNumber"] = cleaned["accountNumber"]
+        if cleaned["label"] is not None:
+            default_acct["label"] = cleaned["label"]
+
+    _save_payout_accounts(
         db,
-        actor_id=seller.user_id,
-        action="seller.payout_method_updated",
-        entity_type="SellerProfile",
-        entity_id=seller.id,
-        details={
-            "method": plain["method"],
-            "bankOrProvider": plain["bankOrProvider"],
-            "maskedAccountNumber": _mask_account_number(plain["accountNumber"]),
+        seller=seller,
+        accounts=accounts,
+        audit_action="seller.payout_method_updated",
+        audit_details={
+            "method": cleaned["method"],
+            "bankOrProvider": cleaned["bankOrProvider"],
+            "maskedAccountNumber": _mask_account_number(cleaned["accountNumber"]),
         },
     )
-    db.flush()
     return get_seller_payout_method(seller)
 
 

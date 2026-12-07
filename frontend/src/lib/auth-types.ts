@@ -822,12 +822,24 @@ export interface SellerPerformanceDto {
   periods: SellerPeriodPerformanceDto[];
 }
 
+export interface SellerPayoutAccountDto {
+  id: string;
+  label?: string | null;
+  method: string;
+  bankOrProvider: string;
+  accountName: string;
+  maskedAccountNumber: string;
+  isDefault: boolean;
+  createdAt?: string | null;
+}
+
 export interface SellerPayoutMethodDto {
   configured: boolean;
   method: string | null;
   bankOrProvider: string | null;
   accountName: string | null;
   maskedAccountNumber: string | null;
+  accounts?: SellerPayoutAccountDto[];
 }
 
 export interface CheckoutCreatedDto {

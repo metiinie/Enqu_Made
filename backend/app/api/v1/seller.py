@@ -27,6 +27,7 @@ from app.schemas.fulfilment import (
 from app.schemas.seller import (
     MySellerApplicationResponse,
     SellerApplicationRequest,
+    SellerPayoutAccountResponse,
     SellerPayoutMethodRequest,
     SellerPayoutMethodResponse,
     SellerProfileResponse,
@@ -307,6 +308,57 @@ def update_my_payout_method(
 ) -> SellerPayoutMethodResponse:
     profile = _require_seller_profile(db, user)
     return sellers_service.update_seller_payout_method(db, seller=profile, data=payload)
+
+
+@router.get("/seller/payout-accounts", response_model=list[SellerPayoutAccountResponse])
+def list_my_payout_accounts(
+    user: User = Depends(require_seller_role),
+    db: Session = Depends(get_db),
+) -> list[SellerPayoutAccountResponse]:
+    profile = _require_seller_profile(db, user)
+    return sellers_service.list_seller_payout_accounts(profile)
+
+
+@router.post(
+    "/seller/payout-accounts",
+    response_model=SellerPayoutAccountResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_my_payout_account(
+    payload: SellerPayoutMethodRequest,
+    user: User = Depends(require_seller_role),
+    db: Session = Depends(get_db),
+) -> SellerPayoutAccountResponse:
+    profile = _require_seller_profile(db, user)
+    return sellers_service.add_seller_payout_account(db, seller=profile, data=payload)
+
+
+@router.post(
+    "/seller/payout-accounts/{account_id}/default",
+    response_model=list[SellerPayoutAccountResponse],
+)
+def set_default_my_payout_account(
+    account_id: str,
+    user: User = Depends(require_seller_role),
+    db: Session = Depends(get_db),
+) -> list[SellerPayoutAccountResponse]:
+    profile = _require_seller_profile(db, user)
+    return sellers_service.set_default_seller_payout_account(
+        db, seller=profile, account_id=account_id
+    )
+
+
+@router.delete(
+    "/seller/payout-accounts/{account_id}",
+    response_model=list[SellerPayoutAccountResponse],
+)
+def delete_my_payout_account(
+    account_id: str,
+    user: User = Depends(require_seller_role),
+    db: Session = Depends(get_db),
+) -> list[SellerPayoutAccountResponse]:
+    profile = _require_seller_profile(db, user)
+    return sellers_service.delete_seller_payout_account(db, seller=profile, account_id=account_id)
 
 
 @router.get("/seller/enquiries", response_model=list[SellerEnquiryItemResponse])

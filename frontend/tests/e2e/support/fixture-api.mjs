@@ -345,6 +345,48 @@ export function createFixtureApiServer() {
         bankOrProvider: "Commercial Bank of Ethiopia",
         accountName: "Tigist Bekele",
         maskedAccountNumber: "****1234",
+        accounts: [
+          {
+            id: "acct-1",
+            label: "Main Studio CBE",
+            method: "BANK_TRANSFER",
+            bankOrProvider: "Commercial Bank of Ethiopia",
+            accountName: "Tigist Bekele",
+            maskedAccountNumber: "****1234",
+            isDefault: true,
+            createdAt: NOW_ISO,
+          },
+        ],
+      });
+    }
+
+    if (path === "/api/v1/seller/payout-accounts" && method === "GET") {
+      return sendJson(res, 200, [
+        {
+          id: "acct-1",
+          label: "Main Studio CBE",
+          method: "BANK_TRANSFER",
+          bankOrProvider: "Commercial Bank of Ethiopia",
+          accountName: "Tigist Bekele",
+          maskedAccountNumber: "****1234",
+          isDefault: true,
+          createdAt: NOW_ISO,
+        },
+      ]);
+    }
+
+    if (path === "/api/v1/seller/payout-accounts" && method === "POST") {
+      const body = await readBody(req);
+      const num = String(body.accountNumber || "0000");
+      return sendJson(res, 201, {
+        id: "acct-2",
+        label: body.label || null,
+        method: body.method || "TELEBIRR",
+        bankOrProvider: body.bankOrProvider || "Telebirr",
+        accountName: body.accountName || "Tigist Bekele",
+        maskedAccountNumber: `****${num.slice(-4)}`,
+        isDefault: Boolean(body.isDefault),
+        createdAt: NOW_ISO,
       });
     }
 

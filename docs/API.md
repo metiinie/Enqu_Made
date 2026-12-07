@@ -124,6 +124,8 @@ Legend: **Auth** = `public`, `user` (any signed-in), `customer`, `seller` (appro
 | `GET /seller/orders` · `GET /seller/orders/{shipmentId}` | seller | 5 | Own shipments; limited customer data |
 | `POST /seller/orders/{shipmentId}/transition` | seller | 5 | Body: `to`, `note?`, `trackingRef?` |
 | `GET /seller/payouts` | seller | 5 | Ledger and status |
+| `GET/PUT /seller/payout-method` | seller | 5 | Encrypted default payout method (masked on read) |
+| `GET/POST /seller/payout-accounts` · `POST /seller/payout-accounts/{id}/default` · `DELETE /seller/payout-accounts/{id}` | seller | 5 | Multi-account encrypted payout destinations |
 | `GET /seller/enquiries` · `POST /seller/enquiries/{id}/reply` | seller | 5 | |
 | `POST /seller/reviews/{id}/reply` | seller | 6 | One reply |
 | `GET /seller/performance` | seller | 6 | Rank, sales, rating, badges, score breakdown |
