@@ -26,25 +26,38 @@ from sqlalchemy.pool import StaticPool
 
 import app.api.v1.uploads as uploads_router_module
 import app.providers.storage.local as local_storage_module
+from app.core.config import get_settings
 from app.core.rate_limit import reset_rate_limits
 from app.db.seed import seed_phase1
-from app.db.session import get_db, unit_of_work
+from app.db.session import build_engine, get_db, unit_of_work
 from app.main import create_app
 from app.models import Base, DeliveryZone
 from app.providers.mail import console_mailer
 from app.providers.payments import mock_payment_provider
 from app.providers.storage import LocalStorageAdapter, get_storage
 from app.services.settings import invalidate_settings_cache
+from tests.integration.postgres_helper import (
+    ensure_alembic_upgraded,
+    ensure_postgres_database,
+    is_postgres_tests_required,
+    truncate_postgres_tables,
+)
 
 VALID_PDF_BYTES = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n"
 VALID_PNG_BYTES = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+
+
+class LifecycleClient(TestClient):
+    """TestClient carrying the backing SQL dialect for PostgreSQL verification."""
+
+    db_dialect_name: str = "sqlite"
 
 
 @pytest.fixture()
 def lifecycle_client(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-) -> Generator[TestClient, None, None]:
+) -> Generator[LifecycleClient, None, None]:
     reset_rate_limits()
     console_mailer.clear()
     mock_payment_provider.clear()
@@ -54,20 +67,36 @@ def lifecycle_client(
     monkeypatch.setattr(local_storage_module, "local_storage", isolated_storage)
     monkeypatch.setattr(uploads_router_module, "local_storage", isolated_storage)
 
-    engine = sa.create_engine(
-        "sqlite+pysqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-        future=True,
-    )
+    test_db_url = get_settings().test_database_url
+    using_postgres = ensure_postgres_database(test_db_url)
+    if not using_postgres and is_postgres_tests_required():
+        raise RuntimeError(
+            "PostgreSQL test database is required (REQUIRE_POSTGRES_TESTS=1) "
+            "for lifecycle integration tests."
+        )
 
-    @sa.event.listens_for(engine, "connect")
-    def _enable_fk(dbapi_connection: object, _record: object) -> None:
-        cursor = dbapi_connection.cursor()  # type: ignore[attr-defined]
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
+    if using_postgres:
+        ensure_alembic_upgraded(test_db_url)
+        engine = build_engine(test_db_url)
+        truncate_postgres_tables(engine)
+        db_dialect_name = "postgresql"
+    else:
+        engine = sa.create_engine(
+            "sqlite+pysqlite:///:memory:",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+            future=True,
+        )
 
-    Base.metadata.create_all(engine)
+        @sa.event.listens_for(engine, "connect")
+        def _enable_fk(dbapi_connection: object, _record: object) -> None:
+            cursor = dbapi_connection.cursor()  # type: ignore[attr-defined]
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
+
+        Base.metadata.create_all(engine)
+        db_dialect_name = "sqlite"
+
     session_factory = sessionmaker(
         bind=engine, autoflush=False, autocommit=False, expire_on_commit=False
     )
@@ -88,9 +117,11 @@ def lifecycle_client(
     app.dependency_overrides[get_db] = _override_db
     app.dependency_overrides[get_storage] = lambda: isolated_storage
 
-    with TestClient(app) as client:
+    with LifecycleClient(app) as client:
+        client.db_dialect_name = db_dialect_name
         yield client
 
+    engine.dispose()
     reset_rate_limits()
     console_mailer.clear()
     mock_payment_provider.clear()
@@ -409,3 +440,27 @@ def test_end_to_end_release_1_marketplace_journey(lifecycle_client: TestClient) 
     assert item_after["refundedMinor"] == 50_000
     # Gross 300_000 @ 10% = 30_000 fee; after 50_000 refund -> net 250_000 @ 10% = 25_000 fee
     assert item_after["platformFeeMinor"] == 25_000
+
+
+def test_lifecycle_runs_on_real_postgresql_when_server_reachable(
+    lifecycle_client: LifecycleClient,
+) -> None:
+    """Lifecycle integration suite must run against PostgreSQL when a server is reachable."""
+    from app.core.config import normalize_database_url
+
+    db_url = normalize_database_url(get_settings().database_url)
+    if not db_url.startswith("postgresql"):
+        pytest.skip("No PostgreSQL URL configured")
+
+    probe_url = sa.engine.make_url(db_url).set(database="postgres")
+    try:
+        probe = sa.create_engine(probe_url, connect_args={"connect_timeout": 3})
+        with probe.connect() as conn:
+            conn.execute(sa.text("SELECT 1"))
+        probe.dispose()
+    except Exception:
+        if is_postgres_tests_required():
+            raise
+        pytest.skip("Local PostgreSQL server is not reachable")
+
+    assert lifecycle_client.db_dialect_name == "postgresql"

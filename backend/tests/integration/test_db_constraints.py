@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError, InternalError, OperationalError, Prog
 from app.db.session import SessionLocal, engine
 from app.main import app
 from app.models import AuditLog, Category, Order, OrderItem, Product, Review, SellerProfile, User
+from tests.integration.postgres_helper import is_postgres_tests_required
 
 
 def _db_ready() -> bool:
@@ -28,8 +29,21 @@ def _db_ready() -> bool:
         return False
 
 
-@pytest.mark.skipif(not _db_ready(), reason="Migrated PostgreSQL enku_made database not reachable")
+def ensure_migrated_postgres_or_skip(*, db_ready: bool | None = None) -> None:
+    """Fail if REQUIRE_POSTGRES_TESTS=1 and DB is unavailable; otherwise skip locally."""
+    ready = _db_ready() if db_ready is None else db_ready
+    if ready:
+        return
+    if is_postgres_tests_required():
+        raise RuntimeError(
+            "Migrated PostgreSQL database is required (REQUIRE_POSTGRES_TESTS=1) "
+            "but is not reachable or migrated."
+        )
+    pytest.skip("Migrated PostgreSQL enku_made database not reachable")
+
+
 def test_check_constraints_enforced_at_database_level() -> None:
+    ensure_migrated_postgres_or_skip()
     suffix = uuid.uuid4().hex[:8]
     with SessionLocal() as db:
         user = User(
@@ -196,8 +210,8 @@ def test_check_constraints_enforced_at_database_level() -> None:
         db.rollback()
 
 
-@pytest.mark.skipif(not _db_ready(), reason="Migrated PostgreSQL database not reachable")
 def test_live_postgres_readiness_and_fts_trigram_search() -> None:
+    ensure_migrated_postgres_or_skip()
     with TestClient(app) as client:
         ready = client.get("/api/v1/health/ready")
         assert ready.status_code == 200

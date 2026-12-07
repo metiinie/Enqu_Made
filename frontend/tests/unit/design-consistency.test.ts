@@ -64,9 +64,9 @@ describe("Phase 3: Design consistency, contrast & standardized timelines", () =>
     const sellerShell = readFileSync(resolve(SRC_DIR, "features/seller/seller-shell.tsx"), "utf8");
     const sellerNav = readFileSync(resolve(SRC_DIR, "features/seller/seller-nav.tsx"), "utf8");
 
-    expect(globals).toContain("--seller-bg: #F4F4F6");
-    expect(globals).toContain("--seller-accent: #FACC15");
-    expect(globals).toContain("--seller-info: #60A5FA");
+    expect(globals.toLowerCase()).toContain("--seller-bg: #f4f4f6");
+    expect(globals.toLowerCase()).toContain("--seller-accent: #facc15");
+    expect(globals.toLowerCase()).toContain("--seller-info: #60a5fa");
     expect(sellerShell).toContain("bg-[var(--seller-bg)]");
     expect(sellerNav).toContain("bg-[var(--seller-ink)]");
   });
