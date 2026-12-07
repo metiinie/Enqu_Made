@@ -554,19 +554,17 @@ def recompute_on_seller_change(
     reference_timestamps: list[datetime] | None = None,
 ) -> None:
     """Incrementally recompute `SalesSummary` for one seller without taking a global DB lock."""
-    seller_stmt = (
-        sa.select(SellerProfile)
-        .options(joinedload(SellerProfile.user))
-        .where(SellerProfile.id == seller_id)
-    )
+    seller_stmt = sa.select(SellerProfile).where(SellerProfile.id == seller_id)
     if db.get_bind().dialect.name == "postgresql":
         seller_stmt = seller_stmt.with_for_update()
     seller = db.execute(seller_stmt).scalar_one_or_none()
+    owner = db.get(User, seller.user_id) if seller is not None else None
 
     if (
         seller is None
         or seller.status != SellerStatus.APPROVED
-        or seller.user.status != UserStatus.ACTIVE
+        or owner is None
+        or owner.status != UserStatus.ACTIVE
     ):
         db.execute(sa.delete(SalesSummary).where(SalesSummary.seller_id == seller_id))
         db.execute(sa.delete(SellerBadge).where(SellerBadge.seller_id == seller_id))
