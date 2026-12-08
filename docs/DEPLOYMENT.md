@@ -31,18 +31,11 @@ Have your external provider keys ready (for full production mode):
 
 ---
 
-## Step 2: Create Free PostgreSQL on Render
+## Step 2: Use Your Neon Free PostgreSQL Database
 
-1. Open Render Dashboard → **New +** → **PostgreSQL**.
-2. Set:
-   - **Name:** `enku-made-db`
-   - **Region:** choose one close to your Render web service & Vercel region
-   - **PostgreSQL Version:** `16`
-   - **Instance Type:** **Free**
-3. Click **Create Database** and wait until status is **Available**.
-4. Copy the **Internal Database URL** (for Render Web Service).
-
-*(Optional alternative: Neon Free Serverless Postgres — copy the pooled `postgresql://...` connection string; `app/core/config.py` and `alembic/env.py` normalize `postgres://` and `postgresql://` to `postgresql+psycopg://` automatically.)*
+1. Copy your **Neon pooled connection string** (`ep-...-pooler...neon.tech/...?sslmode=require&channel_binding=require`).
+2. Both `app/core/config.py` and `alembic/env.py` automatically normalize `postgresql://...` to `postgresql+psycopg://...`, disable server-side prepared statements (`prepare_threshold=None`) for Neon `-pooler` compatibility, and recycle connections every 240 seconds.
+3. Keep your Neon connection string **only** inside `backend/.env` locally (gitignored) and Render's **Environment Variables** (`DATABASE_URL`) — never commit it to Git.
 
 ---
 

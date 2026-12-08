@@ -1,10 +1,3 @@
-databases:
-  - name: enku-made-db
-    plan: free
-    postgresMajorVersion: "16"
-    databaseName: enku_made
-    user: enku_made
-
 services:
   - type: web
     name: enku-made-api
@@ -24,9 +17,7 @@ services:
       - key: TZ
         value: Africa/Addis_Ababa
       - key: DATABASE_URL
-        fromDatabase:
-          name: enku-made-db
-          property: connectionString
+        sync: false # Set to your Neon pooled postgresql://... connection string (with ?sslmode=require)
       - key: SECRET_KEY
         generateValue: true
       - key: ENCRYPTION_KEY
