@@ -1,8 +1,8 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { t } from "@/lib/i18sn";
 import { t } from "@/lib/i18n";
+
 export default function GlobalError({
   error,
   reset,
