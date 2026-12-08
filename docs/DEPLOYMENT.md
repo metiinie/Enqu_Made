@@ -1,99 +1,151 @@
-# Deployment Guide: Render (Backend + PostgreSQL) & Vercel (Frontend)
+# Deployment Guide: Render Free Tier (Backend + PostgreSQL) & Vercel Hobby (Frontend)
 
-Enku Made runs cleanly as:
-- **Backend + PostgreSQL** on **Render** (`backend/`, Python 3.12, FastAPI + Alembic + PostgreSQL 16)
-- **Frontend** on **Vercel** (`frontend/`, Next.js 15 App Router, proxying `/api/v1/*` to Render via `API_INTERNAL_URL`)
+This guide deploys **Enku Made** on **100% Free / Hobby plans** without using Render Blueprints, paid `preDeployCommand`, or Render Shell (which are restricted on Render Free plans).
 
 ---
 
-## 1. Prerequisites & Secrets Checklist
+## Architecture Summary
 
-Generate the required 32-byte encryption key locally before deploying:
+- **PostgreSQL 16:** Render Free PostgreSQL (or Neon Free Serverless PostgreSQL)
+- **Backend API (`backend/`):** Render Free Web Service (Python `3.12.8`, pinned in `backend/.python-version`)
+- **Frontend (`frontend/`):** Vercel Hobby Next.js project (`Root Directory: frontend`)
+
+> Note on Render Free Web Services: Render Free services do not include interactive Shell or `preDeployCommand`, and sleep after 15 minutes of inactivity (~30–60s cold start). Putting `alembic upgrade head && python -m app.db.seed --admin` into the **Start Command** handles migrations and idempotent admin seeding automatically on boot.
+
+---
+
+## Step 1: Generate Required Secrets & Keys
+
+Run locally to generate a 32-byte base64 key for `ENCRYPTION_KEY`, plus strong random strings for `SECRET_KEY` and `CRON_SECRET`:
 
 ```bash
-python -c "import secrets, base64; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"
+python -c "import secrets, base64; print('ENCRYPTION_KEY=' + base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"
+python -c "import secrets; print('SECRET_KEY=' + secrets.token_urlsafe(32))"
+python -c "import secrets; print('CRON_SECRET=' + secrets.token_urlsafe(24))"
 ```
 
-Have your production / sandbox provider keys ready:
-- **Chapa:** `PAYMENT_PROVIDER_SECRET` and `PAYMENT_WEBHOOK_SECRET`
-- **Resend:** `RESEND_API_KEY` and verified sender `MAIL_FROM`
+Have your external provider keys ready (for full production mode):
+- **Chapa:** `PAYMENT_PROVIDER_SECRET`, `PAYMENT_WEBHOOK_SECRET`
+- **Resend:** `RESEND_API_KEY`, verified `MAIL_FROM`
 - **Cloudinary:** `STORAGE_CLOUD_NAME`, `STORAGE_API_KEY`, `STORAGE_API_SECRET`
 
 ---
 
-## 2. Deploy Backend + PostgreSQL on Render
+## Step 2: Create Free PostgreSQL on Render
 
-You can deploy via the repository's [`render.yaml`](../render.yaml) Blueprint or manually as a Render Web Service + PostgreSQL database.
+1. Open Render Dashboard → **New +** → **PostgreSQL**.
+2. Set:
+   - **Name:** `enku-made-db`
+   - **Region:** choose one close to your Render web service & Vercel region
+   - **PostgreSQL Version:** `16`
+   - **Instance Type:** **Free**
+3. Click **Create Database** and wait until status is **Available**.
+4. Copy the **Internal Database URL** (for Render Web Service).
 
-### Option A — Render Blueprint (Recommended)
-1. In Render Dashboard, select **New + -> Blueprint** and connect this Git repository.
-2. Render reads `render.yaml` and creates:
-   - `enku-made-db` (PostgreSQL 16)
-   - `enku-made-api` (`rootDir: backend`, Python `3.12.8`, `preDeployCommand: alembic upgrade head`)
-3. Fill in the prompted `sync: false` environment variables:
-   - `ENCRYPTION_KEY`: 32-byte base64 key from Step 1
-   - `ADMIN_SEED_PASSWORD`: strong password for the initial admin account
-   - `FRONTEND_URL` & `CORS_ORIGINS`: temporary placeholder first (e.g. `https://enku-made.vercel.app`), then update to your exact Vercel URL right after Step 3
-   - `BACKEND_URL`: your Render service URL (e.g. `https://enku-made-api.onrender.com`)
-   - `PAYMENT_PROVIDER_SECRET`, `PAYMENT_WEBHOOK_SECRET`, `RESEND_API_KEY`, `STORAGE_CLOUD_NAME`, `STORAGE_API_KEY`, `STORAGE_API_SECRET`
-4. Deploy and wait until `https://<your-render-api>.onrender.com/api/v1/health/ready` returns `{"status":"ready","database":"ok",...}`.
-
-### Option B — Manual Render Web Service Settings
-If creating the Render Web Service manually:
-- **Root Directory:** `backend`
-- **Runtime:** Python (`backend/.python-version` pins `3.12.8`)
-- **Build Command:** `pip install --upgrade pip && pip install .`
-- **Pre-Deploy Command:** `alembic upgrade head`
-- **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips=*`
-- **Health Check Path:** `/api/v1/health/ready`
-
-> Render supplies `DATABASE_URL` starting with `postgres://...`. Both `app/core/config.py` and `alembic/env.py` automatically normalize it to `postgresql+psycopg://...`.
-
-### One-Time Production Seed (Admin, Categories, Settings, Delivery Zones)
-In Render Dashboard -> `enku-made-api` -> **Shell**, run **once** after the first migration:
-
-```bash
-python -m app.db.seed --admin
-```
-
-> `APP_ENV=production` automatically refuses `--demo` / `--full` sample data.
+*(Optional alternative: Neon Free Serverless Postgres — copy the pooled `postgresql://...` connection string; `app/core/config.py` and `alembic/env.py` normalize `postgres://` and `postgresql://` to `postgresql+psycopg://` automatically.)*
 
 ---
 
-## 3. Deploy Frontend on Vercel
+## Step 3: Create Free Backend Web Service on Render (No Blueprint Needed)
 
-1. In Vercel Dashboard, select **Add New... -> Project** and import the repository.
-2. Configure Build & Root Directory:
-   - **Root Directory:** `frontend` (uses [`frontend/vercel.json`](../frontend/vercel.json))
-   - **Framework Preset:** Next.js
+1. Open Render Dashboard → **New +** → **Web Service**.
+2. Connect your GitHub repository.
+3. Fill in these exact fields:
+   - **Name:** `enku-made-api`
+   - **Language / Runtime:** `Python 3` *(uses `backend/.python-version` = `3.12.8`)*
+   - **Branch:** `main`
+   - **Root Directory:** `backend`
+   - **Build Command:**
+     ```bash
+     pip install --upgrade pip && pip install .
+     ```
+   - **Start Command** *(runs Alembic migrations + idempotent admin seed automatically without paid `preDeployCommand` or Shell)*:
+     ```bash
+     alembic upgrade head && python -m app.db.seed --admin && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips=*
+     ```
+   - **Instance Type:** **Free**
+4. Under **Advanced** → **Health Check Path**, set:
+   ```text
+   /api/v1/health/ready
+   ```
+5. Under **Environment Variables**, add:
+
+   | Key | Value |
+   |---|---|
+   | `PYTHON_VERSION` | `3.12.8` |
+   | `APP_ENV` | `production` |
+   | `LOG_LEVEL` | `INFO` |
+   | `TZ` | `Africa/Addis_Ababa` |
+   | `DATABASE_URL` | *(Paste Render Internal Database URL from Step 2)* |
+   | `SECRET_KEY` | *(Generated in Step 1)* |
+   | `ENCRYPTION_KEY` | *(32-byte base64 key from Step 1)* |
+   | `CRON_SECRET` | *(Generated in Step 1)* |
+   | `SESSION_COOKIE_NAME` | `enku_session` |
+   | `CSRF_COOKIE_NAME` | `enku_csrf` |
+   | `SESSION_TTL_DAYS` | `14` |
+   | `FRONTEND_URL` | `https://your-project.vercel.app` *(update right after Step 4)* |
+   | `CORS_ORIGINS` | `https://your-project.vercel.app` *(update right after Step 4)* |
+   | `BACKEND_URL` | `https://enku-made-api.onrender.com` *(match your Render service URL)* |
+   | `ADMIN_SEED_EMAIL` | `admin@enkumade.et` *(or your own admin email)* |
+   | `ADMIN_SEED_PASSWORD` | *(Strong non-default admin password — required in production)* |
+   | `PAYMENT_PROVIDER` | `chapa` |
+   | `PAYMENT_PROVIDER_SECRET` | *(Your Chapa secret key)* |
+   | `PAYMENT_WEBHOOK_SECRET` | *(Your Chapa webhook secret)* |
+   | `MAIL_PROVIDER` | `resend` |
+   | `RESEND_API_KEY` | *(Your Resend API key)* |
+   | `MAIL_FROM` | `noreply@yourdomain.com` |
+   | `STORAGE_PROVIDER` | `cloudinary` |
+   | `STORAGE_CLOUD_NAME` | *(Your Cloudinary cloud name)* |
+   | `STORAGE_API_KEY` | *(Your Cloudinary API key)* |
+   | `STORAGE_API_SECRET` | *(Your Cloudinary API secret)* |
+
+6. Click **Create Web Service**.
+7. Verify `https://<your-render-api>.onrender.com/api/v1/health/ready` returns:
+   ```json
+   {"status":"ready","database":"ok","timezone":"Africa/Addis_Ababa"}
+   ```
+
+> **If you just want a staging/preview demo without real Chapa/Resend/Cloudinary keys yet:** set `APP_ENV=staging` instead of `production`, with `PAYMENT_PROVIDER=mock`, `MAIL_PROVIDER=console`, `STORAGE_PROVIDER=local` (note: local disk uploads on Render Free reset on redeploy/sleep, and `mock` payments are strictly blocked in `APP_ENV=production`).
+
+---
+
+## Step 4: Deploy Frontend on Vercel (Hobby / Free Plan)
+
+1. Open Vercel Dashboard → **Add New…** → **Project** and import the same GitHub repository.
+2. In **Configure Project**:
+   - **Root Directory:** click **Edit** and select `frontend`
+   - **Framework Preset:** `Next.js`
    - **Install Command:** `pnpm install --frozen-lockfile`
    - **Build Command:** `pnpm build`
-3. Set **Environment Variables** in Vercel **before** triggering the build (important: `next.config.ts` compiles `/api/v1/*` rewrites using `API_INTERNAL_URL` during `next build`):
-   - `API_INTERNAL_URL=https://<your-render-api>.onrender.com` *(no trailing slash)*
-   - `NEXT_PUBLIC_APP_URL=https://<your-vercel-domain>.vercel.app`
-   - `TZ=Africa/Addis_Ababa`
+3. Open **Environment Variables** and add **before clicking Deploy** *(required because `next.config.ts` compiles `/api/v1/*` rewrites during `next build`)*:
+   - `API_INTERNAL_URL` = `https://<your-render-api>.onrender.com` *(exact Render URL, NO trailing slash)*
+   - `NEXT_PUBLIC_APP_URL` = `https://<your-vercel-project>.vercel.app`
+   - `TZ` = `Africa/Addis_Ababa`
 4. Click **Deploy**.
-5. Once Vercel assigns your live URL (`https://<your-vercel-domain>.vercel.app`):
-   - Go back to Render -> `enku-made-api` -> **Environment**
-   - Set `FRONTEND_URL` and `CORS_ORIGINS` to `https://<your-vercel-domain>.vercel.app` (comma-separated in `CORS_ORIGINS` if you also bind a custom domain)
-   - Save changes (Render restarts with the updated CSRF/CORS allowlist).
+5. Once Vercel gives you the live URL (`https://<your-vercel-project>.vercel.app`):
+   - Go back to **Render → `enku-made-api` → Environment**
+   - Update **`FRONTEND_URL`** and **`CORS_ORIGINS`** to `https://<your-vercel-project>.vercel.app` (and **`BACKEND_URL`** if Render gave a suffix like `https://enku-made-api-xxxx.onrender.com`)
+   - Click **Save, rebuild, and deploy** / **Restart**.
 
 ---
 
-## 4. External Webhook & Background Cron Setup
+## Step 5: Configure Chapa Webhook & Free Cron Scheduler
 
-1. **Chapa Webhook URL:** Configure Chapa dashboard webhook URL as:
-   `https://<your-render-api>.onrender.com/api/v1/payments/webhook/chapa`
-2. **Background Jobs (`X-Cron-Secret`):** Schedule HTTP `POST` requests (via Render Cron Jobs, GitHub Actions `schedule`, or cron-job.org) passing header `X-Cron-Secret: <CRON_SECRET>`:
-   - Every 1 min: `/api/v1/cron/send-emails`
-   - Every 5 min: `/api/v1/cron/expire-reservations`
-   - Every 10 min: `/api/v1/cron/reconcile-payments`
-   - Every 30 min: `/api/v1/cron/expire-unaccepted`
-   - Daily (02:00 EAT / 23:00 UTC): `/api/v1/cron/rebuild-rankings` and `/api/v1/cron/purge-sessions`
+1. **Chapa Webhook URL:** In Chapa Dashboard → Webhooks, set:
+   ```text
+   https://<your-render-api>.onrender.com/api/v1/payments/webhook/chapa
+   ```
+2. **Free Scheduled Cron Calls:** Since Render Cron Jobs are paid, use a free scheduler (such as **cron-job.org** or a GitHub Actions `schedule` workflow) sending HTTP `POST` with header `X-Cron-Secret: <CRON_SECRET>` to:
+   - `POST https://<your-render-api>.onrender.com/api/v1/cron/send-emails` *(every 1–5 min)*
+   - `POST https://<your-render-api>.onrender.com/api/v1/cron/expire-reservations` *(every 5–10 min)*
+   - `POST https://<your-render-api>.onrender.com/api/v1/cron/reconcile-payments` *(every 10–15 min)*
+   - `POST https://<your-render-api>.onrender.com/api/v1/cron/expire-unaccepted` *(every 30 min)*
+   - `POST https://<your-render-api>.onrender.com/api/v1/cron/rebuild-rankings` *(daily 23:00 UTC / 02:00 EAT)*
+   - `POST https://<your-render-api>.onrender.com/api/v1/cron/purge-sessions` *(daily)*
 
 ---
 
-## 5. Local Production Build Verification (Before Pushing)
+## Step 6: Local Pre-Push Check
 
 ```bash
 # Backend checks & PostgreSQL suite
