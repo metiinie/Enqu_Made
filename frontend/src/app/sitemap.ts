@@ -8,8 +8,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   const staticPaths = [
-    "",
     "/shop",
+    "/discover",
     "/artisans",
     "/leaderboard",
     "/how-rankings-work",

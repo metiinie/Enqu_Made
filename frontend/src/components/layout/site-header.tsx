@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Heart, Menu, Search, ShoppingBag, User, X } from "lucide-react";
 
+import { EnquLogo } from "@/components/brand/enqu-logo";
 import { useCartSnapshot } from "@/features/cart/use-cart-snapshot";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -15,27 +16,6 @@ const primaryLinks = [
   { href: "/leaderboard", labelKey: "nav.leaderboard" as const },
   { href: "/become-a-seller", labelKey: "nav.becomeSeller" as const },
 ];
-
-function EnkuMark() {
-  return (
-    <svg
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      className="shrink-0"
-    >
-      <path d="M12 2L21 12L12 22L3 12L12 2Z" fill="var(--clay)" />
-      <path
-        d="M12 6.2L17.8 12L12 17.8L6.2 12L12 6.2Z"
-        stroke="var(--offwhite)"
-        strokeWidth="1.5"
-      />
-      <circle cx="12" cy="12" r="2.2" fill="var(--gold)" />
-    </svg>
-  );
-}
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -107,10 +87,10 @@ export function SiteHeader() {
             </button>
 
             <Link
-              href="/"
-              className="flex items-center gap-2 rounded-sm text-lg font-bold tracking-tight text-[var(--charcoal)]"
+              href="/shop"
+              className="flex items-center gap-2.5 rounded-sm text-lg font-bold tracking-tight text-[var(--charcoal)]"
             >
-              <EnkuMark />
+              <EnquLogo size={36} className="h-9 w-9 sm:h-10 sm:w-10" />
               <span className="font-display text-lg font-semibold tracking-tight sm:text-xl">
                 {t("brand.name")}
               </span>

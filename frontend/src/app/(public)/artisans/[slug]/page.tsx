@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: ArtisanShopPageProps): Promis
     if (!artisan) return { title: `Not Found — ${t("brand.name")}` };
     return {
       title: `${artisan.shopName} (${artisan.city}) — ${t("brand.name")}`,
-      description: artisan.bio?.slice(0, 160) ?? `${artisan.shopName} on Enku Made.`,
+      description: artisan.bio?.slice(0, 160) ?? `${artisan.shopName} on ENQU MADE.`,
     };
   } catch {
     return { title: t("brand.name") };

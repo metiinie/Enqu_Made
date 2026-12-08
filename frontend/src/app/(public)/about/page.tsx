@@ -37,7 +37,7 @@ export default async function AboutPage() {
           {t("brand.name")}
         </p>
         <h1 className="font-display mt-1 text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
-          {remote?.title ?? "About Enku Made"}
+          {remote?.title ?? "About ENQU MADE"}
         </h1>
       </header>
 
@@ -49,7 +49,7 @@ export default async function AboutPage() {
         ) : (
           <>
             <p className="text-base leading-relaxed text-[var(--charcoal)]/90">
-              Enku Made connects Ethiopian handmade artisans directly with customers who value
+              ENQU MADE connects Ethiopian handmade artisans directly with customers who value
               authentic craftsmanship. Every shop is reviewed before publishing, every order is
               priced transparently in Ethiopian Birr (ETB), and customer reviews come strictly from
               verified delivered orders.

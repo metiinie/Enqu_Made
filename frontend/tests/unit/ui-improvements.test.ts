@@ -101,7 +101,8 @@ describe("UI improvements and StageShow integration", () => {
 
   it("enforces AA clay-strong text contrast and streamlined product cards across public components", () => {
     const files = [
-      "app/page.tsx",
+      "app/(public)/discover/page.tsx",
+      "app/(public)/shop/page.tsx",
       "components/layout/site-footer.tsx",
       "features/artisans/artisan-card.tsx",
       "features/catalogue/product-card.tsx",

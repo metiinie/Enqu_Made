@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Menu, PackageCheck, RotateCcw, ShieldCheck, Store, X } from "lucide-react";
+import { LayoutDashboard, Menu, PackageCheck, RotateCcw, Store, X } from "lucide-react";
+
+import { EnquLogo } from "@/components/brand/enqu-logo";
 
 import { ADMIN_NAV_GROUPS, AdminNav } from "@/features/admin/admin-nav";
 import { SignOutButton } from "@/features/auth/sign-out-button";
@@ -43,9 +45,7 @@ const ADMIN_MOBILE_TABS = [
 function AdminSidebarBrand() {
   return (
     <Link href="/admin" className="flex items-center gap-3 rounded-lg focus-visible:outline-white">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-[var(--gold)] ring-1 ring-white/15">
-        <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-      </div>
+      <EnquLogo size={40} className="h-10 w-10 ring-white/20" />
       <div className="min-w-0">
         <p className="truncate font-display text-base font-semibold tracking-tight text-white">
           {t("brand.name")}

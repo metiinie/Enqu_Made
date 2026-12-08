@@ -351,7 +351,7 @@ export function AdminFinancialLedgerWindow({
       <div className="enku-admin-window__chrome">
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-[var(--charcoal)]">
-            Enku Made · Server-Verified ETB Ledger
+            ENQU MADE · Server-Verified ETB Ledger
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
+import { EnquLogo } from "@/components/brand/enqu-logo";
 import { Button } from "@/components/ui/button";
 import { type ForgotPasswordFormValues, forgotPasswordSchema } from "@/features/auth/schemas";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -42,9 +43,12 @@ export default function ForgotPasswordPage() {
       <div className="overflow-hidden rounded-3xl border border-[var(--sand-dark)]/85 bg-white shadow-xs">
         <div className="tibeb-rule" aria-hidden="true" />
         <div className="p-6 sm:p-8">
-          <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
-            {t("brand.name")}
-          </p>
+          <div className="flex items-center gap-2.5">
+            <EnquLogo size={36} className="h-9 w-9" />
+            <p className="text-xs font-bold uppercase tracking-widest text-[var(--clay-strong)]">
+              {t("brand.name")}
+            </p>
+          </div>
           <h1 className="font-display mt-1 text-2xl font-semibold text-[var(--forest)] sm:text-3xl">
             {t("auth.forgotTitle")}
           </h1>

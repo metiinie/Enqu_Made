@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { EnquLogo } from "@/components/brand/enqu-logo";
 import { t } from "@/lib/i18n";
 
 const marketplaceLinks = [
@@ -42,9 +43,12 @@ export function SiteFooter() {
       <div className="tibeb-rule" aria-hidden="true" />
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <p className="font-display text-2xl font-semibold tracking-tight text-white">
-            {t("brand.name")}
-          </p>
+          <div className="flex items-center gap-3">
+            <EnquLogo size={44} className="h-11 w-11 ring-white/25" />
+            <p className="font-display text-2xl font-semibold tracking-tight text-white">
+              {t("brand.name")}
+            </p>
+          </div>
           <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/75">
             {t("brand.tagline")} — {t("home.trustSubtitle")}
           </p>

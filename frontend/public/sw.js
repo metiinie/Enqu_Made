@@ -5,14 +5,14 @@
  * - Use network-first for public storefront pages and serve /offline when disconnected.
  */
 
-const CACHE_NAME = "enku-made-pwa-v3";
+const CACHE_NAME = "enqu-made-pwa-v4";
 const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = [
   OFFLINE_URL,
   "/images/hero-crafts.jpg",
+  "/images/enqu-made-logo.jpg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
-  "/icons/icon.svg",
 ];
 
 const BYPASS_PREFIXES = [

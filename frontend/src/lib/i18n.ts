@@ -3,8 +3,8 @@
  */
 
 const enMessages = {
-  "brand.name": "Enku Made",
-  "brand.tagline": "Ethiopian Handmade Marketplace",
+  "brand.name": "ENQU MADE",
+  "brand.tagline": "Ethiopian Craft • Timeless Beauty",
   "nav.skipToContent": "Skip to main content",
   "nav.shop": "Shop",
   "nav.artisans": "Artisans",
@@ -54,10 +54,10 @@ const enMessages = {
   "footer.delivery": "Delivery policy",
   "footer.sellerTerms": "Seller terms",
   "footer.reviewRules": "Review rules",
-  "footer.copyright": "© {year} Enku Made. Prices in ETB · Time zone: Africa/Addis_Ababa (EAT).",
+  "footer.copyright": "© {year} ENQU MADE. Prices in ETB · Time zone: Africa/Addis_Ababa (EAT).",
 
   // Auth
-  "auth.loginTitle": "Sign in to Enku Made",
+  "auth.loginTitle": "Sign in to ENQU MADE",
   "auth.loginSubtitle": "Access your orders, wishlist, artisan studio, or admin workspace.",
   "auth.registerTitle": "Create your customer account",
   "auth.registerSubtitle": "Browse freely anytime; create an account to save items and check out.",
@@ -79,7 +79,7 @@ const enMessages = {
   "auth.resetSubmit": "Update password",
   "auth.resetPending": "Updating...",
   "auth.forgotLink": "Forgot your password?",
-  "auth.noAccount": "New to Enku Made?",
+  "auth.noAccount": "New to ENQU MADE?",
   "auth.createAccountLink": "Create an account",
   "auth.haveAccount": "Already have an account?",
   "auth.backToLogin": "Back to sign in",
@@ -96,7 +96,7 @@ const enMessages = {
     "That area is for approved artisan shops. Apply below to open your shop.",
 
   // Become a seller
-  "sellerApply.title": "Become an Enku Made Artisan",
+  "sellerApply.title": "Become an ENQU MADE Artisan",
   "sellerApply.subtitle":
     "Share your craft with customers across Ethiopia. Approved artisans get a public shop page, product tools, and transparent sales rankings.",
   "sellerApply.signInPrompt":
@@ -113,7 +113,7 @@ const enMessages = {
   "sellerApply.bioLabel": "Maker story & craft background",
   "sellerApply.categoriesLabel": "Craft categories (select at least one)",
   "sellerApply.contactPrefLabel": "Preferred contact method (optional)",
-  "sellerApply.docsLabel": "Verification documents (private — visible only to Enku Made admins)",
+  "sellerApply.docsLabel": "Verification documents (private — visible only to ENQU MADE admins)",
   "sellerApply.docKindLabel": "Document type",
   "sellerApply.uploadDocBtn": "Upload document",
   "sellerApply.uploading": "Uploading...",
@@ -166,7 +166,7 @@ const enMessages = {
   "seller.deleteAction": "Delete",
 
   // Admin shell & pages
-  "admin.shellTitle": "Enku Made Admin",
+  "admin.shellTitle": "ENQU MADE Admin",
   "admin.navOverview": "Overview",
   "admin.navSellers": "Sellers",
   "admin.navProducts": "Products",
@@ -257,7 +257,7 @@ const enMessages = {
   "home.newArrivalsTitle": "New Arrivals",
   "home.newArtisansTitle": "New Artisans",
   "home.newArtisansSubtitle":
-    "Recently verified Ethiopian makers bringing fresh craft to Enku Made.",
+    "Recently verified Ethiopian makers bringing fresh craft to ENQU MADE.",
   "home.viewAllShop": "View all products",
   "home.viewAllArtisans": "Meet all artisans",
   "card.notEnoughReviews": "Not enough reviews yet",
@@ -287,9 +287,9 @@ const enMessages = {
   "shop.sortPriceDesc": "Price: High to low",
   "shop.sortTitleAsc": "Name: A–Z",
   "product.gallerySelectPhoto": "View product photo {index} of {total}",
-  "stageshow.heroAria": "Interactive preview of browsing Enku Made Ethiopian crafts and completing server-verified Birr checkout",
-  "stageshow.heroUrl": "enkumade.com/shop",
-  "stageshow.heroWindowTitle": "Enku Made",
+  "stageshow.heroAria": "Interactive preview of browsing ENQU MADE Ethiopian crafts and completing server-verified Birr checkout",
+  "stageshow.heroUrl": "enqumade.com/shop",
+  "stageshow.heroWindowTitle": "ENQU MADE",
   "stageshow.heroTagVerified": "Addis Ababa Makers",
   "stageshow.heroItemPottery": "Addis Terracotta Jebena",
   "stageshow.heroItemPotterySub": "Fired clay coffee pot · Merkato kiln",
@@ -339,7 +339,7 @@ const enMessages = {
   "product.dimensionsHeading": "Dimensions",
   "product.makerHeading": "Crafted by",
   "product.deliveryHeading": "Delivery & Responsibility",
-  "product.deliveryAdminNote": "Coordinated by Enku Made across active Ethiopian service zones.",
+  "product.deliveryAdminNote": "Coordinated by ENQU MADE across active Ethiopian service zones.",
   "product.deliverySellerNote": "Prepared and dispatched directly by the artisan studio.",
   "product.serviceAreasLabel": "Active delivery cities:",
   "product.reviewsHeading": "Customer Ratings (Verified Buyers)",
@@ -425,7 +425,7 @@ const enMessages = {
   "seller.ordersEmpty": "No paid customer orders yet.",
   "seller.payoutsTitle": "Payouts & Settlement",
   "seller.payoutsSubtitle":
-    "Manual payout settlements recorded by Enku Made from your delivered net earnings.",
+    "Manual payout settlements recorded by ENQU MADE from your delivered net earnings.",
   "seller.payoutsEmpty": "No payout settlements recorded yet.",
   "seller.enquiriesTitle": "Customer Enquiries",
   "seller.enquiriesSubtitle": "Questions sent from your shop and product pages.",
@@ -602,7 +602,7 @@ const enMessages = {
     "Every transaction, maker studio, and leaderboard rank is backed by server-verified rules.",
   "home.fullLeaderboard": "Full leaderboard",
   "home.sellCtaEyebrow": "For Ethiopian Makers & Collectives",
-  "home.sellCtaTitle": "Open your verified artisan studio on Enku Made.",
+  "home.sellCtaTitle": "Open your verified artisan studio on ENQU MADE.",
   "home.sellCtaBody":
     "Present your craft story, receive server-verified ETB settlements, and earn transparent East Africa Time rankings.",
   "shop.activeFiltersLabel": "Active filters",
@@ -638,6 +638,7 @@ const enMessages = {
   "stageshow.bentoFairTrackReviews": "Verified buyer reviews",
   "stageshow.bentoFairIndependent": "Strictly separate",
   "nav.home": "Home",
+  "nav.leaderboardShort": "Rankings",
   "pwa.offlineTitle": "You are currently offline",
   "pwa.offlineBody":
     "Check your mobile data or Wi-Fi connection. Live Birr prices, stock checks, and checkout require an active connection.",
@@ -645,7 +646,7 @@ const enMessages = {
   "pwa.offlineBrowseCached": "Return to marketplace",
   "pwa.offlineStatusBanner":
     "Offline mode — reconnect to verify stock, ETB totals, and checkout.",
-  "pwa.installTitle": "Install Enku Made",
+  "pwa.installTitle": "Install ENQU MADE",
   "pwa.installBody": "Add to your home screen for fast 1-tap Ethiopian craft discovery.",
   "pwa.installCta": "Install app",
   "pwa.installDismissAria": "Dismiss install prompt",
@@ -743,7 +744,7 @@ const enMessages = {
   "notFound.shopCta": "Browse marketplace",
   "globalError.title": "Something unexpected happened",
   "globalError.body":
-    "Enku Made ran into an unexpected error loading this view. Your cart and orders are safe.",
+    "ENQU MADE ran into an unexpected error loading this view. Your cart and orders are safe.",
   "globalError.retryBtn": "Try again",
   "globalError.homeCta": "Return home",
   "sellerApply.existingDocsNote":

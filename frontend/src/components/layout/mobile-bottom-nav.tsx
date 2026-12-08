@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, LayoutGrid, ShoppingBag, Store, User } from "lucide-react";
+import { Award, LayoutGrid, ShoppingBag, Store, User } from "lucide-react";
 
 import { useCartSnapshot } from "@/features/cart/use-cart-snapshot";
 import { t } from "@/lib/i18n";
@@ -29,9 +29,9 @@ export function MobileBottomNav() {
   const profileLabel = !ready || isAuthenticated ? t("nav.account") : t("nav.signIn");
 
   const items = [
-    { href: "/", label: t("nav.home"), icon: Home, exact: true },
     { href: "/shop", label: t("nav.shop"), icon: LayoutGrid, exact: false },
     { href: "/artisans", label: t("nav.artisans"), icon: Store, exact: false },
+    { href: "/leaderboard", label: t("nav.leaderboardShort"), icon: Award, exact: false },
     { href: "/cart", label: t("nav.cart"), icon: ShoppingBag, exact: false, badge: totalUnits },
     { href: profileHref, label: profileLabel, icon: User, exact: false },
   ];

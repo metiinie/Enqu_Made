@@ -18,7 +18,7 @@ export default function HowRankingsWorkPage() {
           {t("footer.howRankingsWork")}
         </h1>
         <p className="mt-2 text-base text-[var(--muted)]">
-          Enku Made ranks artisans transparently using verified marketplace transactions. Paid
+          ENQU MADE ranks artisans transparently using verified marketplace transactions. Paid
           promotions never affect leaderboard positions.
         </p>
       </header>

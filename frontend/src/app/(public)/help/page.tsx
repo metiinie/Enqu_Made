@@ -15,7 +15,7 @@ const faqs = [
     a: "No. Guests can browse products, search categories, and read maker stories freely. An account is only needed for wishlists, checkout, order tracking, and verified reviews.",
   },
   {
-    q: "What currency does Enku Made use?",
+    q: "What currency does ENQU MADE use?",
     a: "All prices, delivery fees, and order totals are shown and settled in Ethiopian Birr (ETB).",
   },
   {

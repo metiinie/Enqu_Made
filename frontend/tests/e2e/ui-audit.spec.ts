@@ -106,13 +106,18 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
 
       await page.goto("/", { waitUntil: "domcontentloaded" });
+      await expect(page).toHaveURL(/\/shop/);
+      await expect(page.locator("h1").first()).toBeVisible();
+      await assertNoHorizontalOverflow(page, `/ (${vp.name})`);
+
+      await page.goto("/discover", { waitUntil: "domcontentloaded" });
       await expect(page.locator("h1").first()).toBeVisible();
       const stage = page.locator(".enku-stage .ss-stage").first();
       await expect(stage).toBeVisible();
       await expect(stage).toHaveAttribute("data-layout", vp.expectedStageLayout);
       await expect(page.getByText("Server-verified ETB checkout.")).toBeVisible();
       await expect(page.getByText("Human-reviewed studios")).toBeVisible();
-      await assertNoHorizontalOverflow(page, `/ (${vp.name})`);
+      await assertNoHorizontalOverflow(page, `/discover (${vp.name})`);
       if (vp.name === "mobile-360" || vp.name === "desktop-1280") {
         await captureScreen(page, `home-${vp.name}`);
         await stage.scrollIntoViewIfNeeded();
@@ -180,7 +185,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
   test("reduced-motion settles StageShow immediately to its poster frame", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
+    await page.goto("/discover");
 
     const stage = page.locator(".enku-stage .ss-stage").first();
     await expect(stage).toBeVisible();
@@ -195,7 +200,7 @@ test.describe("Enku Made Responsive, StageShow & API State UI Audit", () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.goto("/");
+    await page.goto("/discover");
 
     const stage = page.locator(".enku-stage .ss-stage").first();
     await stage.scrollIntoViewIfNeeded();

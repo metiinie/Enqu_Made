@@ -4,6 +4,7 @@ import type { NextConfig } from "next";
 
 const projectRoot = dirname(fileURLToPath(import.meta.url));
 const apiInternalOrigin = (process.env.API_INTERNAL_URL ?? "http://127.0.0.1:8000")
+  .trim()
   .replace(/\/$/, "")
   .replace("://localhost:", "://127.0.0.1:");
 

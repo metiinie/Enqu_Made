@@ -16,7 +16,7 @@ const FALLBACK_POLICY_PAGES: Record<string, { title: string; bodyMarkdown: strin
   privacy: {
     title: "Privacy Notice",
     bodyMarkdown:
-      "DRAFT: owner to confirm\n\nPlaceholder explaining how Enku Made collects only necessary account, order, delivery, and verification data, how admin access is logged, and how account deletion anonymises personal info while retaining financial records.",
+      "DRAFT: owner to confirm\n\nPlaceholder explaining how ENQU MADE collects only necessary account, order, delivery, and verification data, how admin access is logged, and how account deletion anonymises personal info while retaining financial records.",
   },
   returns: {
     title: "Returns & Refunds Policy",

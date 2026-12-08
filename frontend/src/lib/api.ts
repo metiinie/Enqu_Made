@@ -63,9 +63,11 @@ export function getApiBaseUrl(): string {
       process.env.API_INTERNAL_URL ??
       process.env.NEXT_PUBLIC_API_URL ??
       "http://127.0.0.1:8000"
-    ).replace("://localhost:", "://127.0.0.1:");
+    )
+      .trim()
+      .replace("://localhost:", "://127.0.0.1:");
   }
-  // Browser always calls `/api/v1/*` on the frontend origin via Next.js rewrite (`AGENTS.md` §3).
+  // Browser always calls `/api/v1/*` on the frontend origin (`AGENTS.md` §3).
   return "";
 }
 
@@ -117,9 +119,54 @@ export async function ensureCsrfToken(forceRefresh = false): Promise<string | nu
 
 export function fallbackHttpErrorMessage(status: number): string {
   if (status >= 500) {
-    return `Unable to reach the Enku Made API service (HTTP ${status}). Verify the backend server is running and try again.`;
+    return `Unable to reach the ENQU MADE API service (HTTP ${status}). Verify the backend server is running and try again.`;
   }
   return `Request failed with status ${status}`;
+}
+
+function extractResponseError(
+  rawText: string,
+  status: number
+): {
+  code: string;
+  message: string;
+  details?: unknown;
+  fields?: ApiFieldErrors;
+  requestId?: string;
+} {
+  let parsed: (ApiErrorPayload & { detail?: unknown; message?: unknown }) | null = null;
+  if (rawText) {
+    try {
+      parsed = JSON.parse(rawText) as ApiErrorPayload & { detail?: unknown; message?: unknown };
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (parsed?.error?.message) {
+    return {
+      code: parsed.error.code ?? "HTTP_ERROR",
+      message: parsed.error.message,
+      details: parsed.error.details,
+      fields: parsed.error.fields,
+      requestId: parsed.error.requestId,
+    };
+  }
+
+  if (typeof parsed?.detail === "string" && parsed.detail.trim()) {
+    return { code: "HTTP_ERROR", message: parsed.detail.trim() };
+  }
+
+  if (typeof parsed?.message === "string" && parsed.message.trim()) {
+    return { code: "HTTP_ERROR", message: parsed.message.trim() };
+  }
+
+  const trimmed = rawText.trim();
+  if (trimmed && !trimmed.startsWith("<") && trimmed.length <= 200) {
+    return { code: "HTTP_ERROR", message: trimmed };
+  }
+
+  return { code: "HTTP_ERROR", message: fallbackHttpErrorMessage(status) };
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -158,39 +205,31 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   let response = await executeAttempt(false);
 
   if (!response.ok) {
-    let payload: ApiErrorPayload | null = null;
-    try {
-      payload = (await response.json()) as ApiErrorPayload;
-    } catch {
-      payload = null;
-    }
+    const rawText = await response.text().catch(() => "");
+    const parsedErr = extractResponseError(rawText, response.status);
 
-    if (isUnsafe && response.status === 403 && payload?.error?.code === "CSRF_FAILED") {
+    if (isUnsafe && response.status === 403 && parsedErr.code === "CSRF_FAILED") {
       response = await executeAttempt(true);
       if (!response.ok) {
-        let retryPayload: ApiErrorPayload | null = null;
-        try {
-          retryPayload = (await response.json()) as ApiErrorPayload;
-        } catch {
-          retryPayload = null;
-        }
+        const retryText = await response.text().catch(() => "");
+        const retryErr = extractResponseError(retryText, response.status);
         throw new ApiError(
           response.status,
-          retryPayload?.error?.code ?? "HTTP_ERROR",
-          retryPayload?.error?.message ?? fallbackHttpErrorMessage(response.status),
-          retryPayload?.error?.details,
-          retryPayload?.error?.fields,
-          retryPayload?.error?.requestId
+          retryErr.code,
+          retryErr.message,
+          retryErr.details,
+          retryErr.fields,
+          retryErr.requestId
         );
       }
     } else {
       throw new ApiError(
         response.status,
-        payload?.error?.code ?? "HTTP_ERROR",
-        payload?.error?.message ?? fallbackHttpErrorMessage(response.status),
-        payload?.error?.details,
-        payload?.error?.fields,
-        payload?.error?.requestId
+        parsedErr.code,
+        parsedErr.message,
+        parsedErr.details,
+        parsedErr.fields,
+        parsedErr.requestId
       );
     }
   }
