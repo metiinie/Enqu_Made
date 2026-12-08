@@ -21,6 +21,15 @@ const nextConfig: NextConfig = {
       { protocol: "http", hostname: "localhost", port: "8000", pathname: "/api/v1/uploads/**" },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: "/",
+        destination: "/shop",
+        permanent: false,
+      },
+    ];
+  },
   async rewrites() {
     return [
       {

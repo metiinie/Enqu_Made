@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
 
 import RootPage from "@/app/page";
 import { POST as proxyPost } from "@/app/api/v1/[...path]/route";
-import { ApiError, apiFetch } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 
 const SRC_ROOT = resolve(__dirname, "../../src");
 
@@ -113,14 +113,14 @@ describe("ENQU MADE branding, root redirect to /shop, and auth proxy fixes", () 
 
     await expect(
       apiFetch("/api/v1/auth/login", { method: "POST", body: "{}" })
-    ).rejects.toMatchObject<Partial<ApiError>>({
+    ).rejects.toMatchObject({
       status: 400,
       message: "Malformed JSON body",
     });
 
     await expect(
       apiFetch("/api/v1/auth/register", { method: "POST", body: "{}" })
-    ).rejects.toMatchObject<Partial<ApiError>>({
+    ).rejects.toMatchObject({
       status: 400,
       message: "Invalid HTTP request received.",
     });
