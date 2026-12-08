@@ -45,33 +45,62 @@ export async function uploadSignedFile(
     }),
   });
 
-  const csrfToken = await ensureCsrfToken();
+  const formEntries = Object.entries(signed.fields ?? {});
   const targetUrl = resolveUploadTargetUrl(signed.uploadUrl);
-  const putResponse = await fetch(targetUrl, {
-    method: "PUT",
-    credentials: "include",
-    headers: {
-      "Content-Type": contentType,
-      ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
-    },
-    body: file,
-  });
+  let uploadResponse: Response;
 
-  if (!putResponse.ok) {
-    let message = `Upload failed with status ${putResponse.status}`;
+  if (formEntries.length > 0) {
+    const formData = new FormData();
+    for (const [key, value] of formEntries) {
+      formData.append(key, String(value));
+    }
+    formData.append("file", file);
+    uploadResponse = await fetch(targetUrl, {
+      method: "POST",
+      body: formData,
+    });
+  } else {
+    const csrfToken = await ensureCsrfToken();
+    uploadResponse = await fetch(targetUrl, {
+      method: "PUT",
+      credentials: "include",
+      headers: {
+        "Content-Type": contentType,
+        ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+      },
+      body: file,
+    });
+  }
+
+  if (!uploadResponse.ok) {
+    let message = `Upload failed with status ${uploadResponse.status}`;
     try {
-      const payload = (await putResponse.json()) as { error?: { message?: string } };
+      const payload = (await uploadResponse.json()) as {
+        error?: { message?: string };
+      };
       if (payload?.error?.message) {
         message = payload.error.message;
       }
     } catch {
       // Ignore JSON parse fallback
     }
-    throw new ApiError(putResponse.status, "UPLOAD_FAILED", message);
+    throw new ApiError(uploadResponse.status, "UPLOAD_FAILED", message);
+  }
+
+  let resolvedPublicUrl = signed.publicUrl;
+  if (formEntries.length > 0) {
+    try {
+      const uploadJson = (await uploadResponse.json()) as { secure_url?: string };
+      if (uploadJson.secure_url && signed.publicUrl !== null) {
+        resolvedPublicUrl = uploadJson.secure_url;
+      }
+    } catch {
+      // Fall back to backend-computed publicUrl
+    }
   }
 
   return {
     fileKey: signed.fileKey,
-    publicUrl: signed.publicUrl,
+    publicUrl: resolvedPublicUrl,
   };
 }

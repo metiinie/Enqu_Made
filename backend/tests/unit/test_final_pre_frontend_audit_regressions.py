@@ -1256,6 +1256,8 @@ def test_audit_log_nullable_actor_url_scheme_local_storage_ratelimit_prod_and_al
             cron_secret="prod-cron-secret-long-1234",
             encryption_key="prod-enc-key-long-1234",
             payment_provider="chapa",
+            payment_provider_secret="chapa-secret-key",
+            payment_webhook_secret="chapa-webhook-secret",
         )
     )
 

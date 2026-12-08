@@ -58,8 +58,25 @@ def validate_production_config(settings: AppSettings) -> None:
         raise RuntimeError("CRON_SECRET must be set to a strong secret (>=16 chars) in production.")
     if not settings.encryption_key or len(settings.encryption_key.strip()) < 16:
         raise RuntimeError("ENCRYPTION_KEY must be configured (>=16 chars) in production.")
-    if settings.payment_provider.strip().lower() == "mock":
+    pay_name = settings.payment_provider.strip().lower()
+    if pay_name == "mock":
         raise RuntimeError("PAYMENT_PROVIDER cannot be 'mock' in production.")
+    if pay_name == "chapa" and (
+        not settings.payment_provider_secret.strip() or not settings.payment_webhook_secret.strip()
+    ):
+        raise RuntimeError(
+            "PAYMENT_PROVIDER_SECRET and PAYMENT_WEBHOOK_SECRET are required for Chapa."
+        )
+    if settings.mail_provider.strip().lower() == "resend" and not settings.resend_api_key.strip():
+        raise RuntimeError("RESEND_API_KEY is required when MAIL_PROVIDER=resend.")
+    if settings.storage_provider.strip().lower() == "cloudinary" and (
+        not settings.storage_cloud_name.strip()
+        or not settings.storage_api_key.strip()
+        or not settings.storage_api_secret.strip()
+    ):
+        raise RuntimeError(
+            "Cloudinary requires STORAGE_CLOUD_NAME, STORAGE_API_KEY, and STORAGE_API_SECRET."
+        )
 
 
 def _resolve_client_ip(request: Request) -> str | None:

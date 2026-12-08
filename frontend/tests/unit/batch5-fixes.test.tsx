@@ -70,6 +70,7 @@ import SellerPerformancePage from "@/app/seller/performance/page";
 import SellerEnquiriesPage from "@/app/seller/enquiries/page";
 import { refreshCartSnapshot } from "@/features/cart/use-cart-snapshot";
 import { GUEST_CART_STORAGE_KEY } from "@/lib/guest-cart";
+import { uploadSignedFile } from "@/lib/uploads";
 import { middleware } from "@/middleware";
 
 afterEach(() => {
@@ -385,5 +386,67 @@ describe("Batch 5 remediation checks", () => {
     const resRevoked = await middleware(reqRevoked);
     expect(resRevoked.status).toBe(307);
     expect(resRevoked.headers.get("location")).toContain("/login?next=%2Faccount");
+  });
+
+  it("supports both Cloudinary multipart POST (fields) and local PUT in uploadSignedFile", async () => {
+    document.cookie = "enku_csrf=test-csrf-123";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            secure_url: "https://res.cloudinary.com/demo/image/upload/v1/products/abc.jpg",
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ fileKey: "products/local.jpg" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    // 1) Cloudinary signed upload (non-empty fields) -> multipart POST without credentials
+    apiFetchMock.mockResolvedValueOnce({
+      uploadUrl: "https://api.cloudinary.com/v1_1/demo/auto/upload",
+      fileKey: "products/abc",
+      publicUrl: "https://res.cloudinary.com/demo/image/upload/products/abc",
+      fields: {
+        api_key: "123",
+        signature: "sig",
+        timestamp: "1700000000",
+        public_id: "products/abc",
+      },
+    });
+    const fakeFile = new File(["img"], "craft.jpg", { type: "image/jpeg" });
+    const cloudResult = await uploadSignedFile(fakeFile, "product_image");
+    expect(cloudResult.fileKey).toBe("products/abc");
+    expect(cloudResult.publicUrl).toBe(
+      "https://res.cloudinary.com/demo/image/upload/v1/products/abc.jpg"
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: "POST" });
+    expect((fetchMock.mock.calls[0]?.[1] as RequestInit).body).toBeInstanceOf(FormData);
+    expect((fetchMock.mock.calls[0]?.[1] as RequestInit).credentials).toBeUndefined();
+
+    // 2) Local upload (empty fields) -> PUT with credentials + X-CSRF-Token
+    apiFetchMock.mockResolvedValueOnce({
+      uploadUrl: "/api/v1/uploads/local/tok-1",
+      fileKey: "products/local.jpg",
+      publicUrl: "/api/v1/uploads/public/products/local.jpg",
+      fields: {},
+    });
+    const localResult = await uploadSignedFile(fakeFile, "product_image");
+    expect(localResult.publicUrl).toBe("/api/v1/uploads/public/products/local.jpg");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+      method: "PUT",
+      credentials: "include",
+    });
   });
 });
