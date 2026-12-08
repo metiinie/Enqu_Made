@@ -1,14 +1,11 @@
 """Authenticated symmetric encryption at rest for sensitive JSON fields (`payout_info`).
 
-Writes `v2` payloads encrypted with AES-256-GCM (`cryptography` `AESGCM`) using `ENCRYPTION_KEY`
+Encrypts payloads with AES-256-GCM (`cryptography` `AESGCM`) using `ENCRYPTION_KEY`
 (falling back to `SECRET_KEY` in local/test environments when unset).
-Retains read-only decryption for legacy `v1` payloads so existing rows remain readable.
 """
 
 import base64
 import binascii
-import hashlib
-import hmac
 import json
 import secrets
 from typing import Any
@@ -21,7 +18,6 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from app.core.config import get_settings
 from app.core.exceptions import ValidationAppError
 
-_V1_PREFIX = "v1"
 _V2_PREFIX = "v2"
 _V2_AAD = b"enku_made:v2"
 
@@ -52,58 +48,6 @@ def _derive_v2_key(master_secret: str) -> bytes:
     return hkdf.derive(cleaned.encode("utf-8"))
 
 
-def _derive_v1_subkeys(master_secret: str, salt: bytes) -> tuple[bytes, bytes]:
-    derived = hashlib.pbkdf2_hmac(
-        "sha256",
-        master_secret.encode("utf-8"),
-        salt,
-        iterations=100_000,
-        dklen=64,
-    )
-    return derived[:32], derived[32:]
-
-
-def _v1_xor_keystream(enc_key: bytes, nonce: bytes, data: bytes) -> bytes:
-    out = bytearray(len(data))
-    block_count = (len(data) + 31) // 32
-    for counter in range(block_count):
-        block = hmac.new(
-            enc_key,
-            nonce + counter.to_bytes(8, "big"),
-            hashlib.sha256,
-        ).digest()
-        start = counter * 32
-        end = min(start + 32, len(data))
-        for idx in range(start, end):
-            out[idx] = data[idx] ^ block[idx - start]
-    return bytes(out)
-
-
-def _decrypt_v1_parts(parts: list[str]) -> dict[str, Any]:
-    if len(parts) != 5:
-        raise ValidationAppError("Corrupted encrypted payload.")
-    try:
-        salt = base64.urlsafe_b64decode(parts[1].encode("ascii"))
-        nonce = base64.urlsafe_b64decode(parts[2].encode("ascii"))
-        ciphertext = base64.urlsafe_b64decode(parts[3].encode("ascii"))
-        provided_mac = base64.urlsafe_b64decode(parts[4].encode("ascii"))
-    except (ValueError, binascii.Error) as exc:
-        raise ValidationAppError("Corrupted encrypted payload.") from exc
-
-    enc_key, mac_key = _derive_v1_subkeys(_active_master_material(), salt)
-    expected_mac = hmac.new(
-        mac_key,
-        _V1_PREFIX.encode("utf-8") + salt + nonce + ciphertext,
-        hashlib.sha256,
-    ).digest()
-    if not hmac.compare_digest(provided_mac, expected_mac):
-        raise ValidationAppError("Encrypted payload integrity verification failed.")
-
-    plaintext = _v1_xor_keystream(enc_key, nonce, ciphertext)
-    decoded: dict[str, Any] = json.loads(plaintext.decode("utf-8"))
-    return decoded
-
-
 def encrypt_sensitive_dict(payload: dict[str, Any]) -> dict[str, str]:
     """Encrypt a JSON-serialisable dictionary with AES-256-GCM (`v2`)."""
     raw_bytes = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
@@ -121,7 +65,7 @@ def encrypt_sensitive_dict(payload: dict[str, Any]) -> dict[str, str]:
 
 
 def decrypt_sensitive_dict(stored: dict[str, Any] | None) -> dict[str, Any] | None:
-    """Decrypt a `v2` AES-GCM payload, or a legacy `v1` payload (read-only fallback)."""
+    """Decrypt a `v2` AES-256-GCM encrypted payload."""
     if not stored:
         return None
     token = stored.get("ciphertext")
@@ -130,8 +74,6 @@ def decrypt_sensitive_dict(stored: dict[str, Any] | None) -> dict[str, Any] | No
 
     parts = token.split(".")
     version = parts[0] if parts else ""
-    if version == _V1_PREFIX:
-        return _decrypt_v1_parts(parts)
     if version != _V2_PREFIX or len(parts) != 3:
         raise ValidationAppError("Corrupted encrypted payload.")
 

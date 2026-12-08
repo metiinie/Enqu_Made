@@ -116,19 +116,22 @@ def get_user_cart(
     return _cart_to_response(cart, user_id=user_id, warnings=warnings)
 
 
+def _is_product_publicly_purchasable(product: Product) -> bool:
+    return (
+        product.deleted_at is None
+        and product.status == ProductStatus.PUBLISHED
+        and product.seller.status == SellerStatus.APPROVED
+        and product.seller.user.status == UserStatus.ACTIVE
+        and product.category.is_active
+    )
+
+
 def _validate_purchasable_product(
     product: Product | None,
     *,
     buyer_user_id: str | None = None,
 ) -> Product:
-    if (
-        product is None
-        or product.deleted_at is not None
-        or product.status != ProductStatus.PUBLISHED
-        or product.seller.status != SellerStatus.APPROVED
-        or product.seller.user.status != UserStatus.ACTIVE
-        or not product.category.is_active
-    ):
+    if product is None or not _is_product_publicly_purchasable(product):
         raise NotFoundError("Product is not available for purchase.")
     if buyer_user_id is not None and product.seller.user_id == buyer_user_id:
         raise ConflictError(
@@ -247,15 +250,21 @@ def quote_guest_cart(db: Session, items: list[CartLineInput]) -> CartResponse:
     warnings: list[str] = []
     for pid, qty in agg.items():
         product = products.get(pid)
-        if product is None or product.status != ProductStatus.PUBLISHED:
+        if product is None or product.deleted_at is not None:
+            warnings.append("Removed an unavailable item from your cart.")
             continue
-        if product.seller.status != SellerStatus.APPROVED:
+        if not _is_product_publicly_purchasable(product):
+            warnings.append(f"Removed '{product.title}' because it is no longer available.")
             continue
-        if product.stock > 0 and qty > product.stock:
+        if product.stock <= 0:
+            warnings.append(f"'{product.title}' is currently out of stock.")
+            lines.append(_build_cart_line_response(product, qty))
+            continue
+        if qty > product.stock:
             warnings.append(
                 f"Adjusted '{product.title}' to {product.stock} (maximum available stock)."
             )
-        capped_qty = max(1, min(qty, max(1, product.stock)))
+        capped_qty = min(qty, product.stock)
         lines.append(_build_cart_line_response(product, capped_qty))
 
     subtotal = add_minor(*(line.line_total_minor for line in lines if line.is_available))
@@ -305,12 +314,7 @@ def merge_guest_cart(
         if product is None or product.deleted_at is not None:
             warnings.append("An unavailable item was removed from your cart.")
             continue
-        if (
-            product.status != ProductStatus.PUBLISHED
-            or product.seller.status != SellerStatus.APPROVED
-            or product.seller.user.status != UserStatus.ACTIVE
-            or not product.category.is_active
-        ):
+        if not _is_product_publicly_purchasable(product):
             warnings.append(f"Removed '{product.title}' because it is no longer available.")
             continue
         if product.seller.user_id == user_id:

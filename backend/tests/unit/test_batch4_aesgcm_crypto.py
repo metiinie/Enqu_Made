@@ -77,12 +77,13 @@ def test_v2_aesgcm_tampering_raises_validation_error() -> None:
         decrypt_sensitive_dict({"ciphertext": tampered})
 
 
-def test_legacy_v1_payload_still_decrypts_read_only() -> None:
-    """Existing v1 payout_info records must continue to decrypt without data loss."""
+def test_legacy_v1_payload_is_rejected() -> None:
+    """Owner dropped legacy v1 XOR+HMAC support; v1 payloads must raise ValidationAppError."""
     legacy_payload = {"accounts": [{"accountNumber": "0911223344", "method": "TELEBIRR"}]}
     v1_stored = _make_legacy_v1_stored(legacy_payload)
     assert v1_stored["ciphertext"].startswith("v1.")
-    assert decrypt_sensitive_dict(v1_stored) == legacy_payload
+    with pytest.raises(ValidationAppError):
+        decrypt_sensitive_dict(v1_stored)
 
 
 def test_base64_32_byte_encryption_key_is_supported(monkeypatch: pytest.MonkeyPatch) -> None:
