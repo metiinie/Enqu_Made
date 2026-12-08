@@ -13,6 +13,12 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: projectRoot,
   images: {
     unoptimized: false,
+    remotePatterns: [
+      { protocol: "https", hostname: "res.cloudinary.com", pathname: "/**" },
+      { protocol: "https", hostname: "*.onrender.com", pathname: "/api/v1/uploads/**" },
+      { protocol: "http", hostname: "127.0.0.1", port: "8000", pathname: "/api/v1/uploads/**" },
+      { protocol: "http", hostname: "localhost", port: "8000", pathname: "/api/v1/uploads/**" },
+    ],
   },
   async rewrites() {
     return [

@@ -1,0 +1,74 @@
+databases:
+  - name: enku-made-db
+    plan: free
+    postgresMajorVersion: "16"
+    databaseName: enku_made
+    user: enku_made
+
+services:
+  - type: web
+    name: enku-made-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install --upgrade pip && pip install .
+    preDeployCommand: alembic upgrade head
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips=*
+    healthCheckPath: /api/v1/health/ready
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: TZ
+        value: Africa/Addis_Ababa
+      - key: DATABASE_URL
+        fromDatabase:
+          name: enku-made-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        sync: false # 32-byte base64 key (e.g. python -c "import secrets,base64;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())")
+      - key: CRON_SECRET
+        generateValue: true
+      - key: SESSION_COOKIE_NAME
+        value: enku_session
+      - key: CSRF_COOKIE_NAME
+        value: enku_csrf
+      - key: SESSION_TTL_DAYS
+        value: "14"
+      - key: FRONTEND_URL
+        sync: false # Set to your Vercel URL, e.g. https://enku-made.vercel.app
+      - key: BACKEND_URL
+        sync: false # Set to your Render URL, e.g. https://enku-made-api.onrender.com
+      - key: CORS_ORIGINS
+        sync: false # Comma-separated origins matching FRONTEND_URL
+      - key: ADMIN_SEED_EMAIL
+        value: admin@enkumade.et
+      - key: ADMIN_SEED_PASSWORD
+        sync: false # Required before running `python -m app.db.seed --admin`
+      - key: PAYMENT_PROVIDER
+        value: chapa
+      - key: PAYMENT_PROVIDER_SECRET
+        sync: false
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      - key: MAIL_PROVIDER
+        value: resend
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        value: noreply@enkumade.et
+      - key: STORAGE_PROVIDER
+        value: cloudinary
+      - key: STORAGE_CLOUD_NAME
+        sync: false
+      - key: STORAGE_API_KEY
+        sync: false
+      - key: STORAGE_API_SECRET
+        sync: false
+      - key: SENTRY_DSN
+        value: ""

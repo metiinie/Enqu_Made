@@ -18,6 +18,7 @@ A mobile-first marketplace for Ethiopian handmade art and crafts. Verified artis
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Tokens (contrast-checked), components, accessibility, mobile behaviour |
 | [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md) | Phases, acceptance tests, open decisions, risks |
 | [`docs/ANALYSIS.md`](docs/ANALYSIS.md) | Review of the v1 docs: findings, changes, decisions to confirm |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Production build & deployment guide for Render + Vercel |
 
 ## Prerequisites
 Python 3.12+, [`uv`](https://docs.astral.sh/uv/), Node.js 20+ (LTS), `pnpm`, Docker.
