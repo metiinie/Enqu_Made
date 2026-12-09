@@ -211,7 +211,7 @@ class LocalStorageAdapter:
             upload_url=upload_url,
             file_key=file_key,
             public_url=public_url,
-            fields={"contentType": content_type, "maxBytes": max_bytes},
+            fields={},
         )
 
     def store_uploaded_bytes(

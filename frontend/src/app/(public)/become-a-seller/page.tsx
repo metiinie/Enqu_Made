@@ -5,14 +5,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { SellerApplicationForm } from "@/features/seller/seller-application-form";
 import type { CategoryItem } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
-import { getServerSessionUser, serverApiFetch } from "@/lib/server-api";
+import { getServerSessionUser, publicApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
 export default async function BecomeASellerPage() {
   const user = await getServerSessionUser();
   let categories: CategoryItem[] = [];
   try {
-    categories = await serverApiFetch<CategoryItem[]>("/api/v1/categories");
+    categories = await publicApiFetch<CategoryItem[]>("/api/v1/categories", 60);
   } catch {
     categories = [];
   }
@@ -42,10 +42,20 @@ export default async function BecomeASellerPage() {
               >
                 {t("nav.signIn")}
               </Link>
-              <Link href="/register" className={cn(buttonVariants({ variant: "secondary" }))}>
+              <Link
+                href="/register?next=%2Fbecome-a-seller"
+                className={cn(buttonVariants({ variant: "secondary" }))}
+              >
                 {t("auth.createAccountLink")}
               </Link>
             </div>
+          </div>
+        ) : user.role === "ADMIN" ? (
+          <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 sm:p-8 space-y-4">
+            <p className="text-sm text-[var(--charcoal)]">{t("sellerApply.adminNotice")}</p>
+            <Link href="/admin/sellers" className={cn(buttonVariants({ variant: "primary" }))}>
+              {t("sellerApply.adminReviewLink")}
+            </Link>
           </div>
         ) : user.role === "SELLER" ? (
           <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 sm:p-8 space-y-4">

@@ -100,9 +100,18 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
             <Link href="/account/wishlist" className={cn(buttonVariants({ variant: "secondary" }))}>
               {t("wishlist.title")}
             </Link>
-            {user.role === "SELLER" && (
+            {user.role === "SELLER" ? (
               <Link href="/seller" className={cn(buttonVariants({ variant: "primary" }))}>
                 {t("nav.sellerDashboard")}
+              </Link>
+            ) : (
+              <Link
+                href="/become-a-seller"
+                className={cn(buttonVariants({ variant: "secondary" }))}
+              >
+                {user.sellerStatus
+                  ? t("account.sellerApplicationStatus", { status: user.sellerStatus })
+                  : t("nav.becomeSeller")}
               </Link>
             )}
           </div>

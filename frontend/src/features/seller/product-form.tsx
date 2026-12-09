@@ -405,7 +405,7 @@ export function ProductForm({ productId }: { productId?: string }) {
               <span>{uploadingImage ? t("sellerApply.uploading") : "Add photo"}</span>
               <input
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                 disabled={uploadingImage || images.length >= 8}
                 onChange={(e) => void handleImageUpload(e)}
                 className="sr-only"

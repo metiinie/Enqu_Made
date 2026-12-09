@@ -203,7 +203,7 @@ export function ShopProfileEditor() {
               <span>{uploadingField === "cover" ? t("sellerApply.uploading") : "Change cover"}</span>
               <input
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                 disabled={uploadingField !== null}
                 onChange={(e) => void handleImageUpload("cover", e)}
                 className="sr-only"
@@ -236,7 +236,7 @@ export function ShopProfileEditor() {
                   </span>
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                     disabled={uploadingField !== null}
                     onChange={(e) => void handleImageUpload("profile", e)}
                     className="sr-only"

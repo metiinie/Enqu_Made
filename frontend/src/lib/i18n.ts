@@ -750,6 +750,14 @@ const enMessages = {
   "globalError.homeCta": "Return home",
   "sellerApply.existingDocsNote":
     "{count} previously uploaded verification document(s) are already on file and will be reused unless you upload replacements.",
+  "sellerApply.docsHint":
+    "Accepted: JPEG, PNG, WebP, or PDF (max 10 MB each, up to 5 documents).",
+  "sellerApply.suspendedNotice":
+    "Your seller shop is currently suspended. Contact support if you believe this is in error.",
+  "sellerApply.adminNotice":
+    "Admin accounts manage artisan applications from the Admin dashboard and cannot submit a seller application.",
+  "sellerApply.adminReviewLink": "Open Seller Review Queue",
+  "account.sellerApplicationStatus": "Seller application ({status})",
   "orders.refundAmountLabel": "Refund amount (ETB, max {maxEtb})",
   "orders.refundAmountInvalid": "Enter a valid ETB refund amount between 0.01 and {maxEtb}.",
   "leaderboard.loadError": "Unable to load the artisan leaderboard right now.",

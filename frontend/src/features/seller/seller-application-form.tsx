@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Trash2, Upload } from "lucide-react";
+import { CheckCircle2, Trash2, Upload } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -15,7 +15,7 @@ import type {
   SellerProfileDto,
 } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
-import { uploadSignedFile } from "@/lib/uploads";
+import { resolveUploadContentType, uploadSignedFile } from "@/lib/uploads";
 
 const sellerApplySchema = z.object({
   shopName: z.string().trim().min(2, "Shop name must be at least 2 characters.").max(160),
@@ -31,15 +31,33 @@ interface UploadedDoc {
   kind: DocumentKind;
   fileKey: string;
   fileName: string;
+  sizeBytes: number;
+}
+
+const ALLOWED_DOC_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+]);
+const MAX_DOC_BYTES = 10 * 1024 * 1024;
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function SellerApplicationForm({ categories }: { categories: CategoryItem[] }) {
+  const [availableCategories, setAvailableCategories] = useState<CategoryItem[]>(categories);
   const [existing, setExisting] = useState<SellerProfileDto | null>(null);
   const [loadingExisting, setLoadingExisting] = useState(true);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
   const [docKind, setDocKind] = useState<DocumentKind>("ID");
   const [docs, setDocs] = useState<UploadedDoc[]>([]);
   const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [docError, setDocError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
@@ -60,24 +78,36 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
   });
 
   useEffect(() => {
+    setAvailableCategories(categories);
+  }, [categories]);
+
+  const hasInitialCategories = categories.length > 0;
+
+  useEffect(() => {
     let active = true;
     async function load() {
       try {
-        const res = await apiFetch<MySellerApplicationDto>("/api/v1/sellers/my-application");
+        const [appResult, catsResult] = await Promise.all([
+          apiFetch<MySellerApplicationDto>("/api/v1/sellers/my-application").catch(() => null),
+          !hasInitialCategories
+            ? apiFetch<CategoryItem[]>("/api/v1/categories").catch(() => [])
+            : Promise.resolve<CategoryItem[]>([]),
+        ]);
         if (!active) return;
-        if (res.application) {
-          setExisting(res.application);
-          setSelectedCategories(res.application.categories.map((c) => c.id));
+        if (catsResult.length > 0 && !hasInitialCategories) {
+          setAvailableCategories(catsResult);
+        }
+        if (appResult?.application) {
+          setExisting(appResult.application);
+          setSelectedCategories(appResult.application.categories.map((c) => c.id));
           reset({
-            shopName: res.application.shopName,
-            city: res.application.city,
-            region: res.application.region ?? "",
-            bio: res.application.bio ?? "",
-            contactPreference: res.application.contactPreference ?? "",
+            shopName: appResult.application.shopName,
+            city: appResult.application.city,
+            region: appResult.application.region ?? "",
+            bio: appResult.application.bio ?? "",
+            contactPreference: appResult.application.contactPreference ?? "",
           });
         }
-      } catch {
-        // Ignore initial load failure; form remains usable
       } finally {
         if (active) setLoadingExisting(false);
       }
@@ -86,44 +116,81 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
     return () => {
       active = false;
     };
-  }, [reset]);
+  }, [hasInitialCategories, reset]);
 
   function toggleCategory(catId: string) {
+    setCategoryError(null);
     setSelectedCategories((prev) =>
       prev.includes(catId) ? prev.filter((id) => id !== catId) : [...prev, catId]
     );
   }
 
   async function handleDocFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
     if (!file) return;
-    setUploadingDoc(true);
+
+    setDocError(null);
     setError(null);
+
+    if (file.size <= 0) {
+      setDocError("Selected file is empty. Please choose a valid JPEG, PNG, WebP, or PDF.");
+      return;
+    }
+    const resolvedType = resolveUploadContentType(file);
+    if (!ALLOWED_DOC_TYPES.has(resolvedType)) {
+      setDocError(
+        `Unsupported file format (${file.type || file.name}). Upload a JPEG, PNG, WebP, or PDF file.`
+      );
+      return;
+    }
+    if (file.size > MAX_DOC_BYTES) {
+      setDocError("File size exceeds the 10 MB limit. Please choose a smaller file.");
+      return;
+    }
+
+    setUploadingDoc(true);
     try {
       const uploaded = await uploadSignedFile(file, "seller_document");
       setDocs((prev) => [
         ...prev,
-        { kind: docKind, fileKey: uploaded.fileKey, fileName: file.name },
+        { kind: docKind, fileKey: uploaded.fileKey, fileName: file.name, sizeBytes: file.size },
       ]);
+      setDocError(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Document upload failed.");
+      const msg = err instanceof ApiError ? err.message : "Document upload failed. Please try again.";
+      setDocError(msg);
+      setError(msg);
     } finally {
       setUploadingDoc(false);
     }
   }
 
   const hasReusableDocs = Boolean(existing && existing.documentCount > 0);
+  const isSuspended = existing?.status === "SUSPENDED";
 
   async function onSubmit(values: SellerApplyFormValues) {
     setError(null);
+    setCategoryError(null);
     setSubmitted(false);
+
+    if (isSuspended) {
+      setError(t("sellerApply.suspendedNotice"));
+      return;
+    }
     if (selectedCategories.length === 0) {
-      setError("Select at least one craft category.");
+      const msg = "Select at least one craft category.";
+      setCategoryError(msg);
+      setError(msg);
       return;
     }
     if (docs.length === 0 && !hasReusableDocs) {
-      setError("Upload at least one verification document (ID or business license).");
+      const missingMsg = "Upload at least one verification document (ID or business license).";
+      if (!docError) {
+        setDocError(missingMsg);
+      }
+      setError(missingMsg);
       return;
     }
 
@@ -141,6 +208,9 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
         }),
       });
       setExisting(created);
+      setDocs([]);
+      setDocError(null);
+      setCategoryError(null);
       setSubmitted(true);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to submit application.");
@@ -179,6 +249,16 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
         >
           <p className="font-bold">{t("sellerApply.rejectedNotice")}</p>
           {existing.statusReason && <p className="mt-1">{existing.statusReason}</p>}
+        </div>
+      )}
+
+      {isSuspended && (
+        <div
+          role="alert"
+          className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]"
+        >
+          <p className="font-bold">{t("sellerApply.suspendedNotice")}</p>
+          {existing?.statusReason && <p className="mt-1">{existing.statusReason}</p>}
         </div>
       )}
 
@@ -305,7 +385,7 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
             {t("sellerApply.categoriesLabel")}
           </legend>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {categories.map((cat) => {
+            {availableCategories.map((cat) => {
               const checked = selectedCategories.includes(cat.id);
               return (
                 <label
@@ -323,11 +403,24 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
               );
             })}
           </div>
+          {categoryError && (
+            <p role="alert" className="mt-2 text-xs font-medium text-[var(--danger)]">
+              {categoryError}
+            </p>
+          )}
         </fieldset>
 
         {/* Private document upload */}
         <div className="rounded-xl bg-[var(--sand)]/60 p-4 space-y-3">
-          <p className="text-sm font-medium text-[var(--charcoal)]">{t("sellerApply.docsLabel")}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-medium text-[var(--charcoal)]">
+              {t("sellerApply.docsLabel")}
+            </p>
+            <span className="text-xs font-semibold text-[var(--muted)] tabular-nums">
+              {docs.length} / 5
+            </span>
+          </div>
+          <p className="text-xs text-[var(--muted)]">{t("sellerApply.docsHint")}</p>
           {hasReusableDocs && existing && docs.length === 0 && (
             <p className="text-xs text-[var(--charcoal)]/80">
               {t("sellerApply.existingDocsNote", { count: existing.documentCount })}
@@ -355,29 +448,48 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
               </span>
               <input
                 type="file"
-                accept="image/jpeg,image/png,image/webp,application/pdf"
-                disabled={uploadingDoc || docs.length >= 5}
+                aria-label={t("sellerApply.uploadDocBtn")}
+                accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf"
+                disabled={uploadingDoc || docs.length >= 5 || isSuspended}
                 onChange={(e) => void handleDocFileChange(e)}
                 className="sr-only"
               />
             </label>
           </div>
 
+          {docError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3 py-2 text-xs font-medium text-[var(--danger)]"
+            >
+              {docError}
+            </div>
+          )}
+
           {docs.length > 0 && (
             <ul className="space-y-2 pt-2">
               {docs.map((doc, idx) => (
                 <li
                   key={doc.fileKey}
-                  className="flex items-center justify-between rounded-md bg-white px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-md border border-[var(--green-strong)]/25 bg-white px-3 py-2 text-xs"
                 >
-                  <span>
-                    <strong>{doc.kind}:</strong> {doc.fileName}
+                  <span className="flex min-w-0 items-center gap-2">
+                    <CheckCircle2
+                      className="h-4 w-4 shrink-0 text-[var(--green-strong)]"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">
+                      <strong>{doc.kind}:</strong> {doc.fileName} ({formatFileSize(doc.sizeBytes)})
+                    </span>
                   </span>
                   <button
                     type="button"
                     aria-label={`Remove ${doc.fileName}`}
-                    onClick={() => setDocs((prev) => prev.filter((_, i) => i !== idx))}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded text-[var(--danger)] hover:bg-[var(--sand)]"
+                    onClick={() => {
+                      setDocError(null);
+                      setDocs((prev) => prev.filter((_, i) => i !== idx));
+                    }}
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-[var(--danger)] hover:bg-[var(--sand)]"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -387,7 +499,11 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
           )}
         </div>
 
-        <Button type="submit" disabled={isSubmitting || uploadingDoc} className="w-full sm:w-auto">
+        <Button
+          type="submit"
+          disabled={isSubmitting || uploadingDoc || isSuspended}
+          className="w-full sm:w-auto"
+        >
           {isSubmitting
             ? t("sellerApply.submitting")
             : existing

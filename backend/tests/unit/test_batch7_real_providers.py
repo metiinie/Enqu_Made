@@ -220,11 +220,31 @@ def test_resend_mailer_and_cloudinary_storage_adapters(
             max_bytes=10_000_000,
             private=True,
         )
+        assert priv.upload_url == "https://api.cloudinary.com/v1_1/enkumade-cloud/raw/upload"
         assert priv.file_key.startswith("seller-docs/user-1/")
+        assert priv.file_key.endswith(".pdf")
+        assert priv.fields.get("public_id") == priv.file_key
         assert priv.public_url is None
         assert priv.fields.get("type") == "authenticated"
         signed_read = storage.create_signed_read_url(file_key=priv.file_key, expires_seconds=300)
-        assert "enkumade-cloud" in signed_read
+        assert "enkumade-cloud/raw/download" in signed_read
         assert "signature=" in signed_read
+
+        priv_img = storage.create_signed_upload(
+            folder="seller-docs/user-1",
+            content_type="image/jpeg",
+            max_bytes=10_000_000,
+            private=True,
+        )
+        assert priv_img.upload_url == "https://api.cloudinary.com/v1_1/enkumade-cloud/auto/upload"
+        assert priv_img.file_key.endswith(".jpg")
+        assert priv_img.fields.get("public_id") == priv_img.file_key[:-4]
+        assert priv_img.public_url is None
+        signed_img_read = storage.create_signed_read_url(
+            file_key=priv_img.file_key, expires_seconds=300
+        )
+        assert "enkumade-cloud/image/download" in signed_img_read
+        assert "format=jpg" in signed_img_read
+        assert "signature=" in signed_img_read
     finally:
         get_settings.cache_clear()

@@ -154,7 +154,18 @@ def test_upload_validation_and_private_document_signed_urls(
     )
     assert spoof_res.status_code == 422
 
-    # Valid private PDF upload has no publicUrl and cannot be read from /public/
+    # Valid private PDF upload has no publicUrl, empty fields (raw PUT), and 404s on /public/
+    sign_pdf = client.post(
+        "/api/v1/uploads/sign",
+        json={
+            "purpose": "seller_document",
+            "contentType": "application/pdf",
+            "sizeBytes": len(VALID_PDF_BYTES),
+        },
+    )
+    assert sign_pdf.status_code == 200
+    assert sign_pdf.json()["fields"] == {}
+
     uploaded_doc = _upload_blob(
         client,
         purpose="seller_document",
@@ -162,6 +173,7 @@ def test_upload_validation_and_private_document_signed_urls(
         data=VALID_PDF_BYTES,
     )
     assert uploaded_doc["publicUrl"] is None
+    assert uploaded_doc["fields"] == {}
     file_key = str(uploaded_doc["fileKey"])
     assert client.get(f"/api/v1/uploads/public/{file_key}").status_code == 404
 
