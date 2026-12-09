@@ -453,3 +453,42 @@ def test_canonical_cities_own_shop_merge_warning_decrease_over_stock_and_loopbac
     assert isinstance(new_artisans_res.json(), list)
     assert len(new_artisans_res.json()) >= 1
     assert "max-age=" in new_artisans_res.headers.get("cache-control", "")
+
+
+def test_order_placed_event_uses_customer_actor_role_for_seller_buyer(
+    phase4_env: tuple[TestClient, sessionmaker[Session]],
+) -> None:
+    """When a seller checks out from another shop, ORDER_PLACED must record actorRole='CUSTOMER'."""
+    client, _ = phase4_env
+    _login(client, "seller@enkumade.et", "SellerPass!2026")
+    # Buy a basket belonging to harar-mesob-collective (not selam-weaving-studio)
+    baskets = client.get("/api/v1/products?category=baskets").json()["items"]
+    assert len(baskets) >= 1
+    target_basket = baskets[0]
+
+    addr_res = client.post(
+        "/api/v1/account/addresses",
+        json={
+            "label": "Studio Delivery",
+            "fullName": "Selam Buyer",
+            "phone": "0911998877",
+            "city": "Addis Ababa",
+            "line1": "Bole Atlas",
+            "isDefault": True,
+        },
+    )
+    assert addr_res.status_code == 201
+    addr_id = addr_res.json()["id"]
+
+    put_cart = client.put(f"/api/v1/cart/items/{target_basket['id']}", json={"quantity": 1})
+    assert put_cart.status_code == 200
+
+    chk = client.post(
+        "/api/v1/checkout",
+        json={"addressId": addr_id, "idempotencyKey": "seller-buying-idem-001"},
+    )
+    assert chk.status_code == 201
+    events = chk.json()["order"]["events"]
+    assert len(events) >= 1
+    assert events[0]["toStatus"] == "PENDING_PAYMENT"
+    assert events[0]["actorRole"] == "CUSTOMER"

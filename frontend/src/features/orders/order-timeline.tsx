@@ -23,6 +23,72 @@ export interface OrderTimelineProps {
   className?: string;
 }
 
+const LIFECYCLE_TIE_ORDER: Record<string, number> = {
+  PENDING_PAYMENT: 0,
+  PAID: 1,
+  PENDING: 2,
+  ACCEPTED: 3,
+  PREPARING: 4,
+  DISPATCHED: 5,
+  DELIVERED: 6,
+  COMPLETED: 7,
+  CANCELLED: 8,
+  FAILED: 8,
+  EXPIRED: 8,
+  REJECTED: 8,
+  REFUNDED: 9,
+};
+
+function compareChronological(
+  a: { createdAt: string; statusKey: string | null | undefined },
+  b: { createdAt: string; statusKey: string | null | undefined }
+): number {
+  const timeA = new Date(a.createdAt).getTime();
+  const timeB = new Date(b.createdAt).getTime();
+  if (Number.isFinite(timeA) && Number.isFinite(timeB) && timeA !== timeB) {
+    return timeA - timeB;
+  }
+  const rankA = a.statusKey ? (LIFECYCLE_TIE_ORDER[a.statusKey] ?? 99) : 99;
+  const rankB = b.statusKey ? (LIFECYCLE_TIE_ORDER[b.statusKey] ?? 99) : 99;
+  return rankA - rankB;
+}
+
+function getLatestDotClass(statusKey: string | null | undefined, isSeller: boolean): string {
+  if (isSeller) {
+    return "bg-[var(--seller-accent)] ring-[var(--seller-ink)]/20";
+  }
+  switch (statusKey) {
+    case "DELIVERED":
+    case "COMPLETED":
+      return "bg-[var(--green)] ring-[var(--green)]/20";
+    case "CANCELLED":
+    case "FAILED":
+    case "EXPIRED":
+    case "REJECTED":
+      return "bg-[var(--danger)] ring-[var(--danger)]/20";
+    default:
+      return "bg-[var(--clay)] ring-[var(--clay)]/20";
+  }
+}
+
+function getLatestLabelClass(statusKey: string | null | undefined, isSeller: boolean): string {
+  if (isSeller) {
+    return "text-[var(--seller-ink)]";
+  }
+  switch (statusKey) {
+    case "DELIVERED":
+    case "COMPLETED":
+      return "text-[var(--green-strong)]";
+    case "CANCELLED":
+    case "FAILED":
+    case "EXPIRED":
+    case "REJECTED":
+      return "text-[var(--danger)]";
+    default:
+      return "text-[var(--clay-strong)]";
+  }
+}
+
 function formatEventLabel(ev: OrderEventDto): string {
   if (ev.toStatus) {
     return ev.toStatus.replace(/_/g, " ");
@@ -42,12 +108,26 @@ export function OrderTimeline({
     .map((s) => s.trackingRef)
     .filter((ref): ref is string => Boolean(ref && ref.trim()));
 
-  const fallbackEvents = shipments.flatMap((s) =>
-    (s.events ?? []).map((ev) => ({
-      ...ev,
-      shopName: s.shopName ?? null,
-    }))
+  const orderedEvents = [...events].sort((a, b) =>
+    compareChronological(
+      { createdAt: a.createdAt, statusKey: a.toStatus },
+      { createdAt: b.createdAt, statusKey: b.toStatus }
+    )
   );
+
+  const orderedFallbackEvents = shipments
+    .flatMap((s) =>
+      (s.events ?? []).map((ev) => ({
+        ...ev,
+        shopName: s.shopName ?? null,
+      }))
+    )
+    .sort((a, b) =>
+      compareChronological(
+        { createdAt: a.createdAt, statusKey: a.status },
+        { createdAt: b.createdAt, statusKey: b.status }
+      )
+    );
 
   return (
     <section
@@ -97,30 +177,30 @@ export function OrderTimeline({
         )}
       </div>
 
-      {events.length > 0 ? (
+      {orderedEvents.length > 0 ? (
         <ol
           className={cn(
             "relative space-y-4 border-l-2 pl-5",
             isSeller ? "border-[var(--seller-border)]" : "border-[var(--sand-dark)]"
           )}
         >
-          {events.map((ev, idx) => {
-            const isLatest = idx === 0;
+          {orderedEvents.map((ev, idx) => {
+            const isLatest = idx === orderedEvents.length - 1;
             return (
-              <li key={ev.id} className="relative">
+              <li
+                key={ev.id}
+                aria-current={isLatest ? "step" : undefined}
+                className="relative"
+              >
                 <span
                   aria-hidden="true"
                   className={cn(
                     "absolute -left-[27px] top-1.5 h-3 w-3 rounded-full ring-4",
-                    isSeller
-                      ? cn(
-                          "ring-[var(--seller-surface)]",
-                          isLatest ? "bg-[var(--seller-accent)] ring-[var(--seller-ink)]/20" : "bg-[var(--seller-muted-text)]"
-                        )
-                      : cn(
-                          "ring-white",
-                          isLatest ? "bg-[var(--clay)]" : "bg-[var(--sand-dark)]"
-                        )
+                    isLatest
+                      ? getLatestDotClass(ev.toStatus, isSeller)
+                      : isSeller
+                        ? "bg-[var(--seller-ink)] ring-[var(--seller-surface)]"
+                        : "bg-[var(--forest)] ring-white"
                   )}
                 />
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -128,7 +208,11 @@ export function OrderTimeline({
                     <span
                       className={cn(
                         "text-xs font-bold uppercase tracking-wide",
-                        isSeller ? "text-[var(--seller-ink)]" : "text-[var(--charcoal)]"
+                        isLatest
+                          ? getLatestLabelClass(ev.toStatus, isSeller)
+                          : isSeller
+                            ? "text-[var(--seller-ink)]"
+                            : "text-[var(--charcoal)]"
                       )}
                     >
                       {formatEventLabel(ev)}
@@ -170,7 +254,7 @@ export function OrderTimeline({
             );
           })}
         </ol>
-      ) : fallbackEvents.length > 0 ? (
+      ) : orderedFallbackEvents.length > 0 ? (
         <div className="space-y-3">
           <p
             className={cn(
@@ -186,29 +270,39 @@ export function OrderTimeline({
               isSeller ? "border-[var(--seller-border)]" : "border-[var(--sand-dark)]"
             )}
           >
-            {fallbackEvents.map((ev, idx) => (
-              <li key={ev.id} className="relative">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute -left-[27px] top-1.5 h-3 w-3 rounded-full ring-4",
-                    isSeller
-                      ? cn(
-                          "ring-[var(--seller-surface)]",
-                          idx === 0 ? "bg-[var(--seller-accent)]" : "bg-[var(--seller-muted-text)]"
-                        )
-                      : cn("ring-white", idx === 0 ? "bg-[var(--clay)]" : "bg-[var(--sand-dark)]")
-                  )}
-                />
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            {orderedFallbackEvents.map((ev, idx) => {
+              const isLatest = idx === orderedFallbackEvents.length - 1;
+              const statusKey = ev.status;
+              return (
+                <li
+                  key={ev.id}
+                  aria-current={isLatest ? "step" : undefined}
+                  className="relative"
+                >
                   <span
+                    aria-hidden="true"
                     className={cn(
-                      "text-xs font-bold uppercase tracking-wide",
-                      isSeller ? "text-[var(--seller-ink)]" : "text-[var(--charcoal)]"
+                      "absolute -left-[27px] top-1.5 h-3 w-3 rounded-full ring-4",
+                      isLatest
+                        ? getLatestDotClass(statusKey, isSeller)
+                        : isSeller
+                          ? "bg-[var(--seller-ink)] ring-[var(--seller-surface)]"
+                          : "bg-[var(--forest)] ring-white"
                     )}
-                  >
-                    {ev.status.replace(/_/g, " ")}
-                  </span>
+                  />
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <span
+                      className={cn(
+                        "text-xs font-bold uppercase tracking-wide",
+                        isLatest
+                          ? getLatestLabelClass(statusKey, isSeller)
+                          : isSeller
+                            ? "text-[var(--seller-ink)]"
+                            : "text-[var(--charcoal)]"
+                      )}
+                    >
+                      {ev.status.replace(/_/g, " ")}
+                    </span>
                   <time
                     dateTime={ev.createdAt}
                     className={cn(
@@ -219,18 +313,19 @@ export function OrderTimeline({
                     {formatEatDateTime(new Date(ev.createdAt))} EAT
                   </time>
                 </div>
-                {ev.note && (
-                  <p
-                    className={cn(
-                      "mt-1 text-xs leading-relaxed",
-                      isSeller ? "text-[var(--seller-muted-text)]" : "text-[var(--muted)]"
-                    )}
-                  >
-                    {ev.note}
-                  </p>
-                )}
-              </li>
-            ))}
+                  {ev.note && (
+                    <p
+                      className={cn(
+                        "mt-1 text-xs leading-relaxed",
+                        isSeller ? "text-[var(--seller-muted-text)]" : "text-[var(--muted)]"
+                      )}
+                    >
+                      {ev.note}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         </div>
       ) : (

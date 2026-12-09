@@ -540,7 +540,7 @@ def create_checkout_order(
             from_status=None,
             to_status=OrderStatus.PENDING_PAYMENT.value,
             actor_id=user.id,
-            actor_role=user.role.value,
+            actor_role="CUSTOMER",
             note="Order created; awaiting payment verification.",
         )
     )

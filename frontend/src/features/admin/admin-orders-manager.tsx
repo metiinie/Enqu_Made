@@ -249,6 +249,24 @@ export function AdminOrdersManager() {
     void loadOrders();
   }, [loadOrders]);
 
+  const refreshAfterMutation = useCallback(
+    async (orderId: string) => {
+      await inspectOrder(orderId, false);
+      try {
+        const qs = new URLSearchParams();
+        if (statusFilter) qs.set("status", statusFilter);
+        if (search.trim()) qs.set("q", search.trim());
+        qs.set("limit", "100");
+        const res = await apiFetch<AdminOrderListDto>(`/api/v1/admin/orders?${qs.toString()}`);
+        setItems(res.items);
+        setTotal(res.total);
+      } catch {
+        // Keep current list if background summary refresh fails
+      }
+    },
+    [inspectOrder, search, statusFilter]
+  );
+
   useEffect(() => {
     if (!mobileDrawerOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -449,8 +467,7 @@ export function AdminOrdersManager() {
                         currentStatus={item.status}
                         isAdmin
                         onUpdated={() => {
-                          void inspectOrder(order.id, false);
-                          void loadOrders();
+                          void refreshAfterMutation(order.id);
                         }}
                       />
                     )}
