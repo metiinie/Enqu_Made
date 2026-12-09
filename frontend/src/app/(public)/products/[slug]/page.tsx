@@ -15,6 +15,7 @@ import { t } from "@/lib/i18n";
 import { etb, formatMinorForInput } from "@/lib/money";
 import { publicApiFetch } from "@/lib/server-api";
 
+export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 interface ProductDetailPageProps {
@@ -25,7 +26,7 @@ const fetchProduct = cache(async (slug: string): Promise<PublicProductDetailDto 
   try {
     return await publicApiFetch<PublicProductDetailDto>(
       `/api/v1/products/${encodeURIComponent(slug)}`,
-      15
+      0
     );
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
@@ -63,7 +64,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   try {
     [product, reviewList] = await Promise.all([
       fetchProduct(slug),
-      publicApiFetch<PublicReviewListDto>(`/api/v1/products/${encodeURIComponent(slug)}/reviews`, 15),
+      publicApiFetch<PublicReviewListDto>(`/api/v1/products/${encodeURIComponent(slug)}/reviews`, 0),
     ]);
   } catch (err) {
     return (

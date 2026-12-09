@@ -12,6 +12,7 @@ import type { PublicArtisanDetailDto, PublicReviewListDto } from "@/lib/auth-typ
 import { t } from "@/lib/i18n";
 import { getServerSessionUser, publicApiFetch } from "@/lib/server-api";
 
+export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 interface ArtisanShopPageProps {
@@ -22,7 +23,7 @@ const fetchArtisan = cache(async (slug: string): Promise<PublicArtisanDetailDto 
   try {
     return await publicApiFetch<PublicArtisanDetailDto>(
       `/api/v1/artisans/${encodeURIComponent(slug)}`,
-      20
+      0
     );
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
@@ -54,7 +55,7 @@ export default async function ArtisanShopPage({ params }: ArtisanShopPageProps) 
   try {
     [artisan, reviewList, user] = await Promise.all([
       fetchArtisan(slug),
-      publicApiFetch<PublicReviewListDto>(`/api/v1/artisans/${encodeURIComponent(slug)}/reviews`, 20),
+      publicApiFetch<PublicReviewListDto>(`/api/v1/artisans/${encodeURIComponent(slug)}/reviews`, 0),
       getServerSessionUser(),
     ]);
   } catch (err) {

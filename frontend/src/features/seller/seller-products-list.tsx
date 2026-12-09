@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Package, Plus } from "lucide-react";
+import { ArrowUpRight, Info, Package, Plus, X } from "lucide-react";
 
 import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
@@ -15,10 +15,23 @@ import { cn } from "@/lib/utils";
 
 export function SellerProductsList() {
   const [products, setProducts] = useState<SellerProductDto[]>([]);
-  const [filter, setFilter] = useState<"ALL" | "LOW" | "PUBLISHED" | "DRAFT">("ALL");
+  const [filter, setFilter] = useState<"ALL" | "LOW" | "PUBLISHED" | "PENDING" | "DRAFT">("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [submittedBanner, setSubmittedBanner] = useState<{
+    status: string;
+    slug: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const submitted = params.get("submitted");
+    if (submitted) {
+      setSubmittedBanner({ status: submitted, slug: params.get("slug") });
+    }
+  }, []);
 
   const loadProducts = useCallback(async () => {
     setLoading(true);
@@ -45,8 +58,25 @@ export function SellerProductsList() {
         method: "POST",
       });
       setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      setSubmittedBanner({ status: updated.status, slug: updated.slug });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to publish product.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleResume(id: string) {
+    setBusyId(id);
+    setError(null);
+    try {
+      const updated = await apiFetch<SellerProductDto>(`/api/v1/seller/products/${id}/resume`, {
+        method: "POST",
+      });
+      setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      setSubmittedBanner({ status: updated.status, slug: updated.slug });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Unable to resume product.");
     } finally {
       setBusyId(null);
     }
@@ -83,16 +113,18 @@ export function SellerProductsList() {
   const filteredProducts = products.filter((product) => {
     if (filter === "LOW") return product.stock <= 5;
     if (filter === "PUBLISHED") return product.status === "PUBLISHED";
+    if (filter === "PENDING") return product.status === "PENDING_REVIEW";
     if (filter === "DRAFT") {
-      return product.status === "DRAFT" || product.status === "PENDING_REVIEW";
+      return product.status === "DRAFT" || product.status === "PAUSED" || product.status === "REJECTED";
     }
     return true;
   });
 
   const lowCount = products.filter((p) => p.stock <= 5).length;
   const publishedCount = products.filter((p) => p.status === "PUBLISHED").length;
+  const pendingCount = products.filter((p) => p.status === "PENDING_REVIEW").length;
   const draftCount = products.filter(
-    (p) => p.status === "DRAFT" || p.status === "PENDING_REVIEW"
+    (p) => p.status === "DRAFT" || p.status === "PAUSED" || p.status === "REJECTED"
   ).length;
 
   return (
@@ -120,9 +152,10 @@ export function SellerProductsList() {
           {(
             [
               { key: "ALL", label: t("seller.inventoryFilterAll"), count: products.length },
-              { key: "LOW", label: t("seller.inventoryFilterLow"), count: lowCount },
               { key: "PUBLISHED", label: t("seller.inventoryFilterPublished"), count: publishedCount },
+              { key: "PENDING", label: t("seller.inventoryFilterPending"), count: pendingCount },
               { key: "DRAFT", label: t("seller.inventoryFilterDraft"), count: draftCount },
+              { key: "LOW", label: t("seller.inventoryFilterLow"), count: lowCount },
             ] as const
           ).map((tab) => {
             const active = filter === tab.key;
@@ -143,6 +176,67 @@ export function SellerProductsList() {
               </button>
             );
           })}
+        </div>
+      )}
+
+      {submittedBanner && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-surface)] p-4 text-sm text-[var(--seller-ink)] shadow-2xs"
+        >
+          <div className="flex items-start gap-2.5">
+            <Info
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--seller-info-text)]"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-medium">
+                {submittedBanner.status === "PUBLISHED"
+                  ? t("seller.submittedPublishedNotice")
+                  : submittedBanner.status === "PENDING_REVIEW"
+                    ? t("seller.submittedPendingNotice")
+                    : t("seller.submittedDraftNotice")}
+              </p>
+              {submittedBanner.status === "PUBLISHED" && (
+                <div className="flex flex-wrap gap-3 text-xs font-semibold">
+                  {submittedBanner.slug && (
+                    <Link
+                      href={`/products/${submittedBanner.slug}`}
+                      className="inline-flex items-center gap-1 text-[var(--seller-info-text)] hover:underline"
+                    >
+                      <span>{t("seller.viewLiveLink")}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  )}
+                  <Link
+                    href="/shop"
+                    className="inline-flex items-center gap-1 text-[var(--seller-info-text)] hover:underline"
+                  >
+                    <span>{t("seller.browseMarketplaceLink")}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss notice"
+            onClick={() => setSubmittedBanner(null)}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--seller-muted-text)] hover:bg-[var(--seller-bg)]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {!loading && pendingCount > 0 && submittedBanner?.status !== "PENDING_REVIEW" && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-4 py-3 text-xs font-medium text-[var(--seller-ink)]"
+        >
+          <span>{t("seller.pendingReviewQueueNotice", { count: pendingCount })}</span>
         </div>
       )}
 
@@ -252,9 +346,7 @@ export function SellerProductsList() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 border-t border-[var(--seller-border)] bg-[var(--seller-bg)]/45 p-3.5">
-                  {(product.status === "DRAFT" ||
-                    product.status === "PAUSED" ||
-                    product.status === "REJECTED") && (
+                  {(product.status === "DRAFT" || product.status === "REJECTED") && (
                     <button
                       type="button"
                       disabled={busy}
@@ -263,6 +355,27 @@ export function SellerProductsList() {
                     >
                       {t("seller.publishAction")}
                     </button>
+                  )}
+
+                  {product.status === "PAUSED" && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleResume(product.id)}
+                      className="inline-flex min-h-10 items-center rounded-full bg-[var(--seller-ink)] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                    >
+                      {t("seller.resumeAction")}
+                    </button>
+                  )}
+
+                  {product.status === "PUBLISHED" && (
+                    <Link
+                      href={`/products/${product.slug}`}
+                      className="inline-flex min-h-10 items-center gap-1 rounded-full bg-[var(--seller-accent)] px-3.5 text-xs font-bold text-[var(--seller-ink)] transition-opacity hover:opacity-90"
+                    >
+                      <span>{t("seller.viewLiveLink")}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
                   )}
 
                   {(product.status === "PUBLISHED" || product.status === "PENDING_REVIEW") && (

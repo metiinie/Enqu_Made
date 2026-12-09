@@ -1,3 +1,4 @@
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { fallbackHttpErrorMessage, getApiBaseCandidates } from "@/lib/api";
@@ -117,6 +118,23 @@ async function handleProxy(
   }
 
   const responseHeaders = copyResponseHeaders(upstream);
+  if (
+    hasBody &&
+    upstream.ok &&
+    (path[0] === "seller" || path[0] === "admin" || path[0] === "sellers")
+  ) {
+    try {
+      revalidateTag("public-catalogue");
+      revalidatePath("/shop");
+      revalidatePath("/discover");
+      revalidatePath("/artisans");
+      revalidatePath("/artisans/[slug]", "page");
+      revalidatePath("/products/[slug]", "page");
+      revalidatePath("/leaderboard");
+    } catch {
+      // Ignore outside Next.js server request context (e.g. unit tests)
+    }
+  }
   if (upstream.status === 204 || upstream.status === 304 || method === "HEAD") {
     return new NextResponse(null, { status: upstream.status, headers: responseHeaders });
   }

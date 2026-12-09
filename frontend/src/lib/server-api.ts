@@ -61,21 +61,21 @@ async function parseOrThrow<T>(response: Response): Promise<T> {
 }
 
 /**
- * Cookie-free public SSR fetch utilizing Next.js Data Cache (`revalidate`) and
- * per-render memoization so public pages switch tabs instantaneously.
+ * Cookie-free public SSR fetch. Pass `0` for `no-store` (live catalogue/detail reads)
+ * or a positive TTL with the `public-catalogue` tag for cacheable metadata.
  */
 export async function publicApiFetch<T>(path: string, revalidateSeconds = 20): Promise<T> {
-  const response = await fetchInternalWithFallback(
-    path,
-    {
-      method: "GET",
-      next: { revalidate: revalidateSeconds },
-      headers: {
-        "Content-Type": "application/json",
-      },
+  const fetchOptions: RequestInit & { next?: { revalidate?: number; tags?: string[] } } = {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
     },
-    2
-  );
+    ...(revalidateSeconds <= 0
+      ? { cache: "no-store" as const }
+      : { next: { revalidate: revalidateSeconds, tags: ["public-catalogue"] } }),
+  };
+
+  const response = await fetchInternalWithFallback(path, fetchOptions, 2);
   return parseOrThrow<T>(response);
 }
 

@@ -21,8 +21,8 @@ import { t } from "@/lib/i18n";
 import { publicApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
+export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-export const revalidate = 20;
 
 const fallbackCategories = [
   { slug: "clothing-and-textiles", name: "Clothing & Textiles" },
@@ -56,7 +56,7 @@ export default async function HomePage() {
   let feed: HomepageFeedDto | null = null;
 
   try {
-    feed = await publicApiFetch<HomepageFeedDto>("/api/v1/homepage", 20);
+    feed = await publicApiFetch<HomepageFeedDto>("/api/v1/homepage", 0);
   } catch {
     feed = null;
   }

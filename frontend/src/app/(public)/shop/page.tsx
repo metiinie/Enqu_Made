@@ -12,6 +12,7 @@ import { parseEtbToMinor } from "@/lib/money";
 import { publicApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
+export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export const metadata: Metadata = {
@@ -87,9 +88,9 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
 
   try {
     const [catsRes, locsRes, prodsRes] = await Promise.allSettled([
-      publicApiFetch<CategoryItem[]>("/api/v1/categories", 60),
-      publicApiFetch<string[]>("/api/v1/catalogue/locations", 60),
-      publicApiFetch<PublicProductListDto>(`/api/v1/products?${apiParams.toString()}`, 10),
+      publicApiFetch<CategoryItem[]>("/api/v1/categories", 0),
+      publicApiFetch<string[]>("/api/v1/catalogue/locations", 0),
+      publicApiFetch<PublicProductListDto>(`/api/v1/products?${apiParams.toString()}`, 0),
     ]);
     categories = catsRes.status === "fulfilled" ? catsRes.value : [];
     cities = locsRes.status === "fulfilled" ? locsRes.value : [];

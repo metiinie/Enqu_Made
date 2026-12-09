@@ -17,8 +17,8 @@ import { etb } from "@/lib/money";
 import { publicApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
+export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-export const revalidate = 20;
 
 export const metadata: Metadata = {
   title: `${t("leaderboard.title")} — ${t("brand.name")}`,
@@ -50,10 +50,10 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
   let newArtisans: PublicArtisanSummaryDto[];
   try {
     [board, categories, cities, newArtisans] = await Promise.all([
-      publicApiFetch<LeaderboardDto>(`/api/v1/leaderboard?${qs.toString()}`, 20),
-      publicApiFetch<CategoryItem[]>("/api/v1/categories", 60),
-      publicApiFetch<string[]>("/api/v1/catalogue/locations", 60),
-      publicApiFetch<PublicArtisanSummaryDto[]>("/api/v1/leaderboard/new-artisans", 30),
+      publicApiFetch<LeaderboardDto>(`/api/v1/leaderboard?${qs.toString()}`, 0),
+      publicApiFetch<CategoryItem[]>("/api/v1/categories", 0),
+      publicApiFetch<string[]>("/api/v1/catalogue/locations", 0),
+      publicApiFetch<PublicArtisanSummaryDto[]>("/api/v1/leaderboard/new-artisans", 0),
     ]);
   } catch (err) {
     return (

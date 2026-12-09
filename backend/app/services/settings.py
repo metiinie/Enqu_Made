@@ -460,6 +460,7 @@ def get_public_settings(db: Session) -> dict[str, Any]:
         "bandsMinor": vals["leaderboard.bandsMinor"],
         "minCountToShowRating": vals["reviews.minCountToShowRating"],
         "deliveryMode": vals["delivery.mode"],
+        "productsRequireReview": bool(vals["moderation.productsRequireReview"]),
     }
 
 

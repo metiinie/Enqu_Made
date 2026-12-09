@@ -54,6 +54,7 @@ export default async function SellerDashboardOverviewPage() {
 
   const weekPeriod = performance?.periods.find((p) => p.period === "WEEK") ?? performance?.periods[0];
   const publishedCount = products.filter((p) => p.status === "PUBLISHED").length;
+  const pendingReviewCount = products.filter((p) => p.status === "PENDING_REVIEW").length;
   const pinboardProducts = products.slice(0, 7);
 
   return (
@@ -303,6 +304,17 @@ export default async function SellerDashboardOverviewPage() {
         </div>
 
         <div className="p-5 sm:p-6">
+          {pendingReviewCount > 0 && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-bg)] px-4 py-3 text-xs font-medium text-[var(--seller-ink)]">
+              <span>{t("seller.pendingReviewOverviewNotice", { count: pendingReviewCount })}</span>
+              <Link
+                href="/seller/products"
+                className="font-semibold text-[var(--seller-info-text)] hover:underline"
+              >
+                {t("seller.manageAllLink")} →
+              </Link>
+            </div>
+          )}
           <p className="mb-4 text-xs text-[var(--seller-muted-text)]">
             {t("seller.pinboardSubtitle")}
           </p>

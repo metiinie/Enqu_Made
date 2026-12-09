@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, Trash2, Upload } from "lucide-react";
+import { ArrowUpRight, Camera, Info, Trash2, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
-import type { CategoryItem, SellerProductDto } from "@/lib/auth-types";
+import type { CategoryItem, PublicSettingsDto, SellerProductDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
 import { formatMinorForInput, parseEtbToMinor } from "@/lib/money";
 import { uploadSignedFile } from "@/lib/uploads";
@@ -28,6 +29,8 @@ export function ProductForm({ productId }: { productId?: string }) {
   const [statusInfo, setStatusInfo] = useState<{ status: string; reason: string | null } | null>(
     null
   );
+  const [productSlug, setProductSlug] = useState<string | null>(null);
+  const [productsRequireReview, setProductsRequireReview] = useState<boolean | null>(null);
 
   const [title, setTitle] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -45,9 +48,15 @@ export function ProductForm({ productId }: { productId?: string }) {
       setLoading(true);
       setError(null);
       try {
-        const cats = await apiFetch<CategoryItem[]>("/api/v1/categories");
+        const [cats, publicSettings] = await Promise.all([
+          apiFetch<CategoryItem[]>("/api/v1/categories"),
+          apiFetch<PublicSettingsDto>("/api/v1/settings/public").catch(() => null),
+        ]);
         if (!active) return;
         setCategories(cats);
+        if (typeof publicSettings?.productsRequireReview === "boolean") {
+          setProductsRequireReview(publicSettings.productsRequireReview);
+        }
         if (!productId && cats[0]) {
           setCategoryId(cats[0].id);
         }
@@ -65,6 +74,7 @@ export function ProductForm({ productId }: { productId?: string }) {
           setDimensions(prod.dimensions ?? "");
           setImages(prod.images.map((img) => ({ url: img.url, alt: img.alt ?? "" })));
           setStatusInfo({ status: prod.status, reason: prod.statusReason });
+          setProductSlug(prod.slug);
         }
       } catch (err) {
         if (active) setError(err instanceof ApiError ? err.message : "Failed to load product.");
@@ -86,9 +96,14 @@ export function ProductForm({ productId }: { productId?: string }) {
     setError(null);
     try {
       const uploaded = await uploadSignedFile(file, "product_image");
-      if (uploaded.publicUrl) {
-        setImages((prev) => [...prev, { url: uploaded.publicUrl!, alt: "" }]);
+      if (!uploaded.publicUrl) {
+        throw new ApiError(
+          500,
+          "UPLOAD_FAILED",
+          "Photo upload completed without a public image URL."
+        );
       }
+      setImages((prev) => [...prev, { url: uploaded.publicUrl!, alt: "" }]);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Photo upload failed.");
     } finally {
@@ -141,10 +156,16 @@ export function ProductForm({ productId }: { productId?: string }) {
       position: idx,
     }));
 
+    if (submitForPublish && imagePayload.length === 0) {
+      setError("Add at least one product image before publishing.");
+      return;
+    }
+
     setSubmitting(true);
     try {
+      let saved: SellerProductDto;
       if (isEditing && productId) {
-        await apiFetch<SellerProductDto>(`/api/v1/seller/products/${productId}`, {
+        const updated = await apiFetch<SellerProductDto>(`/api/v1/seller/products/${productId}`, {
           method: "PATCH",
           body: JSON.stringify({
             title: title.trim(),
@@ -159,13 +180,19 @@ export function ProductForm({ productId }: { productId?: string }) {
             images: imagePayload,
           }),
         });
-        if (submitForPublish) {
-          await apiFetch<SellerProductDto>(`/api/v1/seller/products/${productId}/publish`, {
+        if (submitForPublish && statusInfo?.status === "PAUSED") {
+          saved = await apiFetch<SellerProductDto>(`/api/v1/seller/products/${productId}/resume`, {
             method: "POST",
           });
+        } else if (submitForPublish && statusInfo?.status !== "PUBLISHED") {
+          saved = await apiFetch<SellerProductDto>(`/api/v1/seller/products/${productId}/publish`, {
+            method: "POST",
+          });
+        } else {
+          saved = updated;
         }
       } else {
-        await apiFetch<SellerProductDto>("/api/v1/seller/products", {
+        saved = await apiFetch<SellerProductDto>("/api/v1/seller/products", {
           method: "POST",
           body: JSON.stringify({
             title: title.trim(),
@@ -181,7 +208,11 @@ export function ProductForm({ productId }: { productId?: string }) {
           }),
         });
       }
-      router.push("/seller/products");
+      const nextQuery = new URLSearchParams({
+        submitted: saved.status,
+        ...(saved.slug ? { slug: saved.slug } : {}),
+      });
+      router.push(`/seller/products?${nextQuery.toString()}`);
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to save product.");
@@ -452,6 +483,33 @@ export function ProductForm({ productId }: { productId?: string }) {
           )}
         </div>
 
+        {(statusInfo?.status === "PUBLISHED" || productsRequireReview !== null) && (
+          <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-bg)] p-4 text-xs text-[var(--seller-ink)]">
+            <div className="flex items-start gap-2.5">
+              <Info
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--seller-info-text)]"
+                aria-hidden="true"
+              />
+              <p className="leading-relaxed">
+                {isEditing && statusInfo?.status === "PUBLISHED"
+                  ? t("seller.publishedKeepLiveHint")
+                  : productsRequireReview
+                    ? t("seller.reviewRequiredHint")
+                    : t("seller.directPublishHint")}
+              </p>
+            </div>
+            {isEditing && statusInfo?.status === "PUBLISHED" && productSlug && (
+              <Link
+                href={`/products/${productSlug}`}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--seller-surface)] px-3 py-1.5 font-semibold text-[var(--seller-ink)] ring-1 ring-[var(--seller-border)] hover:bg-[var(--seller-accent)]"
+              >
+                <span>{t("seller.viewLiveLink")}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-wrap gap-3 pt-2">
           <Button
             type="submit"
@@ -461,15 +519,19 @@ export function ProductForm({ productId }: { productId?: string }) {
           >
             {isEditing ? t("seller.saveChangesBtn") : t("seller.saveDraftBtn")}
           </Button>
-          <Button
-            type="button"
-            variant="primary"
-            disabled={submitting || uploadingImage}
-            onClick={() => void saveProduct(true)}
-            className="bg-[var(--seller-ink)] text-white hover:opacity-90"
-          >
-            {t("seller.submitPublishBtn")}
-          </Button>
+          {!(isEditing && statusInfo?.status === "PUBLISHED") && (
+            <Button
+              type="button"
+              variant="primary"
+              disabled={submitting || uploadingImage}
+              onClick={() => void saveProduct(true)}
+              className="bg-[var(--seller-ink)] text-white hover:opacity-90"
+            >
+              {isEditing && statusInfo?.status === "PAUSED"
+                ? t("seller.resumeAction")
+                : t("seller.submitPublishBtn")}
+            </Button>
+          )}
         </div>
       </form>
     </div>

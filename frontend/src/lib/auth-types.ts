@@ -863,3 +863,13 @@ export interface CheckoutCreatedDto {
   checkoutUrl: string;
   txRef: string;
 }
+
+export interface PublicSettingsDto {
+  timezone: string;
+  salesDisplay: "EXACT" | "BAND";
+  weekStartsOn: "MON" | "SUN";
+  bandsMinor: number[];
+  minCountToShowRating: number;
+  deliveryMode: "SELLER" | "ADMIN";
+  productsRequireReview?: boolean;
+}

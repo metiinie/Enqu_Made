@@ -584,8 +584,28 @@ const enMessages = {
   "seller.inventoryFilterAll": "All listings",
   "seller.inventoryFilterLow": "Low / out of stock",
   "seller.inventoryFilterPublished": "Published",
-  "seller.inventoryFilterDraft": "Draft / pending",
+  "seller.inventoryFilterPending": "Pending review",
+  "seller.inventoryFilterDraft": "Draft / paused",
   "seller.productsFilterEmpty": "No listings match this filter.",
+  "seller.resumeAction": "Resume",
+  "seller.viewLiveLink": "View in shop",
+  "seller.browseMarketplaceLink": "Open marketplace",
+  "seller.reviewRequiredHint":
+    "Listing review is enabled: clicking Submit to publish sends your item to Pending Review until an admin approves it for the buyer page.",
+  "seller.directPublishHint":
+    "Direct publishing is enabled: clicking Submit to publish makes your item immediately visible on the buyer page.",
+  "seller.publishedKeepLiveHint":
+    "This item is currently published on the buyer page. Save changes to update details while keeping it live.",
+  "seller.pendingReviewQueueNotice":
+    "{count} listing(s) are in Pending Review and waiting for admin approval before appearing on the buyer page.",
+  "seller.submittedPublishedNotice":
+    "Product published! Your item is now live on the buyer marketplace.",
+  "seller.submittedPendingNotice":
+    "Product submitted for review. It is currently Pending Review and will appear on the buyer page once approved by an admin.",
+  "seller.submittedDraftNotice":
+    "Saved as a draft in your Studio only. Buyers cannot see drafts until you publish them.",
+  "seller.pendingReviewOverviewNotice":
+    "{count} listing(s) are pending admin review before appearing in the public shop.",
   "admin.opsQueuesHeading": "Operational Queues Requiring Action",
   "admin.gmvWaterfallTitle": "Marketplace Financial Summary (ETB)",
   "admin.orderStatusChartTitle": "Orders by Lifecycle Status",

@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { publicApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
+export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export const metadata: Metadata = {
@@ -37,11 +38,11 @@ export default async function ArtisansDirectoryPage({ searchParams }: ArtisansPa
 
   try {
     const [cats, locs, items] = await Promise.all([
-      publicApiFetch<CategoryItem[]>("/api/v1/categories", 60),
-      publicApiFetch<string[]>("/api/v1/catalogue/locations", 60),
+      publicApiFetch<CategoryItem[]>("/api/v1/categories", 0),
+      publicApiFetch<string[]>("/api/v1/catalogue/locations", 0),
       publicApiFetch<PublicArtisanSummaryDto[]>(
         `/api/v1/artisans${params.toString() ? `?${params.toString()}` : ""}`,
-        20
+        0
       ),
     ]);
     categories = cats;

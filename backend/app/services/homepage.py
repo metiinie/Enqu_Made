@@ -6,6 +6,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.core.cache import invalidate_public_cache
 from app.core.dates import coerce_utc, now_utc
 from app.core.exceptions import NotFoundError, ValidationAppError
 from app.models.catalogue import Category, Product
@@ -86,6 +87,7 @@ def create_homepage_feature(
         },
     )
     db.refresh(row)
+    invalidate_public_cache()
     return row
 
 
@@ -119,6 +121,7 @@ def update_homepage_feature(
     )
     db.flush()
     db.refresh(row)
+    invalidate_public_cache()
     return row
 
 
@@ -142,6 +145,7 @@ def delete_homepage_feature(
     )
     db.delete(row)
     db.flush()
+    invalidate_public_cache()
 
 
 def list_new_artisans(db: Session, *, limit: int = 8) -> list[SellerProfile]:

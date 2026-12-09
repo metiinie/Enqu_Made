@@ -407,6 +407,18 @@ def publish_seller_product(db: Session, *, product_id: str, seller: SellerProfil
         raise ValidationAppError("Add at least one product image before publishing.")
     _require_active_category(db, product.category_id)
 
+    if product.status == ProductStatus.PUBLISHED:
+        if seller.status != SellerStatus.APPROVED:
+            raise ForbiddenError(
+                "Only approved sellers can publish products.",
+                code="SELLER_NOT_APPROVED",
+            )
+        if product.published_at is None:
+            product.published_at = now_utc()
+            db.flush()
+        invalidate_public_cache()
+        return _load_seller_product(db, product.id, seller.id)
+
     target_status, set_published = _resolve_publish_status(db, seller)
     product.status = target_status
     product.status_reason = None
@@ -721,7 +733,10 @@ def list_public_products(
             Product.id.asc(),
         )
     else:
-        order_clauses = (Product.published_at.desc(), Product.id.asc())
+        order_clauses = (
+            sa.func.coalesce(Product.published_at, Product.created_at).desc(),
+            Product.id.asc(),
+        )
 
     stmt = (
         sort_stmt.options(

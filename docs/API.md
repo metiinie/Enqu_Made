@@ -62,7 +62,7 @@ Legend: **Auth** = `public`, `user` (any signed-in), `customer`, `seller` (appro
 |---|---|---|---|
 | `GET /health` | public | 0 | Liveness |
 | `GET /health/ready` | public | 0 | DB reachable, migrations at head |
-| `GET /settings/public` | public | 1 | Non-sensitive settings the UI needs (leaderboard display mode, week start, bands, week/time-zone labels) |
+| `GET /settings/public` | public | 1 | Non-sensitive settings the UI needs (leaderboard display mode, week start, bands, review count threshold, delivery mode, `productsRequireReview`) |
 
 ### Auth and account
 | Method & path | Auth | Phase | Notes |

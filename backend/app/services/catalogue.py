@@ -5,6 +5,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from app.core.cache import invalidate_public_cache
 from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError
 from app.core.slug import slugify
 from app.models.catalogue import Category, Product
@@ -84,6 +85,7 @@ def create_category(
         },
     )
     db.refresh(category)
+    invalidate_public_cache()
     return category
 
 
@@ -153,6 +155,7 @@ def update_category(
     )
     db.flush()
     db.refresh(category)
+    invalidate_public_cache()
     return category
 
 
@@ -188,6 +191,7 @@ def delete_category(
         metadata={"slug": category.slug, "mode": mode},
     )
     db.flush()
+    invalidate_public_cache()
 
 
 def reorder_categories(
@@ -219,4 +223,5 @@ def reorder_categories(
         metadata={"orderedIds": ordered_ids},
     )
     db.flush()
+    invalidate_public_cache()
     return list_all_categories(db)

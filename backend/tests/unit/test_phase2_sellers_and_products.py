@@ -461,3 +461,83 @@ def test_seller_cannot_read_or_modify_another_sellers_product_and_direct_publish
     assert client.post(f"/api/v1/seller/products/{prod_a_id}/publish").status_code == 404
     assert client.post(f"/api/v1/seller/products/{prod_a_id}/pause").status_code == 404
     assert client.delete(f"/api/v1/seller/products/{prod_a_id}").status_code == 404
+
+
+def test_published_jewellery_visibility_republish_idempotency_and_public_settings(
+    phase2_env: tuple[TestClient, sessionmaker[Session]],
+) -> None:
+    client, _ = phase2_env
+
+    # 1. Public settings expose productsRequireReview flag cleanly
+    pub_settings_initial = client.get("/api/v1/settings/public")
+    assert pub_settings_initial.status_code == 200
+    assert pub_settings_initial.json()["productsRequireReview"] is True
+
+    # 2. Admin disables product review so seller listings publish directly to buyer pages
+    _login(client, "admin@enkumade.et", "AdminPass!2026")
+    toggle = client.put(
+        "/api/v1/admin/settings/moderation.productsRequireReview",
+        json={"value": False},
+    )
+    assert toggle.status_code == 200
+    assert client.get("/api/v1/settings/public").json()["productsRequireReview"] is False
+    client.post("/api/v1/auth/logout")
+
+    # 3. Approved seller posts a Jewellery item -> immediately visible across buyer endpoints
+    _login(client, "seller@enkumade.et", "SellerPass!2026")
+    categories = client.get("/api/v1/categories").json()
+    jewellery_cat = next(c for c in categories if c["slug"] == "jewellery")
+    img = _upload_blob(
+        client,
+        purpose="product_image",
+        content_type="image/png",
+        data=VALID_PNG_BYTES,
+    )
+    created = client.post(
+        "/api/v1/seller/products",
+        json={
+            "title": "Axum Filigree Cross Necklace",
+            "categoryId": jewellery_cat["id"],
+            "description": "Hand-forged Ethiopian silver filigree cross pendant on braided cord.",
+            "priceMinor": 220_000,
+            "stock": 3,
+            "images": [{"url": img["publicUrl"], "alt": "Silver Cross", "position": 0}],
+            "submitForPublish": True,
+        },
+    )
+    assert created.status_code == 201
+    prod = created.json()
+    assert prod["status"] == "PUBLISHED"
+    prod_id = prod["id"]
+    prod_slug = prod["slug"]
+    client.post("/api/v1/auth/logout")
+
+    shop_jewellery = client.get("/api/v1/products?category=jewellery")
+    assert shop_jewellery.status_code == 200
+    assert any(item["id"] == prod_id for item in shop_jewellery.json()["items"])
+    assert client.get(f"/api/v1/products/{prod_slug}").status_code == 200
+    artisan_shop = client.get("/api/v1/artisans/selam-weaving-studio").json()
+    assert any(item["id"] == prod_id for item in artisan_shop["products"])
+    homepage_feed = client.get("/api/v1/homepage").json()
+    assert any(item["id"] == prod_id for item in homepage_feed["newArrivals"])
+
+    # 4. Re-enabling moderation keeps already-PUBLISHED items live on /publish and /resume
+    _login(client, "admin@enkumade.et", "AdminPass!2026")
+    client.put("/api/v1/admin/settings/moderation.productsRequireReview", json={"value": True})
+    client.post("/api/v1/auth/logout")
+
+    _login(client, "seller@enkumade.et", "SellerPass!2026")
+    still_published = client.post(f"/api/v1/seller/products/{prod_id}/publish")
+    assert still_published.status_code == 200
+    assert still_published.json()["status"] == "PUBLISHED"
+
+    paused = client.post(f"/api/v1/seller/products/{prod_id}/pause")
+    assert paused.status_code == 200
+    assert paused.json()["status"] == "PAUSED"
+
+    resumed = client.post(f"/api/v1/seller/products/{prod_id}/resume")
+    assert resumed.status_code == 200
+    assert resumed.json()["status"] == "PUBLISHED"
+    client.post("/api/v1/auth/logout")
+
+    assert client.get(f"/api/v1/products/{prod_slug}").status_code == 200
