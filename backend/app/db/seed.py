@@ -17,12 +17,15 @@ from datetime import timedelta
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from app.core.cache import invalidate_public_cache
 from app.core.dates import now_utc
 from app.core.money import multiply_minor
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models.catalogue import Category, Product, ProductImage
 from app.models.commerce import (
+    Cart,
+    CartItem,
     DeliveryZone,
     Order,
     OrderEvent,
@@ -30,6 +33,7 @@ from app.models.commerce import (
     Payment,
     Refund,
     Shipment,
+    WishlistItem,
 )
 from app.models.enums import (
     ItemStatus,
@@ -46,10 +50,29 @@ from app.models.enums import (
     ShipmentStatus,
     UserStatus,
 )
-from app.models.platform import Setting
-from app.models.seller import SellerProfile
-from app.models.trust import Review
-from app.models.user import Address, User
+from app.models.platform import (
+    AuditLog,
+    EmailOutbox,
+    HomepageFeature,
+    RateLimitCounter,
+    Setting,
+)
+from app.models.seller import (
+    Enquiry,
+    Payout,
+    PayoutItem,
+    SellerDocument,
+    SellerProfile,
+    seller_categories,
+)
+from app.models.trust import Review, SalesSummary, SellerBadge
+from app.models.user import (
+    Address,
+    EmailVerificationToken,
+    PasswordResetToken,
+    User,
+    UserSession,
+)
 from app.services.content import ensure_default_content_pages
 from app.services.rankings import rebuild_all_rankings_and_badges
 from app.services.settings import SETTING_SPECS, invalidate_settings_cache
@@ -928,6 +951,308 @@ def seed_full_marketplace(db: Session) -> dict[str, int]:
     }
 
 
+DEMO_MOCK_EMAILS: frozenset[str] = frozenset(
+    {
+        "seller@enkumade.et",
+        "customer@enkumade.et",
+        "harar-seller@enkumade.et",
+        "kechene-seller@enkumade.et",
+        "pending-seller@enkumade.et",
+    }
+)
+
+DEMO_MOCK_SELLER_SLUGS: frozenset[str] = frozenset(
+    {
+        "selam-weaving-studio",
+        "harar-mesob-collective",
+        "kechene-terra-studio",
+        "axum-filigree-workshop",
+    }
+)
+
+
+def purge_mock_data(
+    db: Session,
+    *,
+    purge_all_non_admin: bool = False,
+) -> dict[str, int]:
+    """Delete seeded demo/mock data while keeping Admin accounts and core bootstrap tables.
+
+    When `purge_all_non_admin=True`, resets the marketplace to a clean launch state by
+    removing all non-admin users, shops, listings, orders, reviews, payouts, enquiries,
+    and outbox entries while preserving `ADMIN` users, `Categories`, `Settings`,
+    `DeliveryZones`, `ContentPages`, and admin `AuditLog` entries.
+    """
+    if purge_all_non_admin:
+        target_users = list(db.scalars(sa.select(User).where(User.role != Role.ADMIN)).all())
+    else:
+        target_users = list(
+            db.scalars(
+                sa.select(User).where(
+                    User.role != Role.ADMIN,
+                    sa.or_(
+                        sa.func.lower(User.email).in_(DEMO_MOCK_EMAILS),
+                        sa.func.lower(User.email).like("livebuyer_%@example.com"),
+                        sa.func.lower(User.email).like("deleted-%@anonymised.enkumade.local"),
+                    ),
+                )
+            ).all()
+        )
+
+    target_user_ids = {u.id for u in target_users}
+    target_user_emails = {u.email.lower() for u in target_users}
+
+    if purge_all_non_admin:
+        target_seller_ids = set(db.scalars(sa.select(SellerProfile.id)).all())
+    else:
+        seller_filters: list[sa.ColumnElement[bool]] = [
+            SellerProfile.slug.in_(DEMO_MOCK_SELLER_SLUGS)
+        ]
+        if target_user_ids:
+            seller_filters.append(SellerProfile.user_id.in_(target_user_ids))
+        target_seller_ids = set(
+            db.scalars(sa.select(SellerProfile.id).where(sa.or_(*seller_filters))).all()
+        )
+
+    if purge_all_non_admin:
+        target_product_ids = set(db.scalars(sa.select(Product.id)).all())
+    elif target_seller_ids:
+        target_product_ids = set(
+            db.scalars(sa.select(Product.id).where(Product.seller_id.in_(target_seller_ids))).all()
+        )
+    else:
+        target_product_ids = set()
+
+    if purge_all_non_admin:
+        target_order_ids = set(db.scalars(sa.select(Order.id)).all())
+    else:
+        order_ids_set: set[str] = set()
+        if target_user_ids:
+            order_ids_set.update(
+                db.scalars(sa.select(Order.id).where(Order.customer_id.in_(target_user_ids))).all()
+            )
+        if target_seller_ids:
+            order_ids_set.update(
+                db.scalars(
+                    sa.select(OrderItem.order_id).where(OrderItem.seller_id.in_(target_seller_ids))
+                ).all()
+            )
+            order_ids_set.update(
+                db.scalars(
+                    sa.select(Shipment.order_id).where(Shipment.seller_id.in_(target_seller_ids))
+                ).all()
+            )
+        if target_product_ids:
+            order_ids_set.update(
+                db.scalars(
+                    sa.select(OrderItem.order_id).where(
+                        OrderItem.product_id.in_(target_product_ids)
+                    )
+                ).all()
+            )
+        order_ids_set.update(
+            db.scalars(sa.select(Order.id).where(Order.order_number.like("EM-%-SEED%"))).all()
+        )
+        target_order_ids = order_ids_set
+
+    is_pg = db.get_bind().dialect.name == "postgresql"
+
+    # 1. Homepage features referencing purged products/artisans
+    if purge_all_non_admin:
+        db.execute(sa.delete(HomepageFeature))
+    else:
+        ref_ids = target_product_ids | target_seller_ids
+        if ref_ids:
+            db.execute(sa.delete(HomepageFeature).where(HomepageFeature.ref_id.in_(ref_ids)))
+
+    # 2. Payout items & payouts
+    if purge_all_non_admin:
+        db.execute(sa.delete(PayoutItem))
+        db.execute(sa.delete(Payout))
+    else:
+        if target_order_ids:
+            order_item_ids_for_orders = set(
+                db.scalars(
+                    sa.select(OrderItem.id).where(OrderItem.order_id.in_(target_order_ids))
+                ).all()
+            )
+            shipment_ids_for_orders = set(
+                db.scalars(
+                    sa.select(Shipment.id).where(Shipment.order_id.in_(target_order_ids))
+                ).all()
+            )
+            if order_item_ids_for_orders:
+                db.execute(
+                    sa.delete(PayoutItem).where(
+                        PayoutItem.order_item_id.in_(order_item_ids_for_orders)
+                    )
+                )
+            if shipment_ids_for_orders:
+                db.execute(
+                    sa.delete(PayoutItem).where(PayoutItem.shipment_id.in_(shipment_ids_for_orders))
+                )
+        if target_seller_ids:
+            payout_ids = set(
+                db.scalars(
+                    sa.select(Payout.id).where(Payout.seller_id.in_(target_seller_ids))
+                ).all()
+            )
+            if payout_ids:
+                db.execute(sa.delete(PayoutItem).where(PayoutItem.payout_id.in_(payout_ids)))
+                db.execute(sa.delete(Payout).where(Payout.id.in_(payout_ids)))
+
+    # 3. Refunds & reviews
+    if purge_all_non_admin:
+        db.execute(sa.delete(Refund))
+        db.execute(sa.delete(Review))
+    else:
+        if target_order_ids:
+            db.execute(sa.delete(Refund).where(Refund.order_id.in_(target_order_ids)))
+        review_filters: list[sa.ColumnElement[bool]] = []
+        if target_order_ids:
+            oi_subq = sa.select(OrderItem.id).where(OrderItem.order_id.in_(target_order_ids))
+            review_filters.append(Review.order_item_id.in_(oi_subq))
+        if target_product_ids:
+            review_filters.append(Review.product_id.in_(target_product_ids))
+        if target_seller_ids:
+            review_filters.append(Review.seller_id.in_(target_seller_ids))
+        if target_user_ids:
+            review_filters.append(Review.customer_id.in_(target_user_ids))
+        if review_filters:
+            db.execute(sa.delete(Review).where(sa.or_(*review_filters)))
+
+    # 4. Order events, payments, order items, shipments, orders (respecting PG append-only trigger)
+    if target_order_ids:
+        if is_pg:
+            db.execute(
+                sa.text("ALTER TABLE order_events DISABLE TRIGGER trg_order_events_append_only")
+            )
+        try:
+            db.execute(sa.delete(OrderEvent).where(OrderEvent.order_id.in_(target_order_ids)))
+        finally:
+            if is_pg:
+                db.execute(
+                    sa.text("ALTER TABLE order_events ENABLE TRIGGER trg_order_events_append_only")
+                )
+        db.execute(sa.delete(Payment).where(Payment.order_id.in_(target_order_ids)))
+        db.execute(sa.delete(OrderItem).where(OrderItem.order_id.in_(target_order_ids)))
+        db.execute(sa.delete(Shipment).where(Shipment.order_id.in_(target_order_ids)))
+        db.execute(sa.delete(Order).where(Order.id.in_(target_order_ids)))
+
+    # 5. Enquiries, carts, wishlists
+    if purge_all_non_admin:
+        db.execute(sa.delete(Enquiry))
+        db.execute(sa.delete(CartItem))
+        db.execute(sa.delete(Cart))
+        db.execute(sa.delete(WishlistItem))
+    else:
+        enq_filters: list[sa.ColumnElement[bool]] = []
+        if target_seller_ids:
+            enq_filters.append(Enquiry.seller_id.in_(target_seller_ids))
+        if target_product_ids:
+            enq_filters.append(Enquiry.product_id.in_(target_product_ids))
+        if target_user_ids:
+            enq_filters.append(Enquiry.customer_id.in_(target_user_ids))
+        if enq_filters:
+            db.execute(sa.delete(Enquiry).where(sa.or_(*enq_filters)))
+
+        if target_product_ids:
+            db.execute(sa.delete(CartItem).where(CartItem.product_id.in_(target_product_ids)))
+            db.execute(
+                sa.delete(WishlistItem).where(WishlistItem.product_id.in_(target_product_ids))
+            )
+        if target_user_ids:
+            user_cart_ids = set(
+                db.scalars(sa.select(Cart.id).where(Cart.user_id.in_(target_user_ids))).all()
+            )
+            if user_cart_ids:
+                db.execute(sa.delete(CartItem).where(CartItem.cart_id.in_(user_cart_ids)))
+                db.execute(sa.delete(Cart).where(Cart.id.in_(user_cart_ids)))
+            db.execute(sa.delete(WishlistItem).where(WishlistItem.user_id.in_(target_user_ids)))
+
+    # 6. Product images & products
+    if target_product_ids:
+        db.execute(sa.delete(ProductImage).where(ProductImage.product_id.in_(target_product_ids)))
+        db.execute(sa.delete(Product).where(Product.id.in_(target_product_ids)))
+
+    # 7. Sales summaries, badges, seller documents, seller categories, seller profiles
+    if purge_all_non_admin:
+        db.execute(sa.delete(SalesSummary))
+        db.execute(sa.delete(SellerBadge))
+    elif target_seller_ids:
+        db.execute(sa.delete(SalesSummary).where(SalesSummary.seller_id.in_(target_seller_ids)))
+        db.execute(sa.delete(SellerBadge).where(SellerBadge.seller_id.in_(target_seller_ids)))
+
+    if target_seller_ids:
+        db.execute(sa.delete(SellerDocument).where(SellerDocument.seller_id.in_(target_seller_ids)))
+        db.execute(
+            sa.delete(seller_categories).where(seller_categories.c.seller_id.in_(target_seller_ids))
+        )
+        db.execute(sa.delete(SellerProfile).where(SellerProfile.id.in_(target_seller_ids)))
+
+    # 8. User tokens, sessions, addresses, email outbox, audit actor detach, and non-admin users
+    if purge_all_non_admin:
+        db.execute(sa.delete(EmailOutbox))
+        db.execute(sa.delete(RateLimitCounter))
+    elif target_user_emails:
+        db.execute(
+            sa.delete(EmailOutbox).where(
+                sa.func.lower(EmailOutbox.to_email).in_(target_user_emails)
+            )
+        )
+
+    if target_user_ids:
+        db.execute(sa.delete(Address).where(Address.user_id.in_(target_user_ids)))
+        db.execute(sa.delete(UserSession).where(UserSession.user_id.in_(target_user_ids)))
+        db.execute(
+            sa.delete(PasswordResetToken).where(PasswordResetToken.user_id.in_(target_user_ids))
+        )
+        db.execute(
+            sa.delete(EmailVerificationToken).where(
+                EmailVerificationToken.user_id.in_(target_user_ids)
+            )
+        )
+        has_user_audits = db.scalar(
+            sa.select(sa.func.count())
+            .select_from(AuditLog)
+            .where(AuditLog.actor_id.in_(target_user_ids))
+        )
+        if has_user_audits:
+            if is_pg:
+                db.execute(
+                    sa.text("ALTER TABLE audit_logs DISABLE TRIGGER trg_audit_logs_append_only")
+                )
+            try:
+                db.execute(
+                    sa.update(AuditLog)
+                    .where(AuditLog.actor_id.in_(target_user_ids))
+                    .values(actor_id=None)
+                )
+            finally:
+                if is_pg:
+                    db.execute(
+                        sa.text("ALTER TABLE audit_logs ENABLE TRIGGER trg_audit_logs_append_only")
+                    )
+        db.execute(
+            sa.delete(User).where(
+                User.id.in_(target_user_ids),
+                User.role != Role.ADMIN,
+            )
+        )
+
+    db.flush()
+    rebuild_all_rankings_and_badges(db)
+    invalidate_public_cache()
+    db.commit()
+
+    return {
+        "purged_users": len(target_user_ids),
+        "purged_sellers": len(target_seller_ids),
+        "purged_products": len(target_product_ids),
+        "purged_orders": len(target_order_ids),
+    }
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Seed Enku Made database.")
     parser.add_argument(
@@ -945,6 +1270,16 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="Alias for --demo.",
     )
+    parser.add_argument(
+        "--purge-mock",
+        action="store_true",
+        help="Delete seeded demo/mock accounts, studios, products, and orders.",
+    )
+    parser.add_argument(
+        "--reset-to-bootstrap",
+        action="store_true",
+        help="Delete all non-admin accounts, listings, and orders; keep admin and core config.",
+    )
     args = parser.parse_args(argv if argv is not None else sys.argv[1:])
     app_env = os.getenv("APP_ENV", "development").strip().lower()
     if app_env == "production" and (args.demo or args.full):
@@ -953,13 +1288,22 @@ def main(argv: list[str] | None = None) -> None:
         )
 
     with SessionLocal() as db:
-        if args.admin or (app_env == "production" and not (args.demo or args.full)):
-            summary = seed_phase1(db, admin_only=True)
-        else:
+        if args.reset_to_bootstrap:
+            purge_summary = purge_mock_data(db, purge_all_non_admin=True)
+            boot_summary = seed_phase1(db, admin_only=True)
+            summary = purge_summary | boot_summary
+        elif args.purge_mock:
+            purge_summary = purge_mock_data(db, purge_all_non_admin=False)
+            boot_summary = seed_phase1(db, admin_only=True)
+            summary = purge_summary | boot_summary
+        elif args.demo or args.full:
             base_summary = seed_phase1(db, admin_only=False)
             discovery_summary = seed_discovery_sample(db)
             full_summary = seed_full_marketplace(db)
             summary = base_summary | discovery_summary | full_summary
+        else:
+            # Safe default: bootstrap admin, categories, settings, zones, and policy pages only.
+            summary = seed_phase1(db, admin_only=True)
     print(f"Seed complete: {summary}")
 
 

@@ -81,9 +81,10 @@ Have your external provider keys ready (for full production mode):
    | `BACKEND_URL` | `https://enqu-made.onrender.com` *(match your Render service URL)* |
    | `ADMIN_SEED_EMAIL` | `admin@enkumade.et` *(or your own admin email)* |
    | `ADMIN_SEED_PASSWORD` | *(Strong non-default admin password — required in production)* |
-   | `PAYMENT_PROVIDER` | `chapa` |
-   | `PAYMENT_PROVIDER_SECRET` | *(Your Chapa secret key)* |
-   | `PAYMENT_WEBHOOK_SECRET` | *(Your Chapa webhook secret)* |
+   | `PAYMENT_PROVIDER` | `mock` *(switch to `chapa` once Chapa keys are ready)* |
+   | `ALLOW_MOCK_PAYMENT_IN_PRODUCTION` | `true` *(set `false` when switching `PAYMENT_PROVIDER=chapa`)* |
+   | `PAYMENT_PROVIDER_SECRET` | *(Leave blank while `PAYMENT_PROVIDER=mock`; required for `chapa`)* |
+   | `PAYMENT_WEBHOOK_SECRET` | *(Leave blank while `PAYMENT_PROVIDER=mock`; required for `chapa`)* |
    | `MAIL_PROVIDER` | `resend` |
    | `RESEND_API_KEY` | *(Your Resend API key)* |
    | `MAIL_FROM` | `noreply@yourdomain.com` |

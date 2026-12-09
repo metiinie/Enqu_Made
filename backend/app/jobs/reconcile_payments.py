@@ -13,7 +13,7 @@ from app.jobs import run_with_advisory_lock
 from app.models.commerce import Order, Payment
 from app.models.enums import OrderStatus, PaymentStatus
 from app.providers.mail import get_mailer
-from app.providers.payments import get_payment_provider_by_name
+from app.providers.payments import get_payment_provider_by_name, mock_payment_provider
 from app.services.payments import confirm_payment
 
 logger = logging.getLogger("app.jobs.reconcile_payments")
@@ -41,15 +41,26 @@ def _reconcile_pending(db: Session) -> int:
         .scalars()
         .all()
     )
-    tx_refs_and_providers = [(pay.tx_ref, pay.provider) for pay in rows]
+    payment_snapshots = [
+        (pay.tx_ref, pay.provider, pay.order_id, pay.amount_minor, pay.currency, pay.provider_ref)
+        for pay in rows
+    ]
     mailer = get_mailer()
     processed = 0
-    for tx_ref, provider_name in tx_refs_and_providers:
+    for tx_ref, provider_name, order_id, amount_minor, currency, provider_ref in payment_snapshots:
         persisted_terminal_error = False
         try:
             with db.begin_nested():
                 try:
                     provider = get_payment_provider_by_name(provider_name)
+                    if provider is mock_payment_provider:
+                        mock_payment_provider.ensure_pending_record(
+                            tx_ref,
+                            order_id=order_id,
+                            amount_minor=amount_minor,
+                            currency=currency,
+                            provider_ref=provider_ref,
+                        )
                     confirm_payment(db, tx_ref=tx_ref, provider=provider, mailer=mailer)
                 except AppError as exc:
                     if not exc.persist_changes:

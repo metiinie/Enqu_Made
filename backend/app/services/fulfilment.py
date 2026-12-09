@@ -35,6 +35,7 @@ from app.models.enums import (
     ShipmentStatus,
 )
 from app.models.seller import Enquiry, Payout, SellerProfile
+from app.models.user import User
 from app.providers.mail.types import Mailer
 from app.providers.payments import get_payment_provider_by_name
 from app.providers.payments.types import PaymentProvider
@@ -1038,12 +1039,25 @@ def list_admin_orders(
     if status is not None:
         filters.append(Order.status == status)
     if q and q.strip():
-        like_pat = f"%{q.strip()}%"
-        filters.append(Order.order_number.ilike(like_pat))
+        pattern = f"%{q.strip().lower()}%"
+        filters.append(
+            sa.or_(
+                sa.func.lower(Order.order_number).like(pattern),
+                sa.func.lower(User.name).like(pattern),
+                sa.func.lower(User.email).like(pattern),
+            )
+        )
 
-    total = int(db.execute(sa.select(sa.func.count(Order.id)).where(*filters)).scalar_one())
+    total = int(
+        db.execute(
+            sa.select(sa.func.count(Order.id))
+            .join(User, Order.customer_id == User.id)
+            .where(*filters)
+        ).scalar_one()
+    )
     stmt = (
         sa.select(Order)
+        .join(User, Order.customer_id == User.id)
         .options(joinedload(Order.customer), selectinload(Order.items), selectinload(Order.refunds))
         .where(*filters)
         .order_by(Order.placed_at.desc(), Order.id.asc())

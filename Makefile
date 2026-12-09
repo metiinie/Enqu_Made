@@ -1,4 +1,4 @@
-.PHONY: up down migrate seed check e2e dev-backend dev-frontend
+.PHONY: up down migrate seed seed-demo check e2e dev-backend dev-frontend
 
 up:
 	docker compose up -d
@@ -10,6 +10,9 @@ migrate:
 	cd backend && uv run alembic upgrade head
 
 seed:
+	cd backend && uv run python -m app.db.seed --admin
+
+seed-demo:
 	cd backend && uv run python -m app.db.seed --demo
 
 check:

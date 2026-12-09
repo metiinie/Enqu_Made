@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { CheckCircle2, Trash2, Upload } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
 import type {
   CategoryItem,
@@ -16,6 +17,7 @@ import type {
 } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
 import { resolveUploadContentType, uploadSignedFile } from "@/lib/uploads";
+import { cn } from "@/lib/utils";
 
 const sellerApplySchema = z.object({
   shopName: z.string().trim().min(2, "Shop name must be at least 2 characters.").max(160),
@@ -99,6 +101,12 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
         }
         if (appResult?.application) {
           setExisting(appResult.application);
+          if (
+            appResult.application.status === "APPROVED" &&
+            typeof window !== "undefined"
+          ) {
+            window.dispatchEvent(new Event("enku:auth-updated"));
+          }
           setSelectedCategories(appResult.application.categories.map((c) => c.id));
           reset({
             shopName: appResult.application.shopName,
@@ -212,6 +220,9 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
       setDocError(null);
       setCategoryError(null);
       setSubmitted(true);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("enku:auth-updated"));
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to submit application.");
     }
@@ -221,9 +232,22 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
     return <div className="h-40 animate-pulse rounded-2xl bg-[var(--sand)]" aria-busy="true" />;
   }
 
+  if (existing?.status === "APPROVED") {
+    return (
+      <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-6 sm:p-8 space-y-4">
+        <p className="text-sm font-medium text-[var(--green-strong)]">
+          {t("sellerApply.alreadyApproved")} ({existing.shopName})
+        </p>
+        <Link href="/seller" className={cn(buttonVariants({ variant: "primary" }))}>
+          {t("nav.sellerDashboard")}
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      {existing?.status === "PENDING" && (
+      {!submitted && existing?.status === "PENDING" && (
         <div
           role="status"
           className="rounded-xl border border-[var(--gold)] bg-[var(--gold)]/20 p-4 text-sm font-medium text-[var(--charcoal)]"

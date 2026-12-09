@@ -9,6 +9,7 @@ from app.core.errors import ForbiddenError, NotFoundError
 from app.core.rate_limit import rate_limit
 from app.db.session import get_db
 from app.models.commerce import Payment
+from app.models.enums import PaymentStatus
 from app.models.user import User
 from app.providers.mail import Mailer, get_mailer
 from app.providers.payments import (
@@ -102,15 +103,28 @@ def verify_checkout_payment(
     payment_provider: PaymentProvider = Depends(get_payment_provider),
     mailer: Mailer = Depends(get_mailer),
 ) -> OrderDetailResponse:
+    cleaned_tx = payload.tx_ref.strip()
     payment = db.execute(
-        sa.select(Payment).where(Payment.tx_ref == payload.tx_ref.strip())
+        sa.select(Payment).where(Payment.tx_ref == cleaned_tx)
     ).scalar_one_or_none()
     if payment is None:
         raise NotFoundError("Payment reference not found.")
     assert_owns(payment.order.customer_id, user.id, "order")
+    if (
+        payment.provider == "mock"
+        and payment_provider is mock_payment_provider
+        and payment.status in {PaymentStatus.INITIATED, PaymentStatus.PENDING}
+    ):
+        mock_payment_provider.ensure_pending_record(
+            payment.tx_ref,
+            order_id=payment.order_id,
+            amount_minor=payment.amount_minor,
+            currency=payment.currency,
+            provider_ref=payment.provider_ref,
+        )
     return payments_service.confirm_payment(
         db,
-        tx_ref=payload.tx_ref,
+        tx_ref=cleaned_tx,
         provider=payment_provider,
         mailer=mailer,
     )
@@ -124,25 +138,33 @@ def simulate_mock_payment(
     mailer: Mailer = Depends(get_mailer),
 ) -> OrderDetailResponse:
     settings = get_settings()
+    is_prod = settings.app_env.strip().lower() == "production"
     if (
-        settings.app_env.strip().lower() == "production"
-        or settings.payment_provider.strip().lower() != "mock"
-    ):
+        is_prod and not settings.allow_mock_payment_in_production
+    ) or settings.payment_provider.strip().lower() != "mock":
         raise ForbiddenError("Mock payment simulation is disabled.")
+    cleaned_tx = payload.tx_ref.strip()
     payment = db.execute(
-        sa.select(Payment).where(Payment.tx_ref == payload.tx_ref.strip())
+        sa.select(Payment).where(Payment.tx_ref == cleaned_tx)
     ).scalar_one_or_none()
     if payment is None:
         raise NotFoundError("Payment reference not found.")
     assert_owns(payment.order.customer_id, user.id, "order")
 
+    mock_payment_provider.ensure_pending_record(
+        cleaned_tx,
+        order_id=payment.order_id,
+        amount_minor=payment.amount_minor,
+        currency=payment.currency,
+        provider_ref=payment.provider_ref,
+    )
     mock_payment_provider.set_mock_outcome(
-        payload.tx_ref.strip(),
+        cleaned_tx,
         status=payload.outcome,
     )
     return payments_service.confirm_payment(
         db,
-        tx_ref=payload.tx_ref,
+        tx_ref=cleaned_tx,
         provider=mock_payment_provider,
         mailer=mailer,
     )

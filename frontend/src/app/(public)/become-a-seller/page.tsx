@@ -8,11 +8,13 @@ import { t } from "@/lib/i18n";
 import { getServerSessionUser, publicApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
+export const dynamic = "force-dynamic";
+
 export default async function BecomeASellerPage() {
   const user = await getServerSessionUser();
   let categories: CategoryItem[] = [];
   try {
-    categories = await publicApiFetch<CategoryItem[]>("/api/v1/categories", 60);
+    categories = await publicApiFetch<CategoryItem[]>("/api/v1/categories", 0);
   } catch {
     categories = [];
   }

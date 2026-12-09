@@ -41,7 +41,9 @@ services:
       - key: ADMIN_SEED_PASSWORD
         sync: false # Required before running `python -m app.db.seed --admin`
       - key: PAYMENT_PROVIDER
-        value: chapa
+        value: mock # Switch to 'chapa' and set ALLOW_MOCK_PAYMENT_IN_PRODUCTION=false when Chapa credentials are integrated
+      - key: ALLOW_MOCK_PAYMENT_IN_PRODUCTION
+        value: "true"
       - key: PAYMENT_PROVIDER_SECRET
         sync: false
       - key: PAYMENT_WEBHOOK_SECRET

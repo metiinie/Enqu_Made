@@ -67,6 +67,27 @@ class MockPaymentProvider:
             provider_ref=provider_ref,
         )
 
+    def ensure_pending_record(
+        self,
+        tx_ref: str,
+        *,
+        order_id: str,
+        amount_minor: int,
+        currency: str = "ETB",
+        provider_ref: str | None = None,
+    ) -> None:
+        """Hydrate an in-memory PENDING record from DB Payment after a process restart."""
+        with self._lock:
+            if tx_ref not in self._records:
+                self._records[tx_ref] = MockPaymentRecord(
+                    tx_ref=tx_ref,
+                    order_id=order_id,
+                    amount_minor=amount_minor,
+                    currency=currency,
+                    status="PENDING",
+                    provider_ref=provider_ref or f"mock_ref_{tx_ref}",
+                )
+
     def set_mock_outcome(
         self,
         tx_ref: str,

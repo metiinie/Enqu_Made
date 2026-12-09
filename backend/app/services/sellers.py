@@ -314,18 +314,28 @@ def list_sellers_for_admin(
     filters: list[sa.ColumnElement[bool]] = []
     if status is not None:
         filters.append(SellerProfile.status == status)
-    if q:
+    if q and q.strip():
         pattern = f"%{q.strip().lower()}%"
         filters.append(
             sa.or_(
                 sa.func.lower(SellerProfile.shop_name).like(pattern),
+                sa.func.lower(SellerProfile.slug).like(pattern),
                 sa.func.lower(SellerProfile.city).like(pattern),
+                sa.func.lower(User.name).like(pattern),
+                sa.func.lower(User.email).like(pattern),
             )
         )
 
-    total = int(db.execute(sa.select(sa.func.count(SellerProfile.id)).where(*filters)).scalar_one())
+    total = int(
+        db.execute(
+            sa.select(sa.func.count(SellerProfile.id))
+            .join(User, SellerProfile.user_id == User.id)
+            .where(*filters)
+        ).scalar_one()
+    )
     stmt = (
         sa.select(SellerProfile)
+        .join(User, SellerProfile.user_id == User.id)
         .options(
             joinedload(SellerProfile.user),
             selectinload(SellerProfile.categories),
@@ -456,6 +466,10 @@ def decide_seller_application(
         },
     )
     db.flush()
+    if data.decision in {"APPROVE", "SUSPEND", "REINSTATE"}:
+        from app.services.rankings import recompute_on_seller_change
+
+        recompute_on_seller_change(db, seller.id)
     invalidate_public_cache()
     return seller
 

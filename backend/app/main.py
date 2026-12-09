@@ -59,8 +59,11 @@ def validate_production_config(settings: AppSettings) -> None:
     if not settings.encryption_key or len(settings.encryption_key.strip()) < 16:
         raise RuntimeError("ENCRYPTION_KEY must be configured (>=16 chars) in production.")
     pay_name = settings.payment_provider.strip().lower()
-    if pay_name == "mock":
-        raise RuntimeError("PAYMENT_PROVIDER cannot be 'mock' in production.")
+    if pay_name == "mock" and not settings.allow_mock_payment_in_production:
+        raise RuntimeError(
+            "PAYMENT_PROVIDER cannot be 'mock' in production unless "
+            "ALLOW_MOCK_PAYMENT_IN_PRODUCTION=true."
+        )
     if pay_name == "chapa" and (
         not settings.payment_provider_secret.strip() or not settings.payment_webhook_secret.strip()
     ):

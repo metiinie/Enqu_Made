@@ -487,18 +487,30 @@ def list_products_for_admin(
     filters: list[sa.ColumnElement[bool]] = [Product.deleted_at.is_(None)]
     if status is not None:
         filters.append(Product.status == status)
-    if q:
+    if q and q.strip():
         pattern = f"%{q.strip().lower()}%"
         filters.append(
             sa.or_(
                 sa.func.lower(Product.title).like(pattern),
                 sa.func.lower(Product.description).like(pattern),
+                sa.func.lower(Product.slug).like(pattern),
+                sa.func.lower(SellerProfile.shop_name).like(pattern),
+                sa.func.lower(Category.name).like(pattern),
             )
         )
 
-    total = int(db.execute(sa.select(sa.func.count(Product.id)).where(*filters)).scalar_one())
+    total = int(
+        db.execute(
+            sa.select(sa.func.count(Product.id))
+            .join(SellerProfile, Product.seller_id == SellerProfile.id)
+            .join(Category, Product.category_id == Category.id)
+            .where(*filters)
+        ).scalar_one()
+    )
     stmt = (
         sa.select(Product)
+        .join(SellerProfile, Product.seller_id == SellerProfile.id)
+        .join(Category, Product.category_id == Category.id)
         .options(
             joinedload(Product.category),
             joinedload(Product.seller),

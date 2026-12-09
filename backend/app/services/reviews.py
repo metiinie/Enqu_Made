@@ -16,6 +16,7 @@ from datetime import timedelta
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.cache import invalidate_public_cache
 from app.core.dates import coerce_utc, now_utc
 from app.core.exceptions import (
     ConflictError,
@@ -281,6 +282,7 @@ def reply_to_review_as_seller(
         payload={"reviewId": review.id, "sellerId": seller.id},
     )
     db.flush()
+    invalidate_public_cache()
     return to_public_review_item(review)
 
 

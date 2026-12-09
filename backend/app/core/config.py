@@ -48,6 +48,7 @@ class AppSettings(BaseSettings):
     resend_api_key: str = ""
     mail_from: str = "noreply@enkumade.et"
     payment_provider: str = "mock"
+    allow_mock_payment_in_production: bool = False
     payment_provider_secret: str = ""
     payment_webhook_secret: str = ""
     sentry_dsn: str = ""

@@ -191,7 +191,12 @@ export function SiteHeader() {
           aria-label={t("nav.primaryAria")}
           className="hidden items-center justify-center gap-7 border-t border-[var(--sand)]/80 py-2 md:flex"
         >
-          {primaryLinks.map((item) => {
+          {primaryLinks
+            .filter(
+              (item) =>
+                !((user?.role === "SELLER" || user?.role === "ADMIN") && item.href === "/become-a-seller")
+            )
+            .map((item) => {
             const activePath = pendingNavHref ?? pathname;
             const isActive = activePath === item.href || activePath.startsWith(`${item.href}/`);
             return (
@@ -261,7 +266,13 @@ export function SiteHeader() {
               </p>
               <ul className="mt-1 flex flex-col gap-0.5">
                 {primaryLinks
-                  .filter((item) => !(user?.role === "SELLER" && item.href === "/become-a-seller"))
+                  .filter(
+                    (item) =>
+                      !(
+                        (user?.role === "SELLER" || user?.role === "ADMIN") &&
+                        item.href === "/become-a-seller"
+                      )
+                  )
                   .map((item) => {
                     const isActive =
                       pathname === item.href || pathname.startsWith(`${item.href}/`);

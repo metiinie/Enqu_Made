@@ -99,6 +99,10 @@ def update_user_status(
         },
     )
     db.flush()
+    if user.seller_profile is not None:
+        from app.services.rankings import recompute_on_seller_change
+
+        recompute_on_seller_change(db, user.seller_profile.id)
     db.refresh(user)
     return user
 
@@ -205,6 +209,10 @@ def anonymise_and_deactivate_account(
         details={"anonymised": True},
     )
     db.flush()
+    if user.seller_profile is not None:
+        from app.services.rankings import recompute_on_seller_change
+
+        recompute_on_seller_change(db, user.seller_profile.id)
 
 
 def update_own_profile(

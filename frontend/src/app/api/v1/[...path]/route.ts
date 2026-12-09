@@ -121,7 +121,11 @@ async function handleProxy(
   if (
     hasBody &&
     upstream.ok &&
-    (path[0] === "seller" || path[0] === "admin" || path[0] === "sellers")
+    (path[0] === "seller" ||
+      path[0] === "admin" ||
+      path[0] === "sellers" ||
+      path[0] === "reviews" ||
+      path[0] === "checkout")
   ) {
     try {
       revalidateTag("public-catalogue");
@@ -131,6 +135,8 @@ async function handleProxy(
       revalidatePath("/artisans/[slug]", "page");
       revalidatePath("/products/[slug]", "page");
       revalidatePath("/leaderboard");
+      revalidatePath("/become-a-seller");
+      revalidatePath("/policies/[slug]", "page");
     } catch {
       // Ignore outside Next.js server request context (e.g. unit tests)
     }
