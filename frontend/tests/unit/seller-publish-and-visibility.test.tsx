@@ -274,9 +274,10 @@ describe("Seller product publishing UX and uncached buyer catalogue pages", () =
       expect(resumeCall).toBeDefined();
     });
 
-    expect(await screen.findByRole("link", { name: /View in shop/i })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /View in shop/i }).getAttribute("href")).toBe(
-      "/products/hammered-silver-bangle"
-    );
+    const viewLinks = await screen.findAllByRole("link", { name: /View in shop/i });
+    expect(viewLinks).toHaveLength(2);
+    expect(
+      viewLinks.every((link) => link.getAttribute("href") === "/products/hammered-silver-bangle")
+    ).toBe(true);
   });
 });
