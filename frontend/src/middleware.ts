@@ -22,7 +22,6 @@ export async function middleware(request: NextRequest) {
 
   let user: AuthUser | null = null;
   let authRejected = false;
-  let upstreamUnavailable = false;
   const candidates = getApiBaseCandidates();
 
   for (let attempt = 0; attempt <= 1; attempt++) {
@@ -39,23 +38,18 @@ export async function middleware(request: NextRequest) {
         if (res.ok) {
           user = (await res.json()) as AuthUser;
           authRejected = false;
-          upstreamUnavailable = false;
           break;
         }
         if (res.status === 401 || res.status === 403) {
           authRejected = true;
-          upstreamUnavailable = false;
           break;
         }
         if (res.status === 502 || res.status === 503 || res.status === 504) {
-          upstreamUnavailable = true;
           shouldRetry = attempt === 0;
           break;
         }
-        upstreamUnavailable = res.status >= 500;
         break;
       } catch {
-        upstreamUnavailable = true;
         shouldRetry = attempt === 0;
       }
     }
@@ -66,18 +60,14 @@ export async function middleware(request: NextRequest) {
     await new Promise((resolve) => setTimeout(resolve, 450));
   }
 
-  // Never destroy a valid session cookie during transient upstream 5xx / cold starts;
-  // allow the SSR route to retry via `serverApiFetch` or show a recoverable retry screen.
-  if (!user && upstreamUnavailable && !authRejected) {
-    return NextResponse.next();
-  }
-
   const decision = evaluateRouteAccess(pathname, user);
   if (!decision.allowed) {
     const targetRedirect = !user
       ? `/login?next=${encodeURIComponent(fullTarget)}`
       : decision.redirectTo;
     const response = NextResponse.redirect(new URL(targetRedirect, request.url));
+    // Never destroy a valid session cookie during transient upstream 5xx / network errors;
+    // only delete `enku_session` when the backend explicitly rejects it (401/403).
     if (!user && authRejected) {
       response.cookies.delete(SESSION_COOKIE_NAME);
     }

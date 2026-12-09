@@ -114,7 +114,7 @@ describe("Middleware Render cold-start resilience and role access control", () =
     expect(res.headers.get("set-cookie") ?? "").not.toContain("Max-Age=0");
   });
 
-  it("preserves enku_session cookie when upstream stays 503 during Render wake-up instead of logging user out", async () => {
+  it("fails closed on persistent 503 during Render wake-up while preserving enku_session cookie", async () => {
     const fetchSpy = vi.fn().mockResolvedValue(new Response("Service Unavailable", { status: 503 }));
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
 
@@ -123,7 +123,11 @@ describe("Middleware Render cold-start resilience and role access control", () =
     });
     const res = await middleware(req);
 
-    expect(res.headers.get("location")).toBeNull();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(
+      "https://enqu-made.vercel.app/login?next=%2Fadmin%2Forders"
+    );
     expect(res.headers.get("set-cookie") ?? "").not.toContain("enku_session=;");
     expect(res.headers.get("set-cookie") ?? "").not.toContain("Max-Age=0");
   });
