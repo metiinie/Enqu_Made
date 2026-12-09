@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowUpRight, Camera, CheckCircle2, MapPin, Sparkles, Store, Upload } from "lucide-react";
 
 import { Badge, Meter } from "@/components/stageshow/kit";
@@ -14,6 +15,7 @@ import { uploadSignedFile } from "@/lib/uploads";
 import { cn } from "@/lib/utils";
 
 export function ShopProfileEditor() {
+  const router = useRouter();
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -78,6 +80,13 @@ export function ShopProfileEditor() {
     setError(null);
     try {
       const uploaded = await uploadSignedFile(file, "shop_image");
+      if (!uploaded.publicUrl) {
+        throw new ApiError(
+          500,
+          "UPLOAD_FAILED",
+          "Image upload completed without a public image URL."
+        );
+      }
       if (field === "profile") setProfileImageUrl(uploaded.publicUrl);
       else setCoverImageUrl(uploaded.publicUrl);
     } catch (err) {
@@ -115,6 +124,7 @@ export function ShopProfileEditor() {
         }),
       });
       setSavedNotice(true);
+      router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to save shop profile.");
     } finally {

@@ -335,12 +335,100 @@ def _apply_shipment_timestamps(shipment: Shipment, new_status: ShipmentStatus) -
         shipment.cancelled_at = now
 
 
-def _seller_delivery_fee_earned(shipment: Shipment | None) -> int:
+def compute_order_delivered_shipment_net_fees(
+    shipments: list[Shipment],
+    total_processed_delivery_refund_minor: int,
+) -> dict[str, int]:
+    """Compute net payable `SELLER` delivery fees per `DELIVERED` shipment on an order.
+
+    Cancelled shipments' fees absorb `DELIVERY_FEE` refunds first; only any remaining
+    delivery-fee refund above cancelled shipment fees reduces `DELIVERED` shipment fees.
+    """
+    ordered = sorted(shipments, key=lambda s: (coerce_utc(s.created_at), s.id))
+    cancelled_fee_total = sum(s.fee_minor for s in ordered if s.status == ShipmentStatus.CANCELLED)
+    excess_refund = max(0, total_processed_delivery_refund_minor - cancelled_fee_total)
+    delivered = [
+        s for s in ordered if s.method == "SELLER" and s.status == ShipmentStatus.DELIVERED
+    ]
+    delivered_fee_total = sum(s.fee_minor for s in delivered)
+
+    net_by_shipment: dict[str, int] = {}
+    if excess_refund <= 0 or delivered_fee_total <= 0:
+        for s in delivered:
+            net_by_shipment[s.id] = s.fee_minor
+        return net_by_shipment
+
+    remaining_deduction = min(delivered_fee_total, excess_refund)
+    remaining_fee_pool = delivered_fee_total
+    for s in delivered:
+        if remaining_fee_pool <= 0 or remaining_deduction <= 0:
+            deducted = 0
+        else:
+            deducted = min(
+                s.fee_minor,
+                (remaining_deduction * s.fee_minor + (remaining_fee_pool // 2))
+                // remaining_fee_pool,
+            )
+        net_by_shipment[s.id] = max(0, s.fee_minor - deducted)
+        remaining_deduction -= deducted
+        remaining_fee_pool -= s.fee_minor
+    return net_by_shipment
+
+
+def compute_delivered_shipment_net_fees(
+    db: Session,
+    order_ids: list[str],
+) -> dict[str, int]:
+    """Batch-compute net payable `SELLER` delivery fees keyed by `shipment_id`."""
+    if not order_ids:
+        return {}
+    unique_ids = list(set(order_ids))
+    all_shipments = list(
+        db.execute(sa.select(Shipment).where(Shipment.order_id.in_(unique_ids))).scalars().all()
+    )
+    deliv_refunds = db.execute(
+        sa.select(Refund.order_id, sa.func.coalesce(sa.func.sum(Refund.amount_minor), 0))
+        .where(
+            Refund.order_id.in_(unique_ids),
+            Refund.kind == RefundKind.DELIVERY_FEE,
+            Refund.status == RefundStatus.PROCESSED,
+        )
+        .group_by(Refund.order_id)
+    ).all()
+    refunded_by_order = {str(oid): int(amt) for oid, amt in deliv_refunds}
+
+    by_order: dict[str, list[Shipment]] = {}
+    for ship in all_shipments:
+        by_order.setdefault(ship.order_id, []).append(ship)
+
+    result: dict[str, int] = {}
+    for oid, ships in by_order.items():
+        result.update(
+            compute_order_delivered_shipment_net_fees(ships, refunded_by_order.get(oid, 0))
+        )
+    return result
+
+
+def _seller_delivery_fee_earned(
+    shipment: Shipment | None,
+    order: Order | None = None,
+) -> int:
     if (
         shipment is not None
         and shipment.method == "SELLER"
         and shipment.status == ShipmentStatus.DELIVERED
     ):
+        if order is not None and order.refunds:
+            processed_deliv_refund = sum(
+                r.amount_minor
+                for r in order.refunds
+                if r.kind == RefundKind.DELIVERY_FEE and r.status == RefundStatus.PROCESSED
+            )
+            net_map = compute_order_delivered_shipment_net_fees(
+                list(order.shipments),
+                processed_deliv_refund,
+            )
+            return net_map.get(shipment.id, shipment.fee_minor)
         return shipment.fee_minor
     return 0
 
@@ -846,6 +934,7 @@ def expire_unaccepted_shipments(
             )
         )
         recompute_order_completion_status(order)
+        notify_seller_sales_changed(db, shipment.seller_id)
 
         enqueue_email(
             db,
@@ -888,7 +977,7 @@ def _build_seller_order_detail(order: Order, seller_id: str) -> SellerOrderDetai
     fees = sum(i.platform_fee_minor for i in seller_items)
 
     shipment = next((s for s in order.shipments if s.seller_id == seller_id), None)
-    deliv_earned = _seller_delivery_fee_earned(shipment)
+    deliv_earned = _seller_delivery_fee_earned(shipment, order)
     net = max(0, (gross - refunded) - fees) + deliv_earned
 
     seller_refunds = [
@@ -942,6 +1031,7 @@ def list_seller_orders(
         .options(
             selectinload(Order.items).joinedload(OrderItem.seller),
             selectinload(Order.shipments),
+            selectinload(Order.refunds),
         )
         .where(
             Order.id.in_(subq),
@@ -959,7 +1049,7 @@ def list_seller_orders(
         refunded = sum(i.refunded_minor for i in seller_items)
         fees = sum(i.platform_fee_minor for i in seller_items)
         shipment = next((s for s in order.shipments if s.seller_id == seller_id), None)
-        deliv_earned = _seller_delivery_fee_earned(shipment)
+        deliv_earned = _seller_delivery_fee_earned(shipment, order)
         results.append(
             SellerOrderSummaryResponse(
                 order_id=order.id,
@@ -1129,22 +1219,12 @@ def get_seller_dashboard(db: Session, seller: SellerProfile) -> SellerDashboardR
         .scalars()
         .all()
     )
-    refunded_deliv_by_order: dict[str, int] = {}
+    net_shipment_fees: dict[str, int] = {}
     if delivered_seller_shipments:
         order_ids = list({s.order_id for s in delivered_seller_shipments})
-        deliv_refunds = db.execute(
-            sa.select(Refund.order_id, sa.func.coalesce(sa.func.sum(Refund.amount_minor), 0))
-            .where(
-                Refund.order_id.in_(order_ids),
-                Refund.kind == RefundKind.DELIVERY_FEE,
-                Refund.status == RefundStatus.PROCESSED,
-            )
-            .group_by(Refund.order_id)
-        ).all()
-        refunded_deliv_by_order = {str(oid): int(amt) for oid, amt in deliv_refunds}
+        net_shipment_fees = compute_delivered_shipment_net_fees(db, order_ids)
     delivery_fees_earned = sum(
-        max(0, s.fee_minor - refunded_deliv_by_order.get(s.order_id, 0))
-        for s in delivered_seller_shipments
+        net_shipment_fees.get(s.id, s.fee_minor) for s in delivered_seller_shipments
     )
 
     estimated_net_earnings = max(0, net_delivered - platform_fees) + delivery_fees_earned

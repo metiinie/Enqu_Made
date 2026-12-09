@@ -88,19 +88,44 @@ async function handleProxy(
   const forwardHeaders = buildForwardHeaders(request);
 
   let upstream: Response | null = null;
-  for (const base of getApiBaseCandidates()) {
-    const targetUrl = `${base}/api/v1/${joinedPath}${search}`;
-    try {
-      upstream = await fetch(targetUrl, {
-        method,
-        headers: forwardHeaders,
-        body: bodyBuffer && bodyBuffer.byteLength > 0 ? bodyBuffer : undefined,
-        redirect: "manual",
-        cache: "no-store",
-      });
+  const maxAttempts = !hasBody ? 2 : 1;
+  const candidates = getApiBaseCandidates();
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    let transientGatewayResponse: Response | null = null;
+    for (const base of candidates) {
+      const targetUrl = `${base.replace(/\/$/, "")}/api/v1/${joinedPath}${search}`;
+      try {
+        const res = await fetch(targetUrl, {
+          method,
+          headers: forwardHeaders,
+          body: bodyBuffer && bodyBuffer.byteLength > 0 ? bodyBuffer : undefined,
+          redirect: "manual",
+          cache: "no-store",
+        });
+        if (
+          attempt + 1 < maxAttempts &&
+          (res.status === 502 || res.status === 503 || res.status === 504)
+        ) {
+          transientGatewayResponse = res;
+          break;
+        }
+        upstream = res;
+        break;
+      } catch {
+        upstream = null;
+      }
+    }
+
+    if (upstream) {
       break;
-    } catch {
-      upstream = null;
+    }
+    if (attempt + 1 < maxAttempts) {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      continue;
+    }
+    if (transientGatewayResponse) {
+      upstream = transientGatewayResponse;
     }
   }
 

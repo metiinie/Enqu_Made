@@ -20,13 +20,15 @@ import { t } from "@/lib/i18n";
 import { etb } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
+function generateIdempotencyKey(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `idem-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export function CheckoutFlow() {
   const router = useRouter();
-  const [idempotencyKey] = useState(() =>
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : `idem-${Date.now()}-${Math.random().toString(36).slice(2)}`
-  );
+  const [idempotencyKey, setIdempotencyKey] = useState(generateIdempotencyKey);
 
   const [cart, setCart] = useState<CartDto | null>(null);
   const [addresses, setAddresses] = useState<AddressDto[]>([]);
@@ -165,11 +167,26 @@ export function CheckoutFlow() {
         }),
       });
       if (res.checkoutUrl.startsWith("http")) {
+        try {
+          const parsedUrl = new URL(res.checkoutUrl);
+          if (
+            parsedUrl.pathname === "/checkout/result" ||
+            (typeof window !== "undefined" && parsedUrl.origin === window.location.origin)
+          ) {
+            router.push(`${parsedUrl.pathname}${parsedUrl.search}`);
+            return;
+          }
+        } catch {
+          // Fall through to full external navigation if URL parsing fails
+        }
         window.location.assign(res.checkoutUrl);
       } else {
         router.push(res.checkoutUrl);
       }
     } catch (err) {
+      if (err instanceof ApiError && err.code === "IDEMPOTENCY_CONFLICT") {
+        setIdempotencyKey(generateIdempotencyKey());
+      }
       setSubmitError(err instanceof ApiError ? err.message : "Unable to submit order.");
       setSubmitErrorCode(err instanceof ApiError ? err.code : null);
       setSubmitting(false);
@@ -320,7 +337,10 @@ export function CheckoutFlow() {
                         type="radio"
                         name="checkout-address"
                         checked={isSelected}
-                        onChange={() => setSelectedAddressId(addr.id)}
+                        onChange={() => {
+                          setSelectedAddressId(addr.id);
+                          setIdempotencyKey(generateIdempotencyKey());
+                        }}
                         className="mt-1 h-4 w-4 accent-[var(--clay)]"
                       />
                       <div className="text-sm">
@@ -345,6 +365,7 @@ export function CheckoutFlow() {
                 onAddressCreated={(created) => {
                   setAddresses((prev) => [created, ...prev]);
                   setSelectedAddressId(created.id);
+                  setIdempotencyKey(generateIdempotencyKey());
                   setShowNewAddressForm(false);
                 }}
               />
@@ -363,7 +384,10 @@ export function CheckoutFlow() {
               id="checkout-note"
               rows={2}
               value={customerNote}
-              onChange={(e) => setCustomerNote(e.target.value)}
+              onChange={(e) => {
+                setCustomerNote(e.target.value);
+                setIdempotencyKey(generateIdempotencyKey());
+              }}
               placeholder="Optional gift note or delivery timing preference..."
               className="w-full rounded-md border border-[var(--charcoal)]/25 bg-white p-3 text-sm"
             />

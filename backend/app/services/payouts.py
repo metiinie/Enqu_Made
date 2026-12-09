@@ -38,6 +38,7 @@ from app.schemas.fulfilment import (
 from app.services import settings as settings_service
 from app.services.audit import record_audit
 from app.services.emails import enqueue_email
+from app.services.fulfilment import compute_delivered_shipment_net_fees
 
 
 def to_payout_response(payout: Payout) -> PayoutResponse:
@@ -221,18 +222,7 @@ def create_admin_payout(
             if (sh := db.get(Shipment, sid)) is not None
         }
     )
-    refunded_delivery_by_order: dict[str, int] = {}
-    if shipment_order_ids:
-        deliv_refund_rows = db.execute(
-            sa.select(Refund.order_id, sa.func.coalesce(sa.func.sum(Refund.amount_minor), 0))
-            .where(
-                Refund.order_id.in_(shipment_order_ids),
-                Refund.kind == RefundKind.DELIVERY_FEE,
-                Refund.status == RefundStatus.PROCESSED,
-            )
-            .group_by(Refund.order_id)
-        ).all()
-        refunded_delivery_by_order = {str(oid): int(amt) for oid, amt in deliv_refund_rows}
+    net_delivery_fee_by_shipment = compute_delivered_shipment_net_fees(db, shipment_order_ids)
 
     ledger_entries: list[tuple[str | None, str | None, PayoutItemKind, int, str]] = []
 
@@ -286,9 +276,7 @@ def create_admin_payout(
         settled_ship = db.get(Shipment, settled_ship_id)
         if settled_ship is None:
             continue
-        current_fee_net = max(
-            0, settled_ship.fee_minor - refunded_delivery_by_order.get(settled_ship.order_id, 0)
-        )
+        current_fee_net = net_delivery_fee_by_shipment.get(settled_ship_id, settled_ship.fee_minor)
         already_accounted = settled_fee + prior_adj_by_shipment.get(settled_ship_id, 0)
         delta = current_fee_net - already_accounted
         if delta < 0:
@@ -354,9 +342,7 @@ def create_admin_payout(
                 continue
             if shipment.order_id not in selected_order_ids:
                 continue
-            fee_payable = max(
-                0, shipment.fee_minor - refunded_delivery_by_order.get(shipment.order_id, 0)
-            )
+            fee_payable = net_delivery_fee_by_shipment.get(shipment.id, shipment.fee_minor)
             if fee_payable > 0:
                 ledger_entries.append(
                     (
@@ -418,9 +404,7 @@ def create_admin_payout(
         for shipment in delivered_shipments:
             if shipment.id in settled_delivery_by_shipment:
                 continue
-            fee_payable = max(
-                0, shipment.fee_minor - refunded_delivery_by_order.get(shipment.order_id, 0)
-            )
+            fee_payable = net_delivery_fee_by_shipment.get(shipment.id, shipment.fee_minor)
             if fee_payable <= 0:
                 continue
             candidate_lines.append(

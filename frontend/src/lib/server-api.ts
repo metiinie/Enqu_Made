@@ -85,16 +85,22 @@ export async function publicApiFetch<T>(path: string, revalidateSeconds = 20): P
 export async function serverApiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const cookieStore = await cookies();
   const cookieHeader = cookieStore.toString();
+  const method = (init.method ?? "GET").toUpperCase();
+  const retries = method === "GET" || method === "HEAD" ? 2 : 0;
 
-  const response = await fetchInternalWithFallback(path, {
-    ...init,
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-      ...(cookieHeader ? { Cookie: cookieHeader } : {}),
-      ...init.headers,
+  const response = await fetchInternalWithFallback(
+    path,
+    {
+      ...init,
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+        ...init.headers,
+      },
     },
-  });
+    retries
+  );
 
   return parseOrThrow<T>(response);
 }
