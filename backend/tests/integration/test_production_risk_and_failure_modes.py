@@ -6,7 +6,7 @@ Covers:
    attribution (Seller 2's delivery-fee refund never wipes out Seller 1's earned delivery fee!)
    -> Admin payout settlement -> post-payout partial refund negative `ADJUSTMENT` carry-forward.
 2. Last-unit stock contention (`STOCK_INSUFFICIENT`), unpaid reservation expiry cron restock,
-   late payment webhook rejection + anomaly audit (`ORDER_NOT_PAYABLE`), and paid pre-acceptance
+   late payment rejection + anomaly audit (`ORDER_NOT_PAYABLE`), and paid pre-acceptance
    buyer cancellation with full item + delivery-fee refund reconciliation.
 3. Production security perimeter (`APP_ENV=production` + `ALLOW_MOCK_PAYMENT_IN_PRODUCTION=true`):
    trailing-slash `CORS_ORIGINS` normalization, double-submit CSRF + `Origin` + `Sec-Fetch-Site`,
@@ -33,7 +33,7 @@ from app.core.rate_limit import reset_rate_limits
 from app.db.seed import seed_phase1
 from app.db.session import get_db, unit_of_work
 from app.main import create_app
-from app.models import AuditLog, Base, Category, DeliveryZone, Order, Product, Setting, Shipment
+from app.models import AuditLog, Base, Category, DeliveryZone, Order, Product, Shipment
 from app.providers.mail import console_mailer
 from app.providers.payments import mock_payment_provider
 from app.providers.storage import LocalStorageAdapter, get_storage
@@ -41,6 +41,8 @@ from app.services.settings import invalidate_settings_cache
 
 VALID_PDF_BYTES = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n"
 VALID_PNG_BYTES = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+ADMIN_EMAIL = "admin@enkumade.et"
+ADMIN_PASSWORD = "AdminPass!2026"
 
 
 @pytest.fixture()
@@ -48,6 +50,10 @@ def prod_sim_env(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> Generator[tuple[TestClient, sessionmaker[Session]], None, None]:
+    monkeypatch.setenv("ADMIN_SEED_EMAIL", ADMIN_EMAIL)
+    monkeypatch.setenv("ADMIN_SEED_PASSWORD", ADMIN_PASSWORD)
+    get_settings.cache_clear()
+
     reset_rate_limits()
     console_mailer.clear()
     mock_payment_provider.clear()
@@ -81,18 +87,6 @@ def prod_sim_env(
             sa.select(DeliveryZone).where(DeliveryZone.name.like("Addis Ababa%"))
         ).scalar_one()
         addis_zone.fee_minor = 10_000  # ETB 100.00 per seller shipment
-
-        # Setpayout & ranking holdDays=0 so settlements and rankings run immediately in test
-        for key, val in [
-            ("payouts.holdDays", 0),
-            ("ranking.holdDays", 0),
-            ("delivery.mode", "SELLER"),
-            ("fees.commissionBps", 1000),  # 10% platform commission
-            ("moderation.productsRequireReview", False),
-        ]:
-            setting = db.get(Setting, key)
-            assert setting is not None
-            setting.value_json = val
         db.commit()
 
     invalidate_settings_cache()
@@ -105,6 +99,17 @@ def prod_sim_env(
     app.dependency_overrides[get_storage] = lambda: isolated_storage
 
     with TestClient(app) as client:
+        _login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+        for key, val in [
+            ("payouts.holdDays", 0),
+            ("ranking.holdDays", 0),
+            ("delivery.mode", "SELLER"),
+            ("fees.commissionBps", 1000),  # 10% platform commission
+            ("moderation.productsRequireReview", False),
+        ]:
+            set_res = client.put(f"/api/v1/admin/settings/{key}", json={"value": val})
+            assert set_res.status_code == 200, set_res.text
+        client.post("/api/v1/auth/logout")
         yield client, session_factory
 
     engine.dispose()
@@ -112,12 +117,32 @@ def prod_sim_env(
     console_mailer.clear()
     mock_payment_provider.clear()
     invalidate_settings_cache()
+    get_settings.cache_clear()
 
 
 def _login(client: TestClient, email: str, password: str) -> None:
     reset_rate_limits()
     res = client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert res.status_code == 200, res.text
+
+
+def _upload_blob(
+    client: TestClient,
+    *,
+    purpose: str,
+    content_type: str,
+    data: bytes,
+) -> dict[str, str]:
+    sign_res = client.post(
+        "/api/v1/uploads/sign",
+        json={"purpose": purpose, "contentType": content_type, "sizeBytes": len(data)},
+    )
+    assert sign_res.status_code == 200, sign_res.text
+    signed: dict[str, str] = sign_res.json()
+    path = urlsplit(signed["uploadUrl"]).path
+    put_res = client.put(path, content=data, headers={"Content-Type": content_type})
+    assert put_res.status_code == 200, put_res.text
+    return signed
 
 
 def _register_and_upload_seller(
@@ -133,10 +158,7 @@ def _register_and_upload_seller(
     price_minor: int,
     stock: int,
 ) -> tuple[str, str, str]:
-    """Register user, submit seller application, approve as admin, and publish one product.
-
-    Returns `(user_id, seller_id, product_id)`.
-    """
+    """Register user, submit seller application, approve as admin, and publish one product."""
     reset_rate_limits()
     reg = client.post(
         "/api/v1/auth/register",
@@ -150,23 +172,12 @@ def _register_and_upload_seller(
             sa.select(Category.id).where(Category.slug == category_slug)
         ).scalar_one()
 
-    presign_doc = client.post(
-        "/api/v1/uploads/presign",
-        json={
-            "purpose": "verification_doc",
-            "filename": "id.pdf",
-            "contentType": "application/pdf",
-            "sizeBytes": len(VALID_PDF_BYTES),
-        },
+    doc = _upload_blob(
+        client,
+        purpose="seller_document",
+        content_type="application/pdf",
+        data=VALID_PDF_BYTES,
     )
-    assert presign_doc.status_code == 200, presign_doc.text
-    doc_data = presign_doc.json()
-    put_doc = client.put(
-        urlsplit(doc_data["uploadUrl"]).path,
-        content=VALID_PDF_BYTES,
-        headers={"Content-Type": "application/pdf"},
-    )
-    assert put_doc.status_code == 201, put_doc.text
 
     apply_res = client.post(
         "/api/v1/sellers/apply",
@@ -176,39 +187,26 @@ def _register_and_upload_seller(
             "region": "Addis Ababa",
             "bio": "Handcrafted Ethiopian artisan workshop with verified studio.",
             "categoryIds": [cat_id],
-            "verificationDocs": [doc_data["fileKey"]],
+            "documents": [{"kind": "ID", "fileKey": doc["fileKey"]}],
         },
     )
     assert apply_res.status_code == 201, apply_res.text
     seller_id = apply_res.json()["id"]
 
-    # Admin approves seller
-    _login(client, "admin@enkumade.et", "ChangeMeAdmin123!")
-    approve = client.patch(
-        f"/api/v1/admin/sellers/{seller_id}",
+    _login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    approve = client.post(
+        f"/api/v1/admin/sellers/{seller_id}/decision",
         json={"decision": "APPROVE"},
     )
     assert approve.status_code == 200, approve.text
 
-    # Seller logs in and publishes product
     _login(client, email, "CraftPassword99!")
-    presign_img = client.post(
-        "/api/v1/uploads/presign",
-        json={
-            "purpose": "product_image",
-            "filename": "craft.png",
-            "contentType": "image/png",
-            "sizeBytes": len(VALID_PNG_BYTES),
-        },
+    img = _upload_blob(
+        client,
+        purpose="product_image",
+        content_type="image/png",
+        data=VALID_PNG_BYTES,
     )
-    assert presign_img.status_code == 200
-    img_data = presign_img.json()
-    put_img = client.put(
-        urlsplit(img_data["uploadUrl"]).path,
-        content=VALID_PNG_BYTES,
-        headers={"Content-Type": "image/png"},
-    )
-    assert put_img.status_code == 201
 
     create_prod = client.post(
         "/api/v1/seller/products",
@@ -218,19 +216,22 @@ def _register_and_upload_seller(
             "description": "Authentic handmade Ethiopian craft piece ready for dispatch.",
             "priceMinor": price_minor,
             "stock": stock,
-            "images": [{"url": img_data["publicUrl"], "alt": product_title, "position": 0}],
-            "submitForPublish": True,
+            "images": [{"url": img["publicUrl"], "alt": product_title}],
         },
     )
     assert create_prod.status_code == 201, create_prod.text
-    assert create_prod.json()["status"] == "PUBLISHED"
-    return user_id, seller_id, create_prod.json()["id"]
+    product_id = create_prod.json()["id"]
+
+    pub = client.post(f"/api/v1/seller/products/{product_id}/publish")
+    assert pub.status_code == 200, pub.text
+    assert pub.json()["status"] == "PUBLISHED"
+    return user_id, seller_id, product_id
 
 
 def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refund_carryforward(
     prod_sim_env: tuple[TestClient, sessionmaker[Session]],
 ) -> None:
-    """Tests the highest-risk multi-seller money, SLA, delivery-fee, and payout carry-forward path."""
+    """Tests multi-seller money, SLA, delivery-fee, and payout carry-forward."""
     client, session_factory = prod_sim_env
 
     _, seller1_id, prod1_id = _register_and_upload_seller(
@@ -240,7 +241,7 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
         email="tigist.gold@example.com",
         phone="0911100001",
         shop_name="Tigist Filigree Studio",
-        category_slug="jewelry",
+        category_slug="jewellery",
         product_title="Axumite Silver Pendant",
         price_minor=200_000,  # ETB 2,000.00
         stock=3,
@@ -260,34 +261,20 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
 
     # Cross-tenant isolation: Seller 2 cannot view or mutate Seller 1's product (must return 404)
     _login(client, "dawit.clay@example.com", "CraftPassword99!")
-    cross_get = client.get(f"/api/v1/seller/products/{prod1_id}")
-    assert cross_get.status_code == 404
-    cross_patch = client.patch(
-        f"/api/v1/seller/products/{prod1_id}",
-        json={"title": "Hijack Attempt"},
+    assert client.get(f"/api/v1/seller/products/{prod1_id}").status_code == 404
+    assert (
+        client.patch(
+            f"/api/v1/seller/products/{prod1_id}",
+            json={"title": "Hijack Attempt"},
+        ).status_code
+        == 404
     )
-    assert cross_patch.status_code == 404
 
-    # Self-purchase guard: Seller 1 cannot check out their own product
+    # Self-purchase guard: Seller 1 cannot add or buy their own product
     _login(client, "tigist.gold@example.com", "CraftPassword99!")
-    s1_addr = client.post(
-        "/api/v1/account/addresses",
-        json={
-            "fullName": "Tigist Goldsmith",
-            "phone": "0911100001",
-            "city": "addis-ababa",
-            "line1": "Piazza Studio 4",
-            "isDefault": True,
-        },
-    )
-    assert s1_addr.status_code == 201
-    client.post("/api/v1/cart/items", json={"productId": prod1_id, "quantity": 1})
-    self_quote = client.post(
-        "/api/v1/checkout/quote",
-        json={"addressId": s1_addr.json()["id"]},
-    )
-    assert self_quote.status_code in {400, 422}
-    assert self_quote.json()["error"]["code"] == "SELF_PURCHASE_BLOCKED"
+    self_cart = client.put(f"/api/v1/cart/items/{prod1_id}", json={"quantity": 1})
+    assert self_cart.status_code == 409, self_cart.text
+    assert self_cart.json()["error"]["code"] == "SELF_PURCHASE_BLOCKED"
 
     # Register real Buyer and buy from BOTH Seller 1 and Seller 2 in a single multi-seller order
     reset_rate_limits()
@@ -306,7 +293,7 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
         json={
             "fullName": "Hanna Buyer",
             "phone": "0922300001",
-            "city": "addis-ababa",
+            "city": "Addis Ababa",
             "subCity": "Bole",
             "line1": "Bole Atlas 19",
             "isDefault": True,
@@ -315,8 +302,8 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
     assert addr_res.status_code == 201
     buyer_addr_id = addr_res.json()["id"]
 
-    assert client.post("/api/v1/cart/items", json={"productId": prod1_id, "quantity": 1}).status_code == 200
-    assert client.post("/api/v1/cart/items", json={"productId": prod2_id, "quantity": 1}).status_code == 200
+    assert client.put(f"/api/v1/cart/items/{prod1_id}", json={"quantity": 1}).status_code == 200
+    assert client.put(f"/api/v1/cart/items/{prod2_id}", json={"quantity": 1}).status_code == 200
 
     quote = client.post("/api/v1/checkout/quote", json={"addressId": buyer_addr_id})
     assert quote.status_code == 200, quote.text
@@ -332,7 +319,7 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
         json={"addressId": buyer_addr_id, "idempotencyKey": "idem-multi-seller-001"},
     )
     assert checkout.status_code == 201, checkout.text
-    order_id = checkout.json()["orderId"]
+    order_id = checkout.json()["order"]["id"]
     tx_ref = checkout.json()["txRef"]
 
     # Simulate Render cold restart wiping in-memory mock provider state before mock-complete
@@ -350,12 +337,11 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
     assert s1_detail.status_code == 200
     assert len(s1_detail.json()["items"]) == 1  # Seller 1 never sees Seller 2's items
     assert "email" not in {k.lower() for k in s1_detail.json()["shippingAddress"]}
-    s1_ship_id = s1_detail.json()["shipment"]["id"]
     s1_item_id = s1_detail.json()["items"][0]["id"]
 
     for next_status in ["ACCEPTED", "PREPARING", "DISPATCHED", "DELIVERED"]:
         tr = client.post(
-            f"/api/v1/seller/shipments/{s1_ship_id}/transition",
+            f"/api/v1/seller/orders/{order_id}/items/{s1_item_id}/status",
             json={
                 "status": next_status,
                 "trackingRef": "ETH-COUR-771" if next_status == "DISPATCHED" else None,
@@ -419,7 +405,7 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
     assert s2_dash.json()["availableBalanceMinor"] == 0
 
     # Admin settles Seller 1's first payout (190,000 santim)
-    _login(client, "admin@enkumade.et", "ChangeMeAdmin123!")
+    _login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
     payout1 = client.post(
         "/api/v1/admin/payouts",
         json={
@@ -438,9 +424,8 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
     # Delta vs settled 180,000 = -45,000 santim negative carry-forward adjustment!
     _login(client, "hanna.buyer@example.com", "BuyerPassword99!")
     ref_req = client.post(
-        f"/api/v1/account/orders/{order_id}/refund-requests",
+        f"/api/v1/account/orders/{order_id}/items/{s1_item_id}/refund-request",
         json={
-            "orderItemId": s1_item_id,
             "reasonCode": "DAMAGED",
             "amountMinor": 50_000,
             "note": "Minor clasp scratch agreed for 25% partial refund",
@@ -449,7 +434,7 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
     assert ref_req.status_code == 201, ref_req.text
     refund_id = ref_req.json()["id"]
 
-    _login(client, "admin@enkumade.et", "ChangeMeAdmin123!")
+    _login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
     decide = client.post(
         f"/api/v1/admin/refunds/{refund_id}/decision",
         json={"decision": "APPROVE", "reason": "Approved 25% partial refund", "restock": False},
@@ -457,15 +442,15 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
     assert decide.status_code == 200, decide.text
     assert decide.json()["status"] == "PROCESSED"
 
-    # Buyer places a second order with Seller 1 (1 unit = 200,000 gross, 20,000 fee, 10,000 deliv = 190,000)
+    # Buyer places a second order with Seller 1 (200,000 gross, 20,000 fee, 10,000 deliv = 190,000)
     _login(client, "hanna.buyer@example.com", "BuyerPassword99!")
-    client.post("/api/v1/cart/items", json={"productId": prod1_id, "quantity": 1})
+    assert client.put(f"/api/v1/cart/items/{prod1_id}", json={"quantity": 1}).status_code == 200
     co2 = client.post(
         "/api/v1/checkout",
         json={"addressId": buyer_addr_id, "idempotencyKey": "idem-second-order-002"},
     )
-    assert co2.status_code == 201
-    order2_id = co2.json()["orderId"]
+    assert co2.status_code == 201, co2.text
+    order2_id = co2.json()["order"]["id"]
     assert (
         client.post(
             "/api/v1/checkout/mock-complete",
@@ -475,11 +460,11 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
     )
 
     _login(client, "tigist.gold@example.com", "CraftPassword99!")
-    s1_ship2_id = client.get(f"/api/v1/seller/orders/{order2_id}").json()["shipment"]["id"]
+    s1_item2_id = client.get(f"/api/v1/seller/orders/{order2_id}").json()["items"][0]["id"]
     for st in ["ACCEPTED", "PREPARING", "DISPATCHED", "DELIVERED"]:
         assert (
             client.post(
-                f"/api/v1/seller/shipments/{s1_ship2_id}/transition",
+                f"/api/v1/seller/orders/{order2_id}/items/{s1_item2_id}/status",
                 json={"status": st, "trackingRef": "ETH-COUR-772" if st == "DISPATCHED" else None},
             ).status_code
             == 200
@@ -487,7 +472,7 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
 
     # Admin settles Seller 1's second payout -> automatically applies -45,000 ADJUSTMENT!
     # 190,000 new earnings - 45,000 carry-forward = 145,000 santim!
-    _login(client, "admin@enkumade.et", "ChangeMeAdmin123!")
+    _login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
     payout2 = client.post(
         "/api/v1/admin/payouts",
         json={
@@ -507,7 +492,7 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
 def test_last_unit_stock_race_reservation_expiry_late_webhook_and_paid_buyer_cancel(
     prod_sim_env: tuple[TestClient, sessionmaker[Session]],
 ) -> None:
-    """Tests last-unit stock contention, reservation expiry cron, late payment guard, and paid cancel."""
+    """Tests last-unit stock contention, reservation expiry cron, late payment, and paid cancel."""
     client, session_factory = prod_sim_env
 
     _, _, scarce_prod_id = _register_and_upload_seller(
@@ -517,13 +502,12 @@ def test_last_unit_stock_race_reservation_expiry_late_webhook_and_paid_buyer_can
         email="meron.weave@example.com",
         phone="0911200001",
         shop_name="Meron Tibeb Loom",
-        category_slug="traditional-textiles",
+        category_slug="clothing-and-textiles",
         product_title="One-of-One Bridal Gabi",
         price_minor=150_000,
         stock=1,  # Only 1 unit in stock!
     )
 
-    # Register Buyer A and Buyer B
     for idx, (name, email, phone) in enumerate(
         [
             ("Buyer One", "buyer.one@example.com", "0922400001"),
@@ -550,7 +534,7 @@ def test_last_unit_stock_race_reservation_expiry_late_webhook_and_paid_buyer_can
                 json={
                     "fullName": name,
                     "phone": phone,
-                    "city": "addis-ababa",
+                    "city": "Addis Ababa",
                     "line1": f"Kazanchis {idx}",
                     "isDefault": True,
                 },
@@ -558,9 +542,9 @@ def test_last_unit_stock_race_reservation_expiry_late_webhook_and_paid_buyer_can
             == 201
         )
         assert (
-            client.post(
-                "/api/v1/cart/items",
-                json={"productId": scarce_prod_id, "quantity": 1},
+            client.put(
+                f"/api/v1/cart/items/{scarce_prod_id}",
+                json={"quantity": 1},
             ).status_code
             == 200
         )
@@ -573,7 +557,7 @@ def test_last_unit_stock_race_reservation_expiry_late_webhook_and_paid_buyer_can
         json={"addressId": addr_a, "idempotencyKey": "idem-scarce-buyer-a"},
     )
     assert co_a.status_code == 201, co_a.text
-    order_a_id = co_a.json()["orderId"]
+    order_a_id = co_a.json()["order"]["id"]
     tx_ref_a = co_a.json()["txRef"]
 
     # Buyer B attempts checkout while unit is reserved -> must fail with STOCK_INSUFFICIENT
@@ -626,7 +610,7 @@ def test_last_unit_stock_race_reservation_expiry_late_webhook_and_paid_buyer_can
         json={"addressId": addr_b, "idempotencyKey": "idem-scarce-buyer-b-ok"},
     )
     assert co_b_ok.status_code == 201, co_b_ok.text
-    order_b_id = co_b_ok.json()["orderId"]
+    order_b_id = co_b_ok.json()["order"]["id"]
     tx_ref_b = co_b_ok.json()["txRef"]
 
     pay_b = client.post(
@@ -648,8 +632,8 @@ def test_last_unit_stock_race_reservation_expiry_late_webhook_and_paid_buyer_can
         restocked_prod = db.get(Product, scarce_prod_id)
         assert restocked_prod is not None and restocked_prod.stock == 1
 
-    # Admin financial reports reconcile cleanly: 160,000 collected == 160,000 refunded, 0 net delivered
-    _login(client, "admin@enkumade.et", "ChangeMeAdmin123!")
+    # Admin financial reports reconcile: 160,000 collected == 160,000 refunded, 0 net delivered
+    _login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
     reports = client.get("/api/v1/admin/reports")
     assert reports.status_code == 200
     rep_json = reports.json()
@@ -657,7 +641,7 @@ def test_last_unit_stock_race_reservation_expiry_late_webhook_and_paid_buyer_can
     assert rep_json["deliveryFeesCollectedMinor"] == 10_000
     assert rep_json["processedRefundsMinor"] == 160_000
     assert rep_json["netDeliveredMerchandiseMinor"] == 0
-    assert rep_json["platformFeesRetainedMinor"] == 0
+    assert rep_json["platformFeesEarnedMinor"] == 0
 
 
 def test_production_csrf_cors_cron_and_session_revocation_perimeter(
@@ -703,118 +687,119 @@ def test_production_csrf_cors_cron_and_session_revocation_perimeter(
     get_settings.cache_clear()
 
     try:
-        # Fetch CSRF cookie
-        csrf_res = client.get("/api/v1/auth/csrf")
-        assert csrf_res.status_code == 200
-        csrf_token = csrf_res.json()["csrfToken"]
+        with TestClient(client.app, base_url="https://enqu-made.vercel.app") as https_client:
+            csrf_res = https_client.get("/api/v1/auth/csrf")
+            assert csrf_res.status_code == 200
+            csrf_token = csrf_res.json()["csrfToken"]
 
-        # Missing Origin header in production -> 403 CSRF_FAILED
-        no_origin = client.post(
-            "/api/v1/auth/register",
-            headers={"X-CSRF-Token": csrf_token},
-            json={
-                "name": "Prod Buyer",
-                "email": "prod.buyer@example.com",
-                "password": "ProdPassword99!",
-            },
-        )
-        assert no_origin.status_code == 403
-        assert no_origin.json()["error"]["code"] == "CSRF_FAILED"
+            # Missing Origin header in production -> 403 CSRF_FAILED
+            no_origin = https_client.post(
+                "/api/v1/auth/register",
+                headers={"X-CSRF-Token": csrf_token},
+                json={
+                    "name": "Prod Buyer",
+                    "email": "prod.buyer@example.com",
+                    "password": "ProdPassword99!",
+                },
+            )
+            assert no_origin.status_code == 403
+            assert no_origin.json()["error"]["code"] == "CSRF_FAILED"
 
-        # Untrusted Origin -> 403 CSRF_FAILED
-        evil_origin = client.post(
-            "/api/v1/auth/register",
-            headers={"Origin": "https://evil.example", "X-CSRF-Token": csrf_token},
-            json={
-                "name": "Prod Buyer",
-                "email": "prod.buyer@example.com",
-                "password": "ProdPassword99!",
-            },
-        )
-        assert evil_origin.status_code == 403
-        assert evil_origin.json()["error"]["code"] == "CSRF_FAILED"
+            # Untrusted Origin -> 403 CSRF_FAILED
+            evil_origin = https_client.post(
+                "/api/v1/auth/register",
+                headers={"Origin": "https://evil.example", "X-CSRF-Token": csrf_token},
+                json={
+                    "name": "Prod Buyer",
+                    "email": "prod.buyer@example.com",
+                    "password": "ProdPassword99!",
+                },
+            )
+            assert evil_origin.status_code == 403
+            assert evil_origin.json()["error"]["code"] == "CSRF_FAILED"
 
-        # Sec-Fetch-Site: cross-site -> 403 CSRF_FAILED
-        cross_site = client.post(
-            "/api/v1/auth/register",
-            headers={
+            # Sec-Fetch-Site: cross-site -> 403 CSRF_FAILED
+            cross_site = https_client.post(
+                "/api/v1/auth/register",
+                headers={
+                    "Origin": "https://enqu-made.vercel.app",
+                    "Sec-Fetch-Site": "cross-site",
+                    "X-CSRF-Token": csrf_token,
+                },
+                json={
+                    "name": "Prod Buyer",
+                    "email": "prod.buyer@example.com",
+                    "password": "ProdPassword99!",
+                },
+            )
+            assert cross_site.status_code == 403
+            assert cross_site.json()["error"]["code"] == "CSRF_FAILED"
+
+            # Mismatched X-CSRF-Token -> 403 CSRF_FAILED
+            bad_token = https_client.post(
+                "/api/v1/auth/register",
+                headers={
+                    "Origin": "https://enqu-made.vercel.app",
+                    "X-CSRF-Token": "mismatched-csrf-token-value",
+                },
+                json={
+                    "name": "Prod Buyer",
+                    "email": "prod.buyer@example.com",
+                    "password": "ProdPassword99!",
+                },
+            )
+            assert bad_token.status_code == 403
+            assert bad_token.json()["error"]["code"] == "CSRF_FAILED"
+
+            # Valid Origin (despite trailing slash in CORS_ORIGINS) + matching CSRF token -> 201!
+            prod_headers = {
                 "Origin": "https://enqu-made.vercel.app",
-                "Sec-Fetch-Site": "cross-site",
                 "X-CSRF-Token": csrf_token,
-            },
-            json={
-                "name": "Prod Buyer",
-                "email": "prod.buyer@example.com",
-                "password": "ProdPassword99!",
-            },
-        )
-        assert cross_site.status_code == 403
-        assert cross_site.json()["error"]["code"] == "CSRF_FAILED"
+            }
+            reg_ok = https_client.post(
+                "/api/v1/auth/register",
+                headers=prod_headers,
+                json={
+                    "name": "Prod Buyer",
+                    "email": "prod.buyer@example.com",
+                    "password": "ProdPassword99!",
+                },
+            )
+            assert reg_ok.status_code == 201, reg_ok.text
+            prod_user_id = reg_ok.json()["id"]
+            buyer_session_cookie = https_client.cookies.get("enku_session")
+            assert buyer_session_cookie
 
-        # Mismatched X-CSRF-Token -> 403 CSRF_FAILED
-        bad_token = client.post(
-            "/api/v1/auth/register",
-            headers={
-                "Origin": "https://enqu-made.vercel.app",
-                "X-CSRF-Token": "mismatched-csrf-token-value",
-            },
-            json={
-                "name": "Prod Buyer",
-                "email": "prod.buyer@example.com",
-                "password": "ProdPassword99!",
-            },
-        )
-        assert bad_token.status_code == 403
-        assert bad_token.json()["error"]["code"] == "CSRF_FAILED"
+            # Admin suspends the user -> active session must be revoked immediately!
+            csrf_admin = https_client.get("/api/v1/auth/csrf").json()["csrfToken"]
+            admin_login = https_client.post(
+                "/api/v1/auth/login",
+                headers={
+                    "Origin": "https://enqu-made.vercel.app",
+                    "X-CSRF-Token": csrf_admin,
+                },
+                json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD},
+            )
+            assert admin_login.status_code == 200, admin_login.text
+            csrf_after_login = https_client.cookies.get("enku_csrf") or csrf_admin
 
-        # Valid Origin (matched despite trailing slash in CORS_ORIGINS!) + matching CSRF token -> 201!
-        prod_headers = {
-            "Origin": "https://enqu-made.vercel.app",
-            "X-CSRF-Token": csrf_token,
-        }
-        reg_ok = client.post(
-            "/api/v1/auth/register",
-            headers=prod_headers,
-            json={
-                "name": "Prod Buyer",
-                "email": "prod.buyer@example.com",
-                "password": "ProdPassword99!",
-            },
-        )
-        assert reg_ok.status_code == 201, reg_ok.text
-        prod_user_id = reg_ok.json()["id"]
-        buyer_session_cookie = client.cookies.get("enku_session")
-        assert buyer_session_cookie
+            suspend = https_client.patch(
+                f"/api/v1/admin/users/{prod_user_id}",
+                headers={
+                    "Origin": "https://enqu-made.vercel.app",
+                    "X-CSRF-Token": csrf_after_login,
+                },
+                json={"status": "SUSPENDED", "reason": "Security test suspension"},
+            )
+            assert suspend.status_code == 200, suspend.text
 
-        # Admin suspends the user -> active session must be revoked immediately!
-        csrf_admin = client.get("/api/v1/auth/csrf").json()["csrfToken"]
-        admin_login = client.post(
-            "/api/v1/auth/login",
-            headers={
-                "Origin": "https://enqu-made.vercel.app",
-                "X-CSRF-Token": csrf_admin,
-            },
-            json={"email": "admin@enkumade.et", "password": "ChangeMeAdmin123!"},
-        )
-        assert admin_login.status_code == 200
-        csrf_after_login = client.cookies.get("enku_csrf") or csrf_admin
-
-        suspend = client.patch(
-            f"/api/v1/admin/users/{prod_user_id}",
-            headers={
-                "Origin": "https://enqu-made.vercel.app",
-                "X-CSRF-Token": csrf_after_login,
-            },
-            json={"status": "SUSPENDED", "reason": "Security test suspension"},
-        )
-        assert suspend.status_code == 200
-
-        # Presenting the suspended user's old session cookie now returns 401
-        me_after_suspend = client.get(
-            "/api/v1/auth/me",
-            headers={"Cookie": f"enku_session={buyer_session_cookie}"},
-        )
-        assert me_after_suspend.status_code == 401
+            # Presenting the suspended user's old session cookie now returns 401
+            https_client.cookies.clear()
+            me_after_suspend = https_client.get(
+                "/api/v1/auth/me",
+                headers={"Cookie": f"enku_session={buyer_session_cookie}"},
+            )
+            assert me_after_suspend.status_code == 401
     finally:
         monkeypatch.setenv("APP_ENV", "test")
         get_settings.cache_clear()

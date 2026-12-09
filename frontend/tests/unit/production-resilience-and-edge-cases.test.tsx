@@ -146,21 +146,22 @@ describe("Middleware Render cold-start resilience and role access control", () =
   });
 
   it("enforces role boundaries: CUSTOMER blocked from /seller/* and /admin/* without losing session", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          id: "u-cust-1",
-          name: "Yonas Buyer",
-          email: "yonas@example.com",
-          phone: null,
-          role: "CUSTOMER",
-          status: "ACTIVE",
-          sellerStatus: null,
-          sellerSlug: null,
-          createdAt: "2026-12-10T00:00:00Z",
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      )
+    globalThis.fetch = vi.fn().mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            id: "u-cust-1",
+            name: "Yonas Buyer",
+            email: "yonas@example.com",
+            phone: null,
+            role: "CUSTOMER",
+            status: "ACTIVE",
+            sellerStatus: null,
+            sellerSlug: null,
+            createdAt: "2026-12-10T00:00:00Z",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
     ) as unknown as typeof fetch;
 
     const sellerAttempt = await middleware(
@@ -170,7 +171,7 @@ describe("Middleware Render cold-start resilience and role access control", () =
     );
     expect(sellerAttempt.status).toBe(307);
     expect(sellerAttempt.headers.get("location")).toBe(
-      "https://enqu-made.vercel.app/become-a-seller"
+      "https://enqu-made.vercel.app/account?forbidden=seller"
     );
     expect(sellerAttempt.headers.get("set-cookie") ?? "").not.toContain("enku_session=;");
 
@@ -180,7 +181,9 @@ describe("Middleware Render cold-start resilience and role access control", () =
       })
     );
     expect(adminAttempt.status).toBe(307);
-    expect(adminAttempt.headers.get("location")).toBe("https://enqu-made.vercel.app/");
+    expect(adminAttempt.headers.get("location")).toBe(
+      "https://enqu-made.vercel.app/account?forbidden=admin"
+    );
   });
 });
 
@@ -343,7 +346,7 @@ describe("CheckoutFlow same-origin redirect and idempotency rotation", () => {
     const firstKey = checkoutPayloads[0]!.idempotencyKey;
 
     // Buyer updates customer note -> idempotencyKey MUST rotate so payload change won't hit 409 IDEMPOTENCY_CONFLICT
-    const noteBox = screen.getByLabelText(/Delivery Note/i);
+    const noteBox = screen.getByPlaceholderText(/Optional gift note/i);
     fireEvent.change(noteBox, { target: { value: "Please call on arrival" } });
 
     fireEvent.click(confirmBtn);

@@ -19,7 +19,6 @@ from app.models.enums import (
     PayoutItemKind,
     PayoutStatus,
     ProductStatus,
-    RefundKind,
     RefundStatus,
     SellerStatus,
     ShipmentStatus,

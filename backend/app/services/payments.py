@@ -28,6 +28,7 @@ from app.schemas.orders import OrderDetailResponse
 from app.services import inventory as inventory_service
 from app.services import orders as orders_service
 from app.services import settings as settings_service
+from app.services.audit import record_audit
 from app.services.emails import enqueue_email
 
 
@@ -248,6 +249,19 @@ def confirm_payment(
                     actor_role="SYSTEM",
                     note=late_note,
                 )
+            )
+            record_audit(
+                db,
+                actor_id=None,
+                action="payment.late_or_unpayable_webhook",
+                entity_type="Order",
+                entity_id=order.id,
+                details={
+                    "orderNumber": order.order_number,
+                    "txRef": cleaned_tx,
+                    "providerRef": verified.provider_ref,
+                    "orderStatus": order.status.value,
+                },
             )
         db.flush()
         raise ConflictError(
