@@ -15,6 +15,8 @@ import { t } from "@/lib/i18n";
 import { etb, formatMinorForInput } from "@/lib/money";
 import { publicApiFetch } from "@/lib/server-api";
 
+export const maxDuration = 60;
+
 interface ProductDetailPageProps {
   params: Promise<{ slug: string }>;
 }

@@ -8,6 +8,8 @@ import { t } from "@/lib/i18n";
 import { publicApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
+export const maxDuration = 60;
+
 export const metadata: Metadata = {
   title: `${t("artisans.title")} — ${t("brand.name")}`,
   description: t("artisans.subtitle"),

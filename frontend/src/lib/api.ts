@@ -55,17 +55,72 @@ export function getFieldErrorMessage(
 
 const CSRF_COOKIE_NAME = "enku_csrf";
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const DEFAULT_LOCAL_BACKEND_URL = "http://127.0.0.1:8000";
+const DEFAULT_VERCEL_BACKEND_URL = "https://enqu-made.onrender.com";
 let csrfInflight: Promise<string | null> | null = null;
+
+export function normalizeApiOrigin(rawValue: string | undefined): string | null {
+  const cleaned = (rawValue ?? "").trim();
+  if (!cleaned) {
+    return null;
+  }
+  const withScheme = /^https?:\/\//i.test(cleaned)
+    ? cleaned
+    : cleaned.startsWith("localhost") || cleaned.startsWith("127.0.0.1")
+      ? `http://${cleaned}`
+      : `https://${cleaned}`;
+  try {
+    return new URL(withScheme).origin;
+  } catch {
+    return withScheme.replace(/\/+$/, "").replace(/\/api(?:\/v1)?$/i, "");
+  }
+}
+
+function isSelfFrontendOrigin(candidateOrigin: string): boolean {
+  try {
+    const candidateHost = new URL(candidateOrigin).hostname.toLowerCase();
+    if (candidateHost.endsWith(".vercel.app")) {
+      return true;
+    }
+    const appOrigin = normalizeApiOrigin(process.env.NEXT_PUBLIC_APP_URL);
+    if (appOrigin && new URL(appOrigin).hostname.toLowerCase() === candidateHost) {
+      return true;
+    }
+    const vercelHost = (process.env.VERCEL_URL ?? "").trim().toLowerCase();
+    if (vercelHost && vercelHost === candidateHost) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+export function getApiBaseCandidates(): string[] {
+  const isVercelRuntime = process.env.VERCEL === "1" || Boolean(process.env.VERCEL_ENV);
+  const envOrigin =
+    normalizeApiOrigin(process.env.API_INTERNAL_URL) ??
+    normalizeApiOrigin(process.env.NEXT_PUBLIC_API_URL);
+
+  const safeEnvOrigin =
+    envOrigin && !(isVercelRuntime && isSelfFrontendOrigin(envOrigin)) ? envOrigin : null;
+
+  const resolved =
+    safeEnvOrigin ?? (isVercelRuntime ? DEFAULT_VERCEL_BACKEND_URL : DEFAULT_LOCAL_BACKEND_URL);
+
+  const ipv4First = resolved.replace("://localhost:", "://127.0.0.1:");
+  if (ipv4First !== resolved) {
+    return [ipv4First, resolved];
+  }
+  if (resolved.includes("://127.0.0.1:")) {
+    return [resolved, resolved.replace("://127.0.0.1:", "://localhost:")];
+  }
+  return [resolved];
+}
 
 export function getApiBaseUrl(): string {
   if (typeof window === "undefined") {
-    return (
-      process.env.API_INTERNAL_URL ??
-      process.env.NEXT_PUBLIC_API_URL ??
-      "http://127.0.0.1:8000"
-    )
-      .trim()
-      .replace("://localhost:", "://127.0.0.1:");
+    return getApiBaseCandidates()[0] ?? "http://127.0.0.1:8000";
   }
   // Browser always calls `/api/v1/*` on the frontend origin (`AGENTS.md` §3).
   return "";
@@ -124,7 +179,7 @@ export function fallbackHttpErrorMessage(status: number): string {
   return `Request failed with status ${status}`;
 }
 
-function extractResponseError(
+export function extractResponseError(
   rawText: string,
   status: number
 ): {

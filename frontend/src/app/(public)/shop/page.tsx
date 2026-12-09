@@ -5,11 +5,14 @@ import { LayoutGrid, List } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { ProductCard } from "@/features/catalogue/product-card";
 import { ShopFilters } from "@/features/catalogue/shop-filters";
+import { ShopRetryButton } from "@/features/catalogue/shop-retry-button";
 import type { CategoryItem, ProductSortOption, PublicProductListDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
 import { parseEtbToMinor } from "@/lib/money";
 import { publicApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
+
+export const maxDuration = 60;
 
 export const metadata: Metadata = {
   title: `${t("shop.title")} — ${t("brand.name")}`,
@@ -83,14 +86,18 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
   let loadError: string | null = null;
 
   try {
-    const [cats, locs, prods] = await Promise.all([
+    const [catsRes, locsRes, prodsRes] = await Promise.allSettled([
       publicApiFetch<CategoryItem[]>("/api/v1/categories", 60),
       publicApiFetch<string[]>("/api/v1/catalogue/locations", 60),
       publicApiFetch<PublicProductListDto>(`/api/v1/products?${apiParams.toString()}`, 10),
     ]);
-    categories = cats;
-    cities = locs;
-    productList = prods;
+    categories = catsRes.status === "fulfilled" ? catsRes.value : [];
+    cities = locsRes.status === "fulfilled" ? locsRes.value : [];
+    if (prodsRes.status === "fulfilled") {
+      productList = prodsRes.value;
+    } else {
+      throw prodsRes.reason;
+    }
   } catch (err) {
     loadError = err instanceof Error ? err.message : "Unable to load catalogue.";
   }
@@ -292,9 +299,12 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
           {loadError ? (
             <div
               role="alert"
-              className="rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-6 text-sm text-[var(--danger)]"
+              className="flex flex-col items-start gap-3 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-6 text-sm text-[var(--danger)] sm:flex-row sm:items-center sm:justify-between"
             >
-              {t("common.errorPrefix")} {loadError}
+              <p>
+                {t("common.errorPrefix")} {loadError}
+              </p>
+              <ShopRetryButton />
             </div>
           ) : productList.items.length === 0 ? (
             <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-10 text-center space-y-4">

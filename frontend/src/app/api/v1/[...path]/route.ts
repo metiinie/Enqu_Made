@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { fallbackHttpErrorMessage } from "@/lib/api";
+import { fallbackHttpErrorMessage, getApiBaseCandidates } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const STRIPPED_REQUEST_HEADERS = new Set([
   "host",
@@ -32,25 +33,6 @@ const STRIPPED_RESPONSE_HEADERS = new Set([
   "transfer-encoding",
   "set-cookie",
 ]);
-
-function getUpstreamBaseCandidates(): string[] {
-  const raw = (
-    process.env.API_INTERNAL_URL ??
-    process.env.NEXT_PUBLIC_API_URL ??
-    "http://127.0.0.1:8000"
-  )
-    .trim()
-    .replace(/\/+$/, "");
-
-  const ipv4First = raw.replace("://localhost:", "://127.0.0.1:");
-  if (ipv4First !== raw) {
-    return [ipv4First, raw];
-  }
-  if (raw.includes("://127.0.0.1:")) {
-    return [raw, raw.replace("://127.0.0.1:", "://localhost:")];
-  }
-  return [raw];
-}
 
 function buildForwardHeaders(request: NextRequest): Headers {
   const headers = new Headers();
@@ -105,7 +87,7 @@ async function handleProxy(
   const forwardHeaders = buildForwardHeaders(request);
 
   let upstream: Response | null = null;
-  for (const base of getUpstreamBaseCandidates()) {
+  for (const base of getApiBaseCandidates()) {
     const targetUrl = `${base}/api/v1/${joinedPath}${search}`;
     try {
       upstream = await fetch(targetUrl, {

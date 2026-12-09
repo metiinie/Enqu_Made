@@ -12,6 +12,8 @@ import type { PublicArtisanDetailDto, PublicReviewListDto } from "@/lib/auth-typ
 import { t } from "@/lib/i18n";
 import { getServerSessionUser, publicApiFetch } from "@/lib/server-api";
 
+export const maxDuration = 60;
+
 interface ArtisanShopPageProps {
   params: Promise<{ slug: string }>;
 }

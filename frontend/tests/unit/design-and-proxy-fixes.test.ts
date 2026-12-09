@@ -10,11 +10,20 @@ const redirectMock = vi.fn((url: string) => {
 
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => redirectMock(url),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    toString: () => "",
+    get: () => undefined,
+  }),
 }));
 
 import RootPage from "@/app/page";
 import { POST as proxyPost } from "@/app/api/v1/[...path]/route";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getApiBaseCandidates, normalizeApiOrigin } from "@/lib/api";
+import { publicApiFetch } from "@/lib/server-api";
 
 const SRC_ROOT = resolve(__dirname, "../../src");
 
@@ -22,6 +31,9 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   delete process.env.API_INTERNAL_URL;
+  delete process.env.NEXT_PUBLIC_API_URL;
+  delete process.env.VERCEL;
+  delete process.env.VERCEL_ENV;
 });
 
 describe("ENQU MADE branding, root redirect to /shop, and auth proxy fixes", () => {
@@ -124,5 +136,50 @@ describe("ENQU MADE branding, root redirect to /shop, and auth proxy fixes", () 
       status: 400,
       message: "Invalid HTTP request received.",
     });
+  });
+
+  it("normalizes empty, schemeless, and /api/v1-suffixed API_INTERNAL_URL values cleanly", () => {
+    expect(normalizeApiOrigin("")).toBeNull();
+    expect(normalizeApiOrigin("   ")).toBeNull();
+    expect(normalizeApiOrigin("enku-made-api.onrender.com/")).toBe(
+      "https://enku-made-api.onrender.com"
+    );
+    expect(normalizeApiOrigin("https://enku-made-api.onrender.com/api/v1/")).toBe(
+      "https://enku-made-api.onrender.com"
+    );
+    expect(normalizeApiOrigin("localhost:8000")).toBe("http://localhost:8000");
+
+    process.env.API_INTERNAL_URL = "   ";
+    expect(getApiBaseCandidates()).toEqual(["http://127.0.0.1:8000", "http://localhost:8000"]);
+
+    process.env.VERCEL = "1";
+    expect(getApiBaseCandidates()).toEqual(["https://enqu-made.onrender.com"]);
+
+    process.env.API_INTERNAL_URL = "https://enqu-made.vercel.app/api/v1";
+    expect(getApiBaseCandidates()).toEqual(["https://enqu-made.onrender.com"]);
+
+    process.env.API_INTERNAL_URL = "https://custom-api.onrender.com/api/v1/docs";
+    expect(getApiBaseCandidates()).toEqual(["https://custom-api.onrender.com"]);
+  });
+
+  it("retries publicApiFetch once when the upstream backend returns a transient 503", async () => {
+    process.env.API_INTERNAL_URL = "https://enku-made-api.onrender.com";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("Service Unavailable", { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ id: "c1", name: "Pottery", slug: "pottery" }]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const categories = await publicApiFetch<Array<{ id: string; name: string }>>(
+      "/api/v1/categories",
+      60
+    );
+    expect(categories).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

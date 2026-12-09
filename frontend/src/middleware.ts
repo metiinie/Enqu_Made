@@ -1,23 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { getApiBaseCandidates } from "@/lib/api";
 import type { AuthUser } from "@/lib/auth-types";
 import { evaluateRouteAccess } from "@/lib/route-access";
 
 const SESSION_COOKIE_NAME = "enku_session";
-
-function getInternalApiCandidates(): string[] {
-  const raw = (
-    process.env.API_INTERNAL_URL ??
-    process.env.NEXT_PUBLIC_API_URL ??
-    "http://127.0.0.1:8000"
-  ).replace(/\/$/, "");
-
-  const ipv4First = raw.replace("://localhost:", "://127.0.0.1:");
-  if (ipv4First !== raw) {
-    return [ipv4First, raw];
-  }
-  return [ipv4First];
-}
 
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -36,7 +23,7 @@ export async function middleware(request: NextRequest) {
   let user: AuthUser | null = null;
   let networkError = false;
 
-  for (const base of getInternalApiCandidates()) {
+  for (const base of getApiBaseCandidates()) {
     try {
       const res = await fetch(`${base}/api/v1/auth/me`, {
         method: "GET",

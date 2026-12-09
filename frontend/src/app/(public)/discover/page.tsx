@@ -21,6 +21,7 @@ import { t } from "@/lib/i18n";
 import { publicApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
+export const maxDuration = 60;
 export const revalidate = 20;
 
 const fallbackCategories = [

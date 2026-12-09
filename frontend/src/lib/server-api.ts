@@ -3,54 +3,59 @@ import { cookies } from "next/headers";
 
 import {
   ApiError,
-  type ApiErrorPayload,
+  extractResponseError,
   fallbackHttpErrorMessage,
-  getApiBaseUrl,
+  getApiBaseCandidates,
 } from "@/lib/api";
 import type { AuthUser } from "@/lib/auth-types";
 
 const SESSION_COOKIE_NAME = "enku_session";
 
-async function fetchInternalWithFallback(url: string, init: RequestInit): Promise<Response> {
-  try {
-    return await fetch(url, init);
-  } catch {
-    try {
-      if (url.includes("://127.0.0.1:")) {
-        return await fetch(url.replace("://127.0.0.1:", "://localhost:"), init);
+async function fetchInternalWithFallback(
+  path: string,
+  init: RequestInit,
+  retries = 0
+): Promise<Response> {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const candidates = getApiBaseCandidates();
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    let lastStatusResponse: Response | null = null;
+    for (const base of candidates) {
+      const targetUrl = `${base.replace(/\/$/, "")}${normalizedPath}`;
+      try {
+        const res = await fetch(targetUrl, init);
+        if (
+          attempt < retries &&
+          (res.status === 502 || res.status === 503 || res.status === 504)
+        ) {
+          lastStatusResponse = res;
+          break;
+        }
+        return res;
+      } catch {
+        // Try next loopback candidate or retry
       }
-      if (url.includes("://localhost:")) {
-        return await fetch(url.replace("://localhost:", "://127.0.0.1:"), init);
-      }
-    } catch {
-      throw new ApiError(
-        503,
-        "BACKEND_UNREACHABLE",
-        fallbackHttpErrorMessage(503)
-      );
     }
-    throw new ApiError(
-      503,
-      "BACKEND_UNREACHABLE",
-      fallbackHttpErrorMessage(503)
-    );
+
+    if (attempt < retries) {
+      await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 700 : 1200));
+      continue;
+    }
+
+    if (lastStatusResponse) {
+      return lastStatusResponse;
+    }
   }
+
+  throw new ApiError(503, "BACKEND_UNREACHABLE", fallbackHttpErrorMessage(503));
 }
 
 async function parseOrThrow<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    let payload: ApiErrorPayload | null = null;
-    try {
-      payload = (await response.json()) as ApiErrorPayload;
-    } catch {
-      payload = null;
-    }
-    throw new ApiError(
-      response.status,
-      payload?.error?.code ?? "HTTP_ERROR",
-      payload?.error?.message ?? fallbackHttpErrorMessage(response.status),
-      payload?.error?.details
-    );
+    const rawText = await response.text().catch(() => "");
+    const parsed = extractResponseError(rawText, response.status);
+    throw new ApiError(response.status, parsed.code, parsed.message, parsed.details);
   }
   return (await response.json()) as T;
 }
@@ -60,15 +65,17 @@ async function parseOrThrow<T>(response: Response): Promise<T> {
  * per-render memoization so public pages switch tabs instantaneously.
  */
 export async function publicApiFetch<T>(path: string, revalidateSeconds = 20): Promise<T> {
-  const baseUrl = getApiBaseUrl().replace(/\/$/, "");
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const response = await fetchInternalWithFallback(`${baseUrl}${normalizedPath}`, {
-    method: "GET",
-    next: { revalidate: revalidateSeconds },
-    headers: {
-      "Content-Type": "application/json",
+  const response = await fetchInternalWithFallback(
+    path,
+    {
+      method: "GET",
+      next: { revalidate: revalidateSeconds },
+      headers: {
+        "Content-Type": "application/json",
+      },
     },
-  });
+    2
+  );
   return parseOrThrow<T>(response);
 }
 
@@ -78,10 +85,8 @@ export async function publicApiFetch<T>(path: string, revalidateSeconds = 20): P
 export async function serverApiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const cookieStore = await cookies();
   const cookieHeader = cookieStore.toString();
-  const baseUrl = getApiBaseUrl().replace(/\/$/, "");
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
 
-  const response = await fetchInternalWithFallback(`${baseUrl}${normalizedPath}`, {
+  const response = await fetchInternalWithFallback(path, {
     ...init,
     cache: "no-store",
     headers: {

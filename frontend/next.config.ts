@@ -3,10 +3,27 @@ import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
 
 const projectRoot = dirname(fileURLToPath(import.meta.url));
-const apiInternalOrigin = (process.env.API_INTERNAL_URL ?? "http://127.0.0.1:8000")
-  .trim()
-  .replace(/\/$/, "")
-  .replace("://localhost:", "://127.0.0.1:");
+const isVercelEnv = process.env.VERCEL === "1" || Boolean(process.env.VERCEL_ENV);
+const rawCandidate =
+  process.env.API_INTERNAL_URL?.trim() ||
+  process.env.NEXT_PUBLIC_API_URL?.trim() ||
+  (isVercelEnv ? "https://enqu-made.onrender.com" : "http://127.0.0.1:8000");
+const withScheme = /^https?:\/\//i.test(rawCandidate)
+  ? rawCandidate
+  : rawCandidate.startsWith("localhost") || rawCandidate.startsWith("127.0.0.1")
+    ? `http://${rawCandidate}`
+    : `https://${rawCandidate}`;
+let normalizedOrigin = withScheme.replace(/\/+$/, "").replace(/\/api(?:\/v1)?$/i, "");
+try {
+  const parsed = new URL(withScheme);
+  normalizedOrigin =
+    isVercelEnv && parsed.hostname.toLowerCase().endsWith(".vercel.app")
+      ? "https://enqu-made.onrender.com"
+      : parsed.origin;
+} catch {
+  // keep fallback normalizedOrigin
+}
+const apiInternalOrigin = normalizedOrigin.replace("://localhost:", "://127.0.0.1:");
 
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",

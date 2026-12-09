@@ -78,7 +78,7 @@ Have your external provider keys ready (for full production mode):
    | `SESSION_TTL_DAYS` | `14` |
    | `FRONTEND_URL` | `https://your-project.vercel.app` *(update right after Step 4)* |
    | `CORS_ORIGINS` | `https://your-project.vercel.app` *(update right after Step 4)* |
-   | `BACKEND_URL` | `https://enku-made-api.onrender.com` *(match your Render service URL)* |
+   | `BACKEND_URL` | `https://enqu-made.onrender.com` *(match your Render service URL)* |
    | `ADMIN_SEED_EMAIL` | `admin@enkumade.et` *(or your own admin email)* |
    | `ADMIN_SEED_PASSWORD` | *(Strong non-default admin password — required in production)* |
    | `PAYMENT_PROVIDER` | `chapa` |
@@ -110,8 +110,8 @@ Have your external provider keys ready (for full production mode):
    - **Framework Preset:** `Next.js`
    - **Install Command:** `pnpm install --frozen-lockfile`
    - **Build Command:** `pnpm build`
-3. Open **Environment Variables** and add **before clicking Deploy** *(required because `next.config.ts` compiles `/api/v1/*` rewrites during `next build`)*:
-   - `API_INTERNAL_URL` = `https://<your-render-api>.onrender.com` *(exact Render URL, NO trailing slash)*
+3. Open **Environment Variables** and add **before clicking Deploy** *(Vercel builds also default to `https://enqu-made.onrender.com` when `API_INTERNAL_URL` is unset, and `/api/v1/[...path]` reads `API_INTERNAL_URL` at runtime)*:
+   - `API_INTERNAL_URL` = `https://enqu-made.onrender.com` *(exact Render URL, NO trailing slash)*
    - `NEXT_PUBLIC_APP_URL` = `https://<your-vercel-project>.vercel.app`
    - `TZ` = `Africa/Addis_Ababa`
 4. Click **Deploy**.

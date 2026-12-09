@@ -17,6 +17,7 @@ import { etb } from "@/lib/money";
 import { publicApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
+export const maxDuration = 60;
 export const revalidate = 20;
 
 export const metadata: Metadata = {

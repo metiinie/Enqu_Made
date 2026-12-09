@@ -33,7 +33,7 @@ services:
       - key: FRONTEND_URL
         sync: false # Set to your Vercel URL, e.g. https://enku-made.vercel.app
       - key: BACKEND_URL
-        sync: false # Set to your Render URL, e.g. https://enku-made-api.onrender.com
+        sync: false # Set to your Render URL, e.g. https://enqu-made.onrender.com
       - key: CORS_ORIGINS
         sync: false # Comma-separated origins matching FRONTEND_URL
       - key: ADMIN_SEED_EMAIL
