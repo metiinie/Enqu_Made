@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Form from "next/form";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Heart, Menu, Search, ShoppingBag, User, X } from "lucide-react";
@@ -97,9 +98,8 @@ export function SiteHeader() {
             </Link>
           </div>
 
-          <form
+          <Form
             action="/shop"
-            method="get"
             role="search"
             className="hidden max-w-md flex-1 items-center md:flex"
           >
@@ -119,7 +119,7 @@ export function SiteHeader() {
                 className="h-10 w-full rounded-full border border-[var(--sand-dark)] bg-white/95 py-2 pr-4 pl-10 text-sm text-[var(--charcoal)] placeholder:text-[var(--muted)]/80 transition-colors focus:border-[var(--forest)] focus:bg-white"
               />
             </div>
-          </form>
+          </Form>
 
           <div className="flex items-center gap-0.5 sm:gap-1.5">
             <button
@@ -224,9 +224,8 @@ export function SiteHeader() {
           id="mobile-search-panel"
           className="border-t border-[var(--sand)] bg-[var(--offwhite)] px-4 py-2.5 md:hidden"
         >
-          <form
+          <Form
             action="/shop"
-            method="get"
             role="search"
             onSubmit={() => setMobileSearchOpen(false)}
             className="flex items-center gap-2"
@@ -248,7 +247,7 @@ export function SiteHeader() {
                 className="h-11 w-full rounded-full border border-[var(--sand-dark)] bg-white py-2 pr-4 pl-10 text-sm text-[var(--charcoal)] placeholder:text-[var(--muted)]"
               />
             </div>
-          </form>
+          </Form>
         </div>
       )}
 

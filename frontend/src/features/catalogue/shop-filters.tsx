@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Form from "next/form";
 import Link from "next/link";
 import { SlidersHorizontal, X } from "lucide-react";
 
@@ -268,9 +269,9 @@ export function ShopFilters(props: ShopFiltersProps) {
                 </button>
               </div>
 
-              <form action="/shop" method="get" className="mt-4">
+              <Form action="/shop" onSubmit={() => setSheetOpen(false)} className="mt-4">
                 <FilterFields {...props} />
-              </form>
+              </Form>
             </div>
           </div>
         )}
@@ -278,13 +279,12 @@ export function ShopFilters(props: ShopFiltersProps) {
 
       {/* Desktop filter sidebar */}
       <aside className="hidden w-60 shrink-0 md:block lg:sticky lg:top-36">
-        <form
+        <Form
           action="/shop"
-          method="get"
           className="rounded-2xl border border-[var(--sand-dark)]/80 bg-white p-5"
         >
           <FilterFields {...props} />
-        </form>
+        </Form>
       </aside>
     </>
   );

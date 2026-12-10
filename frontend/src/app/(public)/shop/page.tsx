@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LayoutGrid, List } from "lucide-react";
@@ -83,24 +84,17 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
 
   let categories: CategoryItem[] = [];
   let cities: string[] = [];
-  let productList: PublicProductListDto = { items: [], total: 0, limit: PAGE_SIZE, offset };
-  let loadError: string | null = null;
 
   try {
-    const [catsRes, locsRes, prodsRes] = await Promise.allSettled([
+    const [catsRes, locsRes] = await Promise.allSettled([
       publicApiFetch<CategoryItem[]>("/api/v1/categories", 30),
       publicApiFetch<string[]>("/api/v1/catalogue/locations", 30),
-      publicApiFetch<PublicProductListDto>(`/api/v1/products?${apiParams.toString()}`, 0),
     ]);
     categories = catsRes.status === "fulfilled" ? catsRes.value : [];
     cities = locsRes.status === "fulfilled" ? locsRes.value : [];
-    if (prodsRes.status === "fulfilled") {
-      productList = prodsRes.value;
-    } else {
-      throw prodsRes.reason;
-    }
-  } catch (err) {
-    loadError = err instanceof Error ? err.message : "Unable to load catalogue.";
+  } catch {
+    categories = [];
+    cities = [];
   }
 
   function buildPageHref(targetPage: number, overrideView?: "grid" | "list"): string {
@@ -168,8 +162,154 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
     });
   }
 
-  const hasPrev = page > 1;
-  const hasNext = offset + productList.items.length < productList.total;
+  async function ShopResults() {
+    let productList: PublicProductListDto = { items: [], total: 0, limit: PAGE_SIZE, offset };
+    let loadError: string | null = null;
+
+    try {
+      productList = await publicApiFetch<PublicProductListDto>(
+        `/api/v1/products?${apiParams.toString()}`,
+        0
+      );
+    } catch (err) {
+      loadError = err instanceof Error ? err.message : "Unable to load catalogue.";
+    }
+
+    const hasPrev = page > 1;
+    const hasNext = offset + productList.items.length < productList.total;
+
+    return (
+      <div className="min-w-0 flex-1 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+              {t("shop.resultsCount", { total: productList.total })}
+            </p>
+
+            {activeChips.length > 0 && (
+              <div
+                aria-label={t("shop.activeFiltersLabel")}
+                className="flex flex-wrap items-center gap-2"
+              >
+                {activeChips.map((chip) => (
+                  <Link
+                    key={chip.key}
+                    href={chip.href}
+                    aria-label={t("shop.removeFilterAria", { label: chip.label })}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--sand-dark)] bg-white px-3.5 text-xs font-semibold text-[var(--charcoal)] transition-colors hover:border-[var(--clay-strong)] hover:bg-[var(--sand)]"
+                  >
+                    <span>{chip.label}</span>
+                    <span aria-hidden="true" className="text-[var(--muted)]">
+                      ×
+                    </span>
+                  </Link>
+                ))}
+                <Link
+                  href="/shop"
+                  className="inline-flex min-h-11 items-center px-2 text-xs font-semibold text-[var(--clay-strong)] hover:underline"
+                >
+                  {t("shop.clearFilters")}
+                </Link>
+              </div>
+            )}
+          </div>
+
+          <div className="hidden items-center gap-1 rounded-full border border-[var(--sand-dark)] bg-white p-1 sm:inline-flex">
+            <Link
+              href={buildPageHref(page, "grid")}
+              aria-label={t("shop.viewGridAria")}
+              aria-current={view === "grid" ? "true" : undefined}
+              className={cn(
+                "inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors",
+                view === "grid"
+                  ? "bg-[var(--forest)] text-white"
+                  : "text-[var(--muted)] hover:text-[var(--charcoal)]"
+              )}
+            >
+              <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link
+              href={buildPageHref(page, "list")}
+              aria-label={t("shop.viewListAria")}
+              aria-current={view === "list" ? "true" : undefined}
+              className={cn(
+                "inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors",
+                view === "list"
+                  ? "bg-[var(--forest)] text-white"
+                  : "text-[var(--muted)] hover:text-[var(--charcoal)]"
+              )}
+            >
+              <List className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+
+        {loadError ? (
+          <div
+            role="alert"
+            className="flex flex-col items-start gap-3 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-6 text-sm text-[var(--danger)] sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p>
+              {t("common.errorPrefix")} {loadError}
+            </p>
+            <ShopRetryButton />
+          </div>
+        ) : productList.items.length === 0 ? (
+          <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-10 text-center space-y-4">
+            <p className="text-sm text-[var(--muted)]">{t("shop.empty")}</p>
+            <Link href="/shop" className={cn(buttonVariants({ variant: "secondary" }))}>
+              {t("shop.clearFilters")}
+            </Link>
+          </div>
+        ) : (
+          <>
+            <div
+              className={cn(
+                view === "list"
+                  ? "grid grid-cols-1 gap-4"
+                  : "grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3"
+              )}
+            >
+              {productList.items.map((prod) => (
+                <ProductCard key={prod.id} product={prod} view={view} />
+              ))}
+            </div>
+
+            {(hasPrev || hasNext) && (
+              <nav
+                aria-label="Pagination"
+                className="flex items-center justify-between border-t border-[var(--sand-dark)] pt-4"
+              >
+                {hasPrev ? (
+                  <Link
+                    href={buildPageHref(page - 1)}
+                    className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+                  >
+                    {t("shop.prevPage")}
+                  </Link>
+                ) : (
+                  <span />
+                )}
+
+                <span className="text-xs text-[var(--charcoal)]/75">Page {page}</span>
+
+                {hasNext ? (
+                  <Link
+                    href={buildPageHref(page + 1)}
+                    className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+                  >
+                    {t("shop.nextPage")}
+                  </Link>
+                ) : (
+                  <span />
+                )}
+              </nav>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-10 space-y-6">
@@ -227,140 +367,23 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
             cities={cities}
             current={{ q, category, city, minEtb, maxEtb, inStock, sort, view }}
           />
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)] md:hidden">
-            {t("shop.resultsCount", { total: productList.total })}
-          </p>
         </div>
 
-        <div className="min-w-0 flex-1 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="hidden text-xs font-semibold uppercase tracking-wider text-[var(--muted)] md:block">
-                {t("shop.resultsCount", { total: productList.total })}
-              </p>
-
-              {activeChips.length > 0 && (
-                <div
-                  aria-label={t("shop.activeFiltersLabel")}
-                  className="flex flex-wrap items-center gap-2"
-                >
-                  {activeChips.map((chip) => (
-                    <Link
-                      key={chip.key}
-                      href={chip.href}
-                      aria-label={t("shop.removeFilterAria", { label: chip.label })}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--sand-dark)] bg-white px-3.5 text-xs font-semibold text-[var(--charcoal)] transition-colors hover:border-[var(--clay-strong)] hover:bg-[var(--sand)]"
-                    >
-                      <span>{chip.label}</span>
-                      <span aria-hidden="true" className="text-[var(--muted)]">
-                        ×
-                      </span>
-                    </Link>
-                  ))}
-                  <Link
-                    href="/shop"
-                    className="inline-flex min-h-11 items-center px-2 text-xs font-semibold text-[var(--clay-strong)] hover:underline"
-                  >
-                    {t("shop.clearFilters")}
-                  </Link>
-                </div>
-              )}
-            </div>
-
-            <div className="hidden items-center gap-1 rounded-full border border-[var(--sand-dark)] bg-white p-1 sm:inline-flex">
-              <Link
-                href={buildPageHref(page, "grid")}
-                aria-label={t("shop.viewGridAria")}
-                aria-current={view === "grid" ? "true" : undefined}
-                className={cn(
-                  "inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors",
-                  view === "grid"
-                    ? "bg-[var(--forest)] text-white"
-                    : "text-[var(--muted)] hover:text-[var(--charcoal)]"
-                )}
-              >
-                <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link
-                href={buildPageHref(page, "list")}
-                aria-label={t("shop.viewListAria")}
-                aria-current={view === "list" ? "true" : undefined}
-                className={cn(
-                  "inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors",
-                  view === "list"
-                    ? "bg-[var(--forest)] text-white"
-                    : "text-[var(--muted)] hover:text-[var(--charcoal)]"
-                )}
-              >
-                <List className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-
-          {loadError ? (
-            <div
-              role="alert"
-              className="flex flex-col items-start gap-3 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-6 text-sm text-[var(--danger)] sm:flex-row sm:items-center sm:justify-between"
-            >
-              <p>
-                {t("common.errorPrefix")} {loadError}
-              </p>
-              <ShopRetryButton />
-            </div>
-          ) : productList.items.length === 0 ? (
-            <div className="rounded-2xl border border-[var(--sand-dark)] bg-white p-10 text-center space-y-4">
-              <p className="text-sm text-[var(--muted)]">{t("shop.empty")}</p>
-              <Link href="/shop" className={cn(buttonVariants({ variant: "secondary" }))}>
-                {t("shop.clearFilters")}
-              </Link>
-            </div>
-          ) : (
-            <>
-              <div
-                className={cn(
-                  view === "list"
-                    ? "grid grid-cols-1 gap-4"
-                    : "grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3"
-                )}
-              >
-                {productList.items.map((prod) => (
-                  <ProductCard key={prod.id} product={prod} view={view} />
+        <Suspense
+          key={`${apiParams.toString()}:${view}`}
+          fallback={
+            <div className="min-w-0 flex-1 space-y-5" aria-hidden="true">
+              <div className="h-5 w-36 animate-pulse rounded-lg bg-[var(--sand)]" />
+              <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <div key={n} className="h-72 animate-pulse rounded-2xl bg-[var(--sand)]" />
                 ))}
               </div>
-
-              {(hasPrev || hasNext) && (
-                <nav
-                  aria-label="Pagination"
-                  className="flex items-center justify-between border-t border-[var(--sand-dark)] pt-4"
-                >
-                  {hasPrev ? (
-                    <Link
-                      href={buildPageHref(page - 1)}
-                      className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
-                    >
-                      {t("shop.prevPage")}
-                    </Link>
-                  ) : (
-                    <span />
-                  )}
-
-                  <span className="text-xs text-[var(--charcoal)]/75">Page {page}</span>
-
-                  {hasNext ? (
-                    <Link
-                      href={buildPageHref(page + 1)}
-                      className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
-                    >
-                      {t("shop.nextPage")}
-                    </Link>
-                  ) : (
-                    <span />
-                  )}
-                </nav>
-              )}
-            </>
-          )}
-        </div>
+            </div>
+          }
+        >
+          <ShopResults />
+        </Suspense>
       </div>
     </div>
   );

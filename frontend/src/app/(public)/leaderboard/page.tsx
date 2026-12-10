@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { Award, MapPin, Star } from "lucide-react";
 
@@ -191,7 +192,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
           })}
         </nav>
 
-        <form method="GET" action="/leaderboard" className="flex flex-wrap items-center gap-2">
+        <Form action="/leaderboard" className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="period" value={periodParam} />
           <select
             name="category"
@@ -227,7 +228,7 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
           >
             {t("shop.applyFilters")}
           </button>
-        </form>
+        </Form>
       </div>
 
       {/* Ranked Leaderboard */}

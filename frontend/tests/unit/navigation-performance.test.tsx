@@ -102,13 +102,35 @@ describe("Navigation speed, metadata caching, and Suspense streaming", () => {
 
     expect(shopSrc).toContain('"/api/v1/categories", 30');
     expect(shopSrc).toContain('"/api/v1/catalogue/locations", 30');
+    expect(shopSrc).toContain("<Suspense");
     expect(leaderboardSrc).toContain('"/api/v1/categories", 30');
     expect(leaderboardSrc).toContain('"/api/v1/catalogue/locations", 30');
     expect(leaderboardSrc).toContain("<Suspense");
+    expect(leaderboardSrc).toContain("<Form");
+    expect(leaderboardSrc).not.toMatch(/<form\b/i);
     expect(artisansSrc).toContain('"/api/v1/categories", 30');
     expect(artisansSrc).toContain('"/api/v1/catalogue/locations", 30');
+    expect(artisansSrc).toContain("<Suspense");
+    expect(artisansSrc).toContain("<Form");
+    expect(artisansSrc).not.toMatch(/<form\b/i);
     expect(productDetailSrc).toContain("<Suspense");
     expect(artisanDetailSrc).toContain("<Suspense");
+
+    const siteHeaderSrc = readFileSync(
+      resolve(SRC_ROOT, "components/layout/site-header.tsx"),
+      "utf8"
+    );
+    const shopFiltersSrc = readFileSync(
+      resolve(SRC_ROOT, "features/catalogue/shop-filters.tsx"),
+      "utf8"
+    );
+    const nextConfigSrc = readFileSync(resolve(SRC_ROOT, "../next.config.ts"), "utf8");
+    expect(siteHeaderSrc).toContain("<Form");
+    expect(siteHeaderSrc).not.toMatch(/<form\b/i);
+    expect(shopFiltersSrc).toContain("<Form");
+    expect(shopFiltersSrc).not.toMatch(/<form\b/i);
+    expect(nextConfigSrc).toContain("staleTimes");
+    expect(nextConfigSrc).toContain("dynamic:");
 
     for (const rel of [
       "app/(public)/about/page.tsx",
