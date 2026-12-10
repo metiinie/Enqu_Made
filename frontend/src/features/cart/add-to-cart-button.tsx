@@ -6,6 +6,7 @@ import { Minus, Plus, ShoppingBag } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
+  adjustSnapshotProductQuantityOptimistic,
   setSnapshotProductQuantityOptimistic,
   useCartSnapshot,
 } from "@/features/cart/use-cart-snapshot";
@@ -46,6 +47,14 @@ export function AddToCartButton({
     });
   }
 
+  function adjustQuantity(delta: number) {
+    if (availableStock <= 0 && delta > 0) return;
+    setError(null);
+    adjustSnapshotProductQuantityOptimistic(productId, delta, availableStock, (msg) => {
+      setError(msg);
+    });
+  }
+
   if (isOwnShopProduct) {
     return (
       <div className={className}>
@@ -73,7 +82,7 @@ export function AddToCartButton({
             <button
               type="button"
               aria-label="Decrease cart quantity"
-              onClick={() => changeQuantity(qtyInCart - 1)}
+              onClick={() => adjustQuantity(-1)}
               className="inline-flex h-11 w-10 shrink-0 items-center justify-center rounded-l-full text-[var(--charcoal)] hover:bg-[var(--sand)] active:bg-[var(--sand-dark)]"
             >
               <Minus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -88,7 +97,7 @@ export function AddToCartButton({
               type="button"
               disabled={atMaxStock}
               aria-label="Increase cart quantity"
-              onClick={() => changeQuantity(qtyInCart + 1)}
+              onClick={() => adjustQuantity(1)}
               className="inline-flex h-11 w-10 shrink-0 items-center justify-center rounded-r-full text-[var(--charcoal)] hover:bg-[var(--sand)] active:bg-[var(--sand-dark)] disabled:opacity-40"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -107,7 +116,7 @@ export function AddToCartButton({
             <button
               type="button"
               aria-label="Decrease cart quantity"
-              onClick={() => changeQuantity(qtyInCart - 1)}
+              onClick={() => adjustQuantity(-1)}
               className="inline-flex h-11 w-11 items-center justify-center rounded-l-lg text-[var(--charcoal)] hover:bg-[var(--sand)] active:bg-[var(--sand-dark)]"
             >
               <Minus className="h-4 w-4" aria-hidden="true" />
@@ -122,7 +131,7 @@ export function AddToCartButton({
               type="button"
               disabled={atMaxStock}
               aria-label="Increase cart quantity"
-              onClick={() => changeQuantity(qtyInCart + 1)}
+              onClick={() => adjustQuantity(1)}
               className="inline-flex h-11 w-11 items-center justify-center rounded-r-lg text-[var(--charcoal)] hover:bg-[var(--sand)] active:bg-[var(--sand-dark)] disabled:opacity-40"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />

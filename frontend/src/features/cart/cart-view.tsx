@@ -43,7 +43,13 @@ export function CartView() {
   const [error, setError] = useState<string | null>(null);
   const [notices, setNotices] = useState<string[]>([]);
 
+  const cartRef = useRef<CartDto>({ items: [], subtotalMinor: 0, currency: "ETB" });
   const lineSyncRef = useRef<Map<string, LineSyncState>>(new Map());
+
+  const commitCart = useCallback((nextCart: CartDto) => {
+    cartRef.current = nextCart;
+    setCart(nextCart);
+  }, []);
 
   const loadCart = useCallback(async () => {
     setLoading(true);
@@ -52,7 +58,7 @@ export function CartView() {
     try {
       const accountCart = await apiFetch<CartDto>("/api/v1/cart");
       setIsGuest(false);
-      setCart(accountCart);
+      commitCart(accountCart);
       applyServerCartToSnapshot(accountCart);
       const combinedWarnings = [...mergeWarnings, ...(accountCart.warnings ?? [])];
       if (combinedWarnings.length > 0) {
@@ -63,14 +69,14 @@ export function CartView() {
         setIsGuest(true);
         const guestItems = readGuestCart();
         if (guestItems.length === 0) {
-          setCart({ items: [], subtotalMinor: 0, currency: "ETB" });
+          commitCart({ items: [], subtotalMinor: 0, currency: "ETB" });
         } else {
           try {
             const quoted = await apiFetch<CartDto>("/api/v1/cart/quote", {
               method: "POST",
               body: JSON.stringify({ items: guestItems }),
             });
-            setCart(quoted);
+            commitCart(quoted);
             const syncedGuest = quoted.items.map((line) => ({
               productId: line.productId,
               quantity: line.quantity,
@@ -91,7 +97,7 @@ export function CartView() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [commitCart]);
 
   useEffect(() => {
     void loadCart();
@@ -130,10 +136,10 @@ export function CartView() {
       }
 
       lineSyncRef.current.delete(productId);
-      applyServerCartToSnapshot(updated);
-      // Only overwrite local UI if no other product line is mid-edit
+      // Only overwrite local UI & header snapshot if no other product line is mid-edit
       if (lineSyncRef.current.size === 0) {
-        setCart(updated);
+        applyServerCartToSnapshot(updated);
+        commitCart(updated);
       }
       if (updated.warnings && updated.warnings.length > 0) {
         setNotices(updated.warnings);
@@ -142,10 +148,16 @@ export function CartView() {
       syncState.inFlight = false;
       const rollback = syncState.fallbackCart;
       lineSyncRef.current.delete(productId);
-      setCart(rollback);
+      commitCart(rollback);
       applyServerCartToSnapshot(rollback);
       setError(err instanceof ApiError ? err.message : "Unable to update cart.");
     }
+  }
+
+  function adjustQty(productId: string, delta: number) {
+    const currentLine = cartRef.current.items.find((item) => item.productId === productId);
+    if (!currentLine) return;
+    updateQty(currentLine, currentLine.quantity + delta);
   }
 
   function updateQty(line: CartLineDto, nextQty: number) {
@@ -164,63 +176,71 @@ export function CartView() {
         ? Math.min(clampedNext, line.availableStock)
         : clampedNext;
 
-    // Instant 0 ms optimistic cart calculation (never locks +/- buttons)
-    setCart((prevCart) => {
-      const existingSync = lineSyncRef.current.get(line.productId);
-      const fallbackCart = existingSync ? existingSync.fallbackCart : prevCart;
+    // Instant 0 ms optimistic cart calculation (never locks +/- buttons).
+    // Compute nextCart outside setCart so external snapshot/storage notifications
+    // never execute inside React's state updater / render phase.
+    const prevCart = cartRef.current;
+    const existingSync = lineSyncRef.current.get(line.productId);
+    const fallbackCart = existingSync ? existingSync.fallbackCart : prevCart;
 
-      const optimisticLines =
-        effectiveQty === 0
-          ? prevCart.items.filter((item) => item.productId !== line.productId)
-          : prevCart.items.map((item) => {
-              if (item.productId !== line.productId) return item;
-              const nowAvailable =
-                item.unavailableReason === "OWN_SHOP" || item.unavailableReason === "UNAVAILABLE"
-                  ? false
-                  : item.availableStock > 0 && effectiveQty <= item.availableStock;
-              return {
-                ...item,
-                quantity: effectiveQty,
-                lineTotalMinor: item.unitPriceMinor * effectiveQty,
-                isAvailable: nowAvailable,
-                unavailableReason: nowAvailable ? null : item.unavailableReason,
-              };
-            });
+    const optimisticLines =
+      effectiveQty === 0
+        ? prevCart.items.filter((item) => item.productId !== line.productId)
+        : prevCart.items.map((item) => {
+            if (item.productId !== line.productId) return item;
+            const nowAvailable =
+              item.unavailableReason === "OWN_SHOP" || item.unavailableReason === "UNAVAILABLE"
+                ? false
+                : item.availableStock > 0 && effectiveQty <= item.availableStock;
+            return {
+              ...item,
+              quantity: effectiveQty,
+              lineTotalMinor: item.unitPriceMinor * effectiveQty,
+              isAvailable: nowAvailable,
+              unavailableReason: nowAvailable ? null : item.unavailableReason,
+            };
+          });
 
-      const nextCart = computeOptimisticCart(optimisticLines, prevCart.currency);
+    const nextCart = computeOptimisticCart(optimisticLines, prevCart.currency);
+    commitCart(nextCart);
 
-      if (isGuest) {
-        // 0 ms local guest cart update — zero network round-trip required
-        setGuestCartItemQuantity(
-          line.productId,
-          effectiveQty,
-          line.availableStock > 0 ? line.availableStock : undefined
-        );
-      } else {
-        applyServerCartToSnapshot(nextCart);
-        if (existingSync?.timer) {
+    if (isGuest) {
+      // 0 ms local guest cart update — zero network round-trip required
+      setGuestCartItemQuantity(
+        line.productId,
+        effectiveQty,
+        line.availableStock > 0 ? line.availableStock : undefined
+      );
+    } else {
+      applyServerCartToSnapshot(nextCart);
+      if (existingSync) {
+        if (existingSync.timer) {
           clearTimeout(existingSync.timer);
+          existingSync.timer = null;
         }
+        existingSync.desiredQty = effectiveQty;
+        if (!existingSync.inFlight) {
+          existingSync.timer = setTimeout(() => {
+            void flushServerLineUpdate(line.productId);
+          }, 120);
+        }
+      } else {
         const entry: LineSyncState = {
           desiredQty: effectiveQty,
           fallbackCart,
           timer: null,
-          inFlight: existingSync?.inFlight ?? false,
+          inFlight: false,
         };
         lineSyncRef.current.set(line.productId, entry);
-        if (!entry.inFlight) {
-          entry.timer = setTimeout(() => {
-            void flushServerLineUpdate(line.productId);
-          }, 120);
-        }
+        entry.timer = setTimeout(() => {
+          void flushServerLineUpdate(line.productId);
+        }, 120);
       }
-
-      return nextCart;
-    });
+    }
   }
 
   async function handleClearCart() {
-    const previousCart = cart;
+    const previousCart = cartRef.current;
     setClearing(true);
     setError(null);
     for (const st of lineSyncRef.current.values()) {
@@ -229,7 +249,7 @@ export function CartView() {
     lineSyncRef.current.clear();
 
     const emptyCart: CartDto = { items: [], subtotalMinor: 0, currency: "ETB" };
-    setCart(emptyCart);
+    commitCart(emptyCart);
 
     try {
       if (isGuest) {
@@ -240,7 +260,7 @@ export function CartView() {
         notifyCartUpdated();
       }
     } catch (err) {
-      setCart(previousCart);
+      commitCart(previousCart);
       if (!isGuest) {
         applyServerCartToSnapshot(previousCart);
       } else {
@@ -393,7 +413,7 @@ export function CartView() {
                       <button
                         type="button"
                         aria-label={`Decrease quantity of ${line.title}`}
-                        onClick={() => updateQty(line, line.quantity - 1)}
+                        onClick={() => adjustQty(line.productId, -1)}
                         className="inline-flex h-11 w-11 items-center justify-center rounded-l-md text-[var(--charcoal)] hover:bg-[var(--sand)] active:bg-[var(--sand-dark)]"
                       >
                         <Minus className="h-4 w-4" aria-hidden="true" />
@@ -408,7 +428,7 @@ export function CartView() {
                         type="button"
                         disabled={!line.isAvailable || atStockCap}
                         aria-label={`Increase quantity of ${line.title}`}
-                        onClick={() => updateQty(line, line.quantity + 1)}
+                        onClick={() => adjustQty(line.productId, 1)}
                         className="inline-flex h-11 w-11 items-center justify-center rounded-r-md text-[var(--charcoal)] hover:bg-[var(--sand)] active:bg-[var(--sand-dark)] disabled:opacity-40"
                       >
                         <Plus className="h-4 w-4" aria-hidden="true" />

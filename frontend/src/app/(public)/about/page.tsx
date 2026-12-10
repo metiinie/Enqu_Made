@@ -5,7 +5,7 @@ import { AlertTriangle } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import type { ContentPageDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
-import { serverApiFetch } from "@/lib/server-api";
+import { publicApiFetch } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default async function AboutPage() {
   let remote: ContentPageDto | null = null;
   try {
-    remote = await serverApiFetch<ContentPageDto>("/api/v1/content/about");
+    remote = await publicApiFetch<ContentPageDto>("/api/v1/content/about", 60);
   } catch {
     remote = null;
   }

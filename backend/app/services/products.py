@@ -681,9 +681,6 @@ def list_public_products(
     if seller_id:
         base_stmt = base_stmt.where(Product.seller_id == seller_id)
 
-    count_stmt = sa.select(sa.func.count()).select_from(base_stmt.subquery())
-    total = int(db.execute(count_stmt).scalar_one())
-
     sort_stmt = base_stmt
     order_clauses: tuple[sa.ColumnElement[Any], ...]
     if sort in ("price_asc", "priceAsc"):
@@ -761,6 +758,11 @@ def list_public_products(
         .offset(offset)
     )
     rows = list(db.execute(stmt).scalars().unique().all())
+    if offset == 0 and len(rows) < limit:
+        total = len(rows)
+    else:
+        count_stmt = sa.select(sa.func.count()).select_from(base_stmt.subquery())
+        total = int(db.execute(count_stmt).scalar_one())
     return rows, total
 
 

@@ -88,8 +88,8 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
 
   try {
     const [catsRes, locsRes, prodsRes] = await Promise.allSettled([
-      publicApiFetch<CategoryItem[]>("/api/v1/categories", 0),
-      publicApiFetch<string[]>("/api/v1/catalogue/locations", 0),
+      publicApiFetch<CategoryItem[]>("/api/v1/categories", 30),
+      publicApiFetch<string[]>("/api/v1/catalogue/locations", 30),
       publicApiFetch<PublicProductListDto>(`/api/v1/products?${apiParams.toString()}`, 0),
     ]);
     categories = catsRes.status === "fulfilled" ? catsRes.value : [];

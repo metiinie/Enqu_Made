@@ -858,24 +858,27 @@ def get_public_leaderboard(
         scope = cat.id
         scope_label = cat.slug
 
-    all_period_rows = list(
-        db.execute(
-            sa.select(SalesSummary)
-            .options(
-                joinedload(SalesSummary.seller).selectinload(SellerProfile.categories),
-                joinedload(SalesSummary.seller).selectinload(SellerProfile.badges),
-                joinedload(SalesSummary.seller).joinedload(SellerProfile.user),
-            )
-            .where(
-                SalesSummary.period == period,
-                SalesSummary.scope == scope,
-                SalesSummary.rank.is_not(None),
-            )
+    leaderboard_stmt = (
+        sa.select(SalesSummary)
+        .join(SellerProfile, SalesSummary.seller_id == SellerProfile.id)
+        .join(User, SellerProfile.user_id == User.id)
+        .options(
+            joinedload(SalesSummary.seller).selectinload(SellerProfile.categories),
+            joinedload(SalesSummary.seller).selectinload(SellerProfile.badges),
+            joinedload(SalesSummary.seller).joinedload(SellerProfile.user),
         )
-        .scalars()
-        .unique()
-        .all()
+        .where(
+            SalesSummary.period == period,
+            SalesSummary.scope == scope,
+            SalesSummary.rank.is_not(None),
+            SellerProfile.status == SellerStatus.APPROVED,
+            User.status == UserStatus.ACTIVE,
+        )
     )
+    if db.get_bind().dialect.name == "postgresql":
+        leaderboard_stmt = leaderboard_stmt.where(SalesSummary.period_start == bounds.start_utc)
+
+    all_period_rows = list(db.execute(leaderboard_stmt).scalars().unique().all())
 
     matching = [
         r

@@ -10,6 +10,20 @@ import {
 import type { AuthUser } from "@/lib/auth-types";
 
 const SESSION_COOKIE_NAME = "enku_session";
+const preferredBaseBySignature = new Map<string, string>();
+
+function getOrderedCandidates(): { candidates: string[]; signature: string } {
+  const baseList = getApiBaseCandidates();
+  const signature = baseList.join("|");
+  const preferred = preferredBaseBySignature.get(signature);
+  if (!preferred || baseList.length <= 1 || baseList[0] === preferred) {
+    return { candidates: baseList, signature };
+  }
+  return {
+    candidates: [preferred, ...baseList.filter((c) => c !== preferred)],
+    signature,
+  };
+}
 
 async function fetchInternalWithFallback(
   path: string,
@@ -17,9 +31,9 @@ async function fetchInternalWithFallback(
   retries = 0
 ): Promise<Response> {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const candidates = getApiBaseCandidates();
 
   for (let attempt = 0; attempt <= retries; attempt++) {
+    const { candidates, signature } = getOrderedCandidates();
     let lastStatusResponse: Response | null = null;
     for (const base of candidates) {
       const targetUrl = `${base.replace(/\/$/, "")}${normalizedPath}`;
@@ -32,8 +46,14 @@ async function fetchInternalWithFallback(
           lastStatusResponse = res;
           break;
         }
+        if (candidates.length > 1) {
+          preferredBaseBySignature.set(signature, base);
+        }
         return res;
       } catch {
+        if (preferredBaseBySignature.get(signature) === base) {
+          preferredBaseBySignature.delete(signature);
+        }
         // Try next loopback candidate or retry
       }
     }

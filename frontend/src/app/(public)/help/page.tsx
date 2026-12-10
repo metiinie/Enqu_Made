@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import type { ContentPageDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
-import { serverApiFetch } from "@/lib/server-api";
+import { publicApiFetch } from "@/lib/server-api";
 
 export const metadata: Metadata = {
   title: `Help & FAQ — ${t("brand.name")}`,
@@ -31,7 +31,7 @@ const faqs = [
 export default async function HelpPage() {
   let remote: ContentPageDto | null = null;
   try {
-    remote = await serverApiFetch<ContentPageDto>("/api/v1/content/help");
+    remote = await publicApiFetch<ContentPageDto>("/api/v1/content/help", 60);
   } catch {
     remote = null;
   }

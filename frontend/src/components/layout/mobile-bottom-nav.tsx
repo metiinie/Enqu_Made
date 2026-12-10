@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Award, LayoutGrid, ShoppingBag, Store, User } from "lucide-react";
@@ -10,7 +11,12 @@ import { cn } from "@/lib/utils";
 
 export function MobileBottomNav() {
   const pathname = usePathname();
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
   const { ready, isAuthenticated, totalUnits } = useCartSnapshot();
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
 
   // Hide on admin/seller workspaces and pages that already own a dedicated sticky mobile bottom action bar
   if (
@@ -44,14 +50,16 @@ export function MobileBottomNav() {
       <ul className="grid h-16 grid-cols-5">
         {items.map((item) => {
           const Icon = item.icon;
+          const activePath = pendingHref ?? pathname;
           const isActive = item.exact
-            ? pathname === item.href
-            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            ? activePath === item.href
+            : activePath === item.href || activePath.startsWith(`${item.href}/`);
 
           return (
             <li key={item.href} className="min-w-0">
               <Link
                 href={item.href}
+                onClick={() => setPendingHref(item.href)}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "relative flex h-full min-h-11 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition-colors",

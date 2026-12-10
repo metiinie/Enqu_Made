@@ -11,13 +11,10 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 export default async function BecomeASellerPage() {
-  const user = await getServerSessionUser();
-  let categories: CategoryItem[] = [];
-  try {
-    categories = await publicApiFetch<CategoryItem[]>("/api/v1/categories", 0);
-  } catch {
-    categories = [];
-  }
+  const [user, categories] = await Promise.all([
+    getServerSessionUser(),
+    publicApiFetch<CategoryItem[]>("/api/v1/categories", 30).catch(() => []),
+  ]);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:py-12">

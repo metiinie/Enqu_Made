@@ -36,6 +36,7 @@ let globalEventsBound = false;
 interface PendingProductSync {
   desiredQty: number;
   confirmedQty: number;
+  maxStock?: number;
   timer: ReturnType<typeof setTimeout> | null;
   inFlight: boolean;
   onError?: (message: string) => void;
@@ -107,6 +108,16 @@ function buildStateFromGuestStorage(): CartSnapshotState {
   for (const line of guestItems) {
     quantitiesByProduct[line.productId] = line.quantity;
   }
+  // Preserve any newer optimistic quantities still awaiting background sync (e.g. while !ready)
+  for (const [pid, entry] of pendingSyncByProduct.entries()) {
+    if (entry.timer !== null || entry.inFlight) {
+      if (entry.desiredQty <= 0) {
+        delete quantitiesByProduct[pid];
+      } else {
+        quantitiesByProduct[pid] = entry.desiredQty;
+      }
+    }
+  }
   return {
     ready: true,
     user: null,
@@ -130,6 +141,9 @@ export async function refreshCartSnapshot(): Promise<CartSnapshotState> {
   if (typeof window === "undefined") {
     return currentState;
   }
+  if (inflightRefresh) {
+    return inflightRefresh;
+  }
   // Immediately hydrate guest quantities from localStorage before network check so
   // initial guest UI has 0 ms latency
   if (!currentState.ready) {
@@ -138,10 +152,6 @@ export async function refreshCartSnapshot(): Promise<CartSnapshotState> {
       currentState = { ...guestInitial, ready: false };
       emitChange();
     }
-  }
-
-  if (inflightRefresh) {
-    return inflightRefresh;
   }
 
   inflightRefresh = (async () => {
@@ -207,21 +217,29 @@ async function flushProductSync(productId: string): Promise<void> {
   const entry = pendingSyncByProduct.get(productId);
   if (!entry || entry.inFlight) return;
   entry.timer = null;
+  entry.inFlight = true;
 
   if (!currentState.ready) {
-    await refreshCartSnapshot();
+    try {
+      await refreshCartSnapshot();
+    } catch {
+      // Ignore refresh failure; guest fallback below will handle unauthenticated state
+    }
   }
 
   if (!currentState.isAuthenticated || !currentState.user) {
-    setGuestCartItemQuantity(productId, entry.desiredQty);
+    const guestTarget = entry.desiredQty;
+    const maxStock = entry.maxStock;
+    entry.inFlight = false;
+    entry.confirmedQty = guestTarget;
     pendingSyncByProduct.delete(productId);
+    setGuestCartItemQuantity(productId, guestTarget, maxStock);
     currentState = buildStateFromGuestStorage();
     emitChange();
     return;
   }
 
   const targetQty = entry.desiredQty;
-  entry.inFlight = true;
 
   try {
     const updatedCart =
@@ -269,6 +287,7 @@ export function setSnapshotProductQuantityOptimistic(
   availableStock: number,
   onError?: (message: string) => void
 ): void {
+  const maxStock = availableStock > 0 ? availableStock : undefined;
   const clamped =
     availableStock > 0 ? Math.max(0, Math.min(nextQty, availableStock)) : Math.max(0, nextQty);
 
@@ -283,28 +302,54 @@ export function setSnapshotProductQuantityOptimistic(
 
   // If already known to be a guest, persist directly in localStorage in 0 ms with zero HTTP calls
   if (currentState.ready && !currentState.isAuthenticated) {
-    setGuestCartItemQuantity(productId, clamped, availableStock > 0 ? availableStock : undefined);
+    setGuestCartItemQuantity(productId, clamped, maxStock);
     return;
   }
 
-  if (existing?.timer) {
-    clearTimeout(existing.timer);
+  // Mutate the existing sync entry in-place so an in-flight flushProductSync call
+  // observes the latest desiredQty instead of reading a stale object reference.
+  if (existing) {
+    if (existing.timer) {
+      clearTimeout(existing.timer);
+      existing.timer = null;
+    }
+    existing.desiredQty = clamped;
+    existing.maxStock = maxStock;
+    existing.onError = onError;
+    if (!existing.inFlight) {
+      existing.timer = setTimeout(() => {
+        void flushProductSync(productId);
+      }, 120);
+    }
+    return;
   }
 
   const syncEntry: PendingProductSync = {
     desiredQty: clamped,
     confirmedQty,
+    maxStock,
     timer: null,
-    inFlight: existing?.inFlight ?? false,
+    inFlight: false,
     onError,
   };
   pendingSyncByProduct.set(productId, syncEntry);
+  syncEntry.timer = setTimeout(() => {
+    void flushProductSync(productId);
+  }, 120);
+}
 
-  if (!syncEntry.inFlight) {
-    syncEntry.timer = setTimeout(() => {
-      void flushProductSync(productId);
-    }, 120);
-  }
+/**
+ * Adjusts a product's cart quantity by a relative delta (+1 / -1) against the latest
+ * in-memory snapshot quantity so rapid clicks never lose increments before re-render.
+ */
+export function adjustSnapshotProductQuantityOptimistic(
+  productId: string,
+  delta: number,
+  availableStock: number,
+  onError?: (message: string) => void
+): void {
+  const currentQty = currentState.quantitiesByProduct[productId] ?? 0;
+  setSnapshotProductQuantityOptimistic(productId, currentQty + delta, availableStock, onError);
 }
 
 export async function toggleSnapshotWishlist(

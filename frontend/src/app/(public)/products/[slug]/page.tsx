@@ -1,4 +1,4 @@
-import { cache } from "react";
+import { Suspense, cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -57,15 +57,23 @@ export async function generateMetadata({ params }: ProductDetailPageProps): Prom
   }
 }
 
+async function ProductReviewsSection({ slug }: { slug: string }) {
+  try {
+    const reviewList = await publicApiFetch<PublicReviewListDto>(
+      `/api/v1/products/${encodeURIComponent(slug)}/reviews`,
+      0
+    );
+    return <ReviewList reviewList={reviewList} />;
+  } catch {
+    return <p className="text-sm text-[var(--muted)]">{t("reviews.empty")}</p>;
+  }
+}
+
 export default async function ProductDetailPage({ params }: ProductDetailPageProps) {
   const { slug } = await params;
   let product: PublicProductDetailDto | null;
-  let reviewList: PublicReviewListDto;
   try {
-    [product, reviewList] = await Promise.all([
-      fetchProduct(slug),
-      publicApiFetch<PublicReviewListDto>(`/api/v1/products/${encodeURIComponent(slug)}/reviews`, 0),
-    ]);
+    product = await fetchProduct(slug);
   } catch (err) {
     return (
       <ServerLoadError
@@ -314,7 +322,13 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
             >
               {t("product.reviewsHeading")}
             </h2>
-            <ReviewList reviewList={reviewList} />
+            <Suspense
+              fallback={
+                <div className="h-24 animate-pulse rounded-xl bg-[var(--sand)]" aria-hidden="true" />
+              }
+            >
+              <ProductReviewsSection slug={slug} />
+            </Suspense>
           </section>
         </div>
       </div>

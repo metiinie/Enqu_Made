@@ -38,8 +38,8 @@ export default async function ArtisansDirectoryPage({ searchParams }: ArtisansPa
 
   try {
     const [cats, locs, items] = await Promise.all([
-      publicApiFetch<CategoryItem[]>("/api/v1/categories", 0),
-      publicApiFetch<string[]>("/api/v1/catalogue/locations", 0),
+      publicApiFetch<CategoryItem[]>("/api/v1/categories", 30),
+      publicApiFetch<string[]>("/api/v1/catalogue/locations", 30),
       publicApiFetch<PublicArtisanSummaryDto[]>(
         `/api/v1/artisans${params.toString() ? `?${params.toString()}` : ""}`,
         0

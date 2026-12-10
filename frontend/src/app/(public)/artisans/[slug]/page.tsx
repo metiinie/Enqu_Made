@@ -1,4 +1,4 @@
-import { cache } from "react";
+import { Suspense, cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Award, MapPin, ShieldCheck, Star } from "lucide-react";
@@ -47,17 +47,34 @@ export async function generateMetadata({ params }: ArtisanShopPageProps): Promis
   }
 }
 
+async function ArtisanReviewsSection({ slug }: { slug: string }) {
+  try {
+    const reviewList = await publicApiFetch<PublicReviewListDto>(
+      `/api/v1/artisans/${encodeURIComponent(slug)}/reviews`,
+      0
+    );
+    return <ReviewList reviewList={reviewList} showProductLink />;
+  } catch {
+    return null;
+  }
+}
+
+async function ArtisanEnquirySection({ artisanSlug }: { artisanSlug: string }) {
+  const user = await getServerSessionUser().catch(() => null);
+  return (
+    <ArtisanEnquiryForm
+      artisanSlug={artisanSlug}
+      defaultName={user?.name ?? ""}
+      defaultEmail={user?.email ?? ""}
+    />
+  );
+}
+
 export default async function ArtisanShopPage({ params }: ArtisanShopPageProps) {
   const { slug } = await params;
   let artisan: PublicArtisanDetailDto | null;
-  let reviewList: PublicReviewListDto;
-  let user: Awaited<ReturnType<typeof getServerSessionUser>>;
   try {
-    [artisan, reviewList, user] = await Promise.all([
-      fetchArtisan(slug),
-      publicApiFetch<PublicReviewListDto>(`/api/v1/artisans/${encodeURIComponent(slug)}/reviews`, 0),
-      getServerSessionUser(),
-    ]);
+    artisan = await fetchArtisan(slug);
   } catch (err) {
     return (
       <ServerLoadError
@@ -210,16 +227,24 @@ export default async function ArtisanShopPage({ params }: ArtisanShopPageProps) 
         <h2 id="shop-reviews-heading" className="text-2xl font-bold text-[var(--charcoal)]">
           {t("product.reviewsHeading")}
         </h2>
-        <ReviewList reviewList={reviewList} showProductLink />
+        <Suspense
+          fallback={
+            <div className="h-24 animate-pulse rounded-xl bg-[var(--sand)]" aria-hidden="true" />
+          }
+        >
+          <ArtisanReviewsSection slug={slug} />
+        </Suspense>
       </section>
 
       {/* Customer enquiry form */}
       <section className="max-w-2xl">
-        <ArtisanEnquiryForm
-          artisanSlug={artisan.slug}
-          defaultName={user?.name ?? ""}
-          defaultEmail={user?.email ?? ""}
-        />
+        <Suspense
+          fallback={
+            <div className="h-44 animate-pulse rounded-2xl bg-[var(--sand)]" aria-hidden="true" />
+          }
+        >
+          <ArtisanEnquirySection artisanSlug={artisan.slug} />
+        </Suspense>
       </section>
     </div>
   );

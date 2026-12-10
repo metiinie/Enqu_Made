@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
@@ -5,7 +6,7 @@ import { AlertTriangle } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import type { ContentPageDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
-import { serverApiFetch } from "@/lib/server-api";
+import { publicApiFetch } from "@/lib/server-api";
 
 const FALLBACK_POLICY_PAGES: Record<string, { title: string; bodyMarkdown: string }> = {
   terms: {
@@ -44,12 +45,13 @@ interface PolicyPageProps {
   params: Promise<{ slug: string }>;
 }
 
-async function loadPolicyContent(
+const loadPolicyContent = cache(async function loadPolicyContent(
   slug: string
 ): Promise<{ title: string; bodyMarkdown: string; isDraft: boolean } | null> {
   try {
-    const remote = await serverApiFetch<ContentPageDto>(
-      `/api/v1/content/${encodeURIComponent(slug)}`
+    const remote = await publicApiFetch<ContentPageDto>(
+      `/api/v1/content/${encodeURIComponent(slug)}`,
+      60
     );
     return {
       title: remote.title,
@@ -64,7 +66,7 @@ async function loadPolicyContent(
     const fb = FALLBACK_POLICY_PAGES[slug];
     return fb ? { ...fb, isDraft: true } : null;
   }
-}
+});
 
 export async function generateMetadata({ params }: PolicyPageProps): Promise<Metadata> {
   const { slug } = await params;

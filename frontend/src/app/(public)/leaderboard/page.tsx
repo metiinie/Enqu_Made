@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Award, MapPin, Star } from "lucide-react";
@@ -33,6 +34,51 @@ interface LeaderboardPageProps {
   }>;
 }
 
+async function NewArtisansSection() {
+  let newArtisans: PublicArtisanSummaryDto[] = [];
+  try {
+    newArtisans = await publicApiFetch<PublicArtisanSummaryDto[]>(
+      "/api/v1/leaderboard/new-artisans",
+      0
+    );
+  } catch {
+    return null;
+  }
+  if (newArtisans.length === 0) return null;
+
+  return (
+    <section
+      aria-labelledby="lb-new-artisans"
+      className="space-y-4 border-t border-[var(--sand-dark)] pt-8"
+    >
+      <div>
+        <h2 id="lb-new-artisans" className="text-2xl font-bold text-[var(--charcoal)]">
+          {t("home.newArtisansTitle")}
+        </h2>
+        <p className="text-sm text-[var(--charcoal)]/75">{t("home.newArtisansSubtitle")}</p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {newArtisans.map((artisan) => (
+          <ArtisanCard key={artisan.id} artisan={artisan} variant="new-artisan" />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function NewArtisansSkeleton() {
+  return (
+    <section className="space-y-4 border-t border-[var(--sand-dark)] pt-8" aria-hidden="true">
+      <div className="h-7 w-52 animate-pulse rounded-lg bg-[var(--sand)]" />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {[1, 2, 3].map((n) => (
+          <div key={n} className="h-44 animate-pulse rounded-2xl bg-[var(--sand)]" />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default async function LeaderboardPage({ searchParams }: LeaderboardPageProps) {
   const sp = await searchParams;
   const periodParam: RankPeriod =
@@ -47,13 +93,11 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
   let board: LeaderboardDto;
   let categories: CategoryItem[];
   let cities: string[];
-  let newArtisans: PublicArtisanSummaryDto[];
   try {
-    [board, categories, cities, newArtisans] = await Promise.all([
+    [board, categories, cities] = await Promise.all([
       publicApiFetch<LeaderboardDto>(`/api/v1/leaderboard?${qs.toString()}`, 0),
-      publicApiFetch<CategoryItem[]>("/api/v1/categories", 0),
-      publicApiFetch<string[]>("/api/v1/catalogue/locations", 0),
-      publicApiFetch<PublicArtisanSummaryDto[]>("/api/v1/leaderboard/new-artisans", 0),
+      publicApiFetch<CategoryItem[]>("/api/v1/categories", 30),
+      publicApiFetch<string[]>("/api/v1/catalogue/locations", 30),
     ]);
   } catch (err) {
     return (
@@ -108,9 +152,8 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
             <strong>Period window:</strong>{" "}
             {board.period === "ALL_TIME"
               ? "All-Time Marketplace History"
-              : `${formatEatDate(new Date(board.periodStartEat))} – ${
-                  board.periodEndEat ? formatEatDate(new Date(board.periodEndEat)) : "Present"
-                }`}
+              : `${formatEatDate(new Date(board.periodStartEat))} – ${board.periodEndEat ? formatEatDate(new Date(board.periodEndEat)) : "Present"
+              }`}
           </span>
           <span>
             Time zone: <strong>{board.timezone} (EAT, UTC+3)</strong> · Sales rank and star ratings
@@ -381,25 +424,10 @@ export default async function LeaderboardPage({ searchParams }: LeaderboardPageP
         </>
       )}
 
-      {/* Welcoming New Artisans Area (no unranked penalty) */}
-      {newArtisans.length > 0 && (
-        <section
-          aria-labelledby="lb-new-artisans"
-          className="space-y-4 border-t border-[var(--sand-dark)] pt-8"
-        >
-          <div>
-            <h2 id="lb-new-artisans" className="text-2xl font-bold text-[var(--charcoal)]">
-              {t("home.newArtisansTitle")}
-            </h2>
-            <p className="text-sm text-[var(--charcoal)]/75">{t("home.newArtisansSubtitle")}</p>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {newArtisans.map((artisan) => (
-              <ArtisanCard key={artisan.id} artisan={artisan} variant="new-artisan" />
-            ))}
-          </div>
-        </section>
-      )}
+      {/* Welcoming New Artisans Area (streamed independently so leaderboard paints immediately) */}
+      <Suspense fallback={<NewArtisansSkeleton />}>
+        <NewArtisansSection />
+      </Suspense>
     </div>
   );
 }
