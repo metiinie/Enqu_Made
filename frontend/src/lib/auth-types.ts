@@ -62,6 +62,13 @@ export interface CategoryItem {
   createdAt: string;
 }
 
+export interface SellerDocumentSummaryDto {
+  id: string;
+  kind: string;
+  originalFilename?: string | null;
+  createdAt: string;
+}
+
 export interface SellerProfileDto {
   id: string;
   userId: string;
@@ -73,6 +80,12 @@ export interface SellerProfileDto {
   profileImageUrl: string | null;
   coverImageUrl: string | null;
   contactPreference: string | null;
+  ownerFullName?: string | null;
+  contactPhone?: string | null;
+  workshopAddress?: string | null;
+  nationalIdNumber?: string | null;
+  businessLicenseNumber?: string | null;
+  yearsExperience?: number | null;
   status: SellerStatus;
   statusReason: string | null;
   appliedAt: string;
@@ -80,6 +93,7 @@ export interface SellerProfileDto {
   verifiedAt: string | null;
   categories: CategoryItem[];
   documentCount: number;
+  documents?: SellerDocumentSummaryDto[];
 }
 
 export interface MySellerApplicationDto {
@@ -150,6 +164,7 @@ export interface AdminUserList {
 export interface AdminSellerDocumentDto {
   id: string;
   kind: string;
+  originalFilename?: string | null;
   fileKey?: string;
   signedUrl: string;
   createdAt: string;
@@ -165,7 +180,14 @@ export interface AdminSellerDto {
   bio: string | null;
   city: string;
   region: string | null;
+  profileImageUrl?: string | null;
   contactPreference: string | null;
+  ownerFullName?: string | null;
+  contactPhone?: string | null;
+  workshopAddress?: string | null;
+  nationalIdNumber?: string | null;
+  businessLicenseNumber?: string | null;
+  yearsExperience?: number | null;
   status: SellerStatus;
   statusReason: string | null;
   appliedAt: string;
@@ -284,6 +306,7 @@ export interface PublicArtisanSummaryDto {
   region: string | null;
   profileImageUrl: string | null;
   coverImageUrl: string | null;
+  yearsExperience?: number | null;
   approvedAt: string | null;
   verifiedAt: string | null;
   isNewArtisan: boolean;

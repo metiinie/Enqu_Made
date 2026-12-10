@@ -234,9 +234,18 @@ export function SellersReviewQueue() {
         <div className="surface-atelier border-b border-[var(--sand-dark)] px-5 py-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--forest-deep)] font-display text-lg font-bold text-white shadow-xs">
-                {initial}
-              </div>
+              {seller.profileImageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={seller.profileImageUrl}
+                  alt={`${seller.shopName} portrait`}
+                  className="h-12 w-12 shrink-0 rounded-2xl object-cover ring-1 ring-[var(--sand-dark)] shadow-xs"
+                />
+              ) : (
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--forest-deep)] font-display text-lg font-bold text-white shadow-xs">
+                  {initial}
+                </div>
+              )}
               <div className="min-w-0">
                 <h2 className="truncate font-display text-lg font-semibold text-[var(--forest)]">
                   {seller.shopName}
@@ -276,7 +285,7 @@ export function SellersReviewQueue() {
             <div>
               <dt className="font-semibold uppercase tracking-wide text-[var(--muted)]">Owner</dt>
               <dd className="mt-0.5 font-semibold text-[var(--charcoal)]">
-                {seller.applicantName}
+                {seller.ownerFullName || seller.applicantName}
               </dd>
             </div>
             <div>
@@ -292,6 +301,54 @@ export function SellersReviewQueue() {
                 <span className="truncate">{seller.applicantEmail}</span>
               </dd>
             </div>
+            {seller.contactPhone && (
+              <div>
+                <dt className="font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  Phone
+                </dt>
+                <dd className="mt-0.5 font-medium text-[var(--charcoal)] tabular-nums">
+                  {seller.contactPhone}
+                </dd>
+              </div>
+            )}
+            {seller.yearsExperience !== null && seller.yearsExperience !== undefined && (
+              <div>
+                <dt className="font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  Experience
+                </dt>
+                <dd className="mt-0.5 font-medium text-[var(--charcoal)] tabular-nums">
+                  {seller.yearsExperience} yr(s)
+                </dd>
+              </div>
+            )}
+            {seller.workshopAddress && (
+              <div className="col-span-2">
+                <dt className="font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  Workshop Address
+                </dt>
+                <dd className="mt-0.5 text-[var(--charcoal)]">{seller.workshopAddress}</dd>
+              </div>
+            )}
+            {seller.nationalIdNumber && (
+              <div>
+                <dt className="font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  National ID #
+                </dt>
+                <dd className="mt-0.5 font-mono text-[var(--charcoal)]">
+                  {seller.nationalIdNumber}
+                </dd>
+              </div>
+            )}
+            {seller.businessLicenseNumber && (
+              <div>
+                <dt className="font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  Business License #
+                </dt>
+                <dd className="mt-0.5 font-mono text-[var(--charcoal)]">
+                  {seller.businessLicenseNumber}
+                </dd>
+              </div>
+            )}
             {seller.contactPreference && (
               <div className="col-span-2">
                 <dt className="font-semibold uppercase tracking-wide text-[var(--muted)]">
@@ -357,18 +414,33 @@ export function SellersReviewQueue() {
               </p>
             ) : (
               <ul className="space-y-2">
-                {seller.documents.map((doc) => (
-                  <li key={doc.id}>
-                    <button
-                      type="button"
-                      onClick={() => void openVerificationDocument(seller.id, doc.id)}
-                      className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--forest)] transition-colors hover:border-[var(--forest)]/40 hover:bg-[var(--offwhite)]"
-                    >
-                      <span className="truncate">View {doc.kind}</span>
-                      <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
+                {seller.documents.map((doc) => {
+                  const docLabel =
+                    doc.kind === "ID"
+                      ? "National / Fayda ID"
+                      : doc.kind === "BUSINESS_LICENSE"
+                        ? "Business License"
+                        : "Craft / Guild Certificate";
+                  return (
+                    <li key={doc.id}>
+                      <button
+                        type="button"
+                        onClick={() => void openVerificationDocument(seller.id, doc.id)}
+                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 py-2 text-left text-xs font-semibold text-[var(--forest)] transition-colors hover:border-[var(--forest)]/40 hover:bg-[var(--offwhite)]"
+                      >
+                        <span className="min-w-0 truncate">
+                          <span>View {docLabel}</span>
+                          {doc.originalFilename && (
+                            <span className="ml-1.5 font-normal text-[var(--muted)]">
+                              ({doc.originalFilename})
+                            </span>
+                          )}
+                        </span>
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -802,9 +874,18 @@ export function SellersReviewQueue() {
                                 />
                               )}
                               <div className="flex items-center gap-3">
-                                <span className="surface-atelier flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--sand-dark)] font-display text-sm font-bold text-[var(--forest)]">
-                                  {initial}
-                                </span>
+                                {s.profileImageUrl ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={s.profileImageUrl}
+                                    alt={s.shopName}
+                                    className="h-10 w-10 shrink-0 rounded-xl object-cover ring-1 ring-[var(--sand-dark)]"
+                                  />
+                                ) : (
+                                  <span className="surface-atelier flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--sand-dark)] font-display text-sm font-bold text-[var(--forest)]">
+                                    {initial}
+                                  </span>
+                                )}
                                 <div className="min-w-0">
                                   <p className="max-w-[165px] truncate font-semibold text-[var(--charcoal)]">
                                     {s.shopName}
@@ -890,9 +971,18 @@ export function SellersReviewQueue() {
                     <div>
                       <div className="surface-atelier flex items-start justify-between gap-2 border-b border-[var(--sand-dark)]/80 px-4 py-3.5">
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--forest-deep)] font-display text-sm font-bold text-white">
-                            {initial}
-                          </span>
+                          {s.profileImageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={s.profileImageUrl}
+                              alt={s.shopName}
+                              className="h-10 w-10 shrink-0 rounded-xl object-cover ring-1 ring-[var(--sand-dark)]"
+                            />
+                          ) : (
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--forest-deep)] font-display text-sm font-bold text-white">
+                              {initial}
+                            </span>
+                          )}
                           <div className="min-w-0">
                             <h2 className="truncate font-display text-base font-semibold text-[var(--forest)]">
                               {s.shopName}

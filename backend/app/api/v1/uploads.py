@@ -27,6 +27,8 @@ UploadPurpose = Literal[
     "product-image",
     "shop_image",
     "shop-image",
+    "seller_photo",
+    "seller-photo",
     "seller_document",
     "verification-doc",
 ]
@@ -101,6 +103,18 @@ def sign_upload(
         folder = "products" if purpose_norm == "product_image" else "shops"
         signed = storage.create_signed_upload(
             folder=folder,
+            content_type=normalized_ct,
+            max_bytes=max_bytes,
+            private=False,
+        )
+    elif purpose_norm == "seller_photo":
+        if normalized_ct not in IMAGE_CONTENT_TYPES:
+            raise ValidationAppError(
+                "Seller photo must be a JPEG, PNG, or WebP image.",
+                code="INVALID_FILE_TYPE",
+            )
+        signed = storage.create_signed_upload(
+            folder=f"sellers/{user.id}",
             content_type=normalized_ct,
             max_bytes=max_bytes,
             private=False,

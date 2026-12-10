@@ -107,40 +107,58 @@ export default async function ArtisanShopPage({ params }: ArtisanShopPageProps) 
 
         <div className="p-6 sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                {artisan.verifiedAt && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--green)] px-3 py-0.5 text-xs font-semibold text-white">
-                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t("card.verifiedArtisan")}
+            <div className="flex items-start gap-4">
+              {artisan.profileImageUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={artisan.profileImageUrl}
+                  alt={`${artisan.shopName} maker portrait`}
+                  className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-[var(--sand-dark)] sm:h-20 sm:w-20"
+                />
+              )}
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {artisan.verifiedAt && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--green)] px-3 py-0.5 text-xs font-semibold text-white">
+                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t("card.verifiedArtisan")}
+                    </span>
+                  )}
+                  {artisan.isNewArtisan && (
+                    <span className="rounded-full bg-[var(--gold)] px-3 py-0.5 text-xs font-semibold text-[var(--charcoal)]">
+                      {t("card.newArtisanBadge")}
+                    </span>
+                  )}
+                  {(artisan.badges ?? []).map((b) => (
+                    <span
+                      key={b}
+                      title={t(`badgeTooltip.${b}`)}
+                      className="inline-flex items-center gap-1 rounded-full bg-[var(--gold)] px-3 py-0.5 text-xs font-semibold text-[var(--charcoal)]"
+                    >
+                      <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t(`badge.${b}`)}
+                    </span>
+                  ))}
+                </div>
+
+                <h1 className="font-display mt-2 text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
+                  {artisan.shopName}
+                </h1>
+
+                <p className="mt-1 inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--charcoal)]/75">
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-4 w-4" aria-hidden="true" />
+                    {artisan.city}
+                    {artisan.region ? `, ${artisan.region}` : ""}
                   </span>
-                )}
-                {artisan.isNewArtisan && (
-                  <span className="rounded-full bg-[var(--gold)] px-3 py-0.5 text-xs font-semibold text-[var(--charcoal)]">
-                    {t("card.newArtisanBadge")}
-                  </span>
-                )}
-                {(artisan.badges ?? []).map((b) => (
-                  <span
-                    key={b}
-                    title={t(`badgeTooltip.${b}`)}
-                    className="inline-flex items-center gap-1 rounded-full bg-[var(--gold)] px-3 py-0.5 text-xs font-semibold text-[var(--charcoal)]"
-                  >
-                    <Award className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t(`badge.${b}`)}
-                  </span>
-                ))}
+                  {artisan.yearsExperience !== null &&
+                    artisan.yearsExperience !== undefined && (
+                      <span className="text-xs font-medium text-[var(--muted)]">
+                        · {artisan.yearsExperience} yr(s) craft experience
+                      </span>
+                    )}
+                </p>
               </div>
-
-              <h1 className="font-display mt-2 text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
-                {artisan.shopName}
-              </h1>
-
-              <p className="mt-1 inline-flex items-center gap-1 text-sm text-[var(--charcoal)]/75">
-                <MapPin className="h-4 w-4" aria-hidden="true" />
-                {artisan.city}
-                {artisan.region ? `, ${artisan.region}` : ""}
-              </p>
             </div>
 
             {/* Strictly separate Sales summary vs Customer star rating */}

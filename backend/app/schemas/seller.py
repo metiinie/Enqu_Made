@@ -14,6 +14,14 @@ SellerDecisionKind = Literal["APPROVE", "REJECT", "NEEDS_INFO", "SUSPEND", "REVE
 class SellerDocumentInput(CamelModel):
     kind: DocumentKind = "ID"
     file_key: str = Field(min_length=5, max_length=512)
+    original_filename: str | None = Field(default=None, max_length=255)
+
+
+class SellerDocumentSummary(CamelModel):
+    id: str
+    kind: str
+    original_filename: str | None = None
+    created_at: datetime
 
 
 class SellerApplicationRequest(CamelModel):
@@ -23,7 +31,15 @@ class SellerApplicationRequest(CamelModel):
     bio: str = Field(min_length=10, max_length=2000)
     category_ids: list[str] = Field(min_length=1, max_length=10)
     contact_preference: str | None = Field(default=None, max_length=120)
-    documents: list[SellerDocumentInput] = Field(default_factory=list, max_length=5)
+    owner_full_name: str | None = Field(default=None, max_length=160)
+    contact_phone: str | None = Field(default=None, max_length=32)
+    workshop_address: str | None = Field(default=None, max_length=255)
+    national_id_number: str | None = Field(default=None, max_length=64)
+    business_license_number: str | None = Field(default=None, max_length=64)
+    years_experience: int | None = Field(default=None, ge=0, le=100)
+    profile_image_url: str | None = Field(default=None, max_length=512)
+    documents: list[SellerDocumentInput] = Field(default_factory=list, max_length=10)
+    keep_document_ids: list[str] | None = Field(default=None, max_length=10)
 
     @field_validator("shop_name", "city", "bio")
     @classmethod
@@ -32,6 +48,16 @@ class SellerApplicationRequest(CamelModel):
         if not cleaned:
             raise ValueError("Field cannot be blank")
         return cleaned
+
+    @field_validator("profile_image_url")
+    @classmethod
+    def check_optional_profile_image_url(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            return None
+        return validate_safe_media_url(cleaned)
 
 
 class SellerShopUpdateRequest(CamelModel):
@@ -43,6 +69,10 @@ class SellerShopUpdateRequest(CamelModel):
     profile_image_url: str | None = Field(default=None, max_length=512)
     cover_image_url: str | None = Field(default=None, max_length=512)
     contact_preference: str | None = Field(default=None, max_length=120)
+    owner_full_name: str | None = Field(default=None, max_length=160)
+    contact_phone: str | None = Field(default=None, max_length=32)
+    workshop_address: str | None = Field(default=None, max_length=255)
+    years_experience: int | None = Field(default=None, ge=0, le=100)
 
     @field_validator("profile_image_url", "cover_image_url")
     @classmethod
@@ -66,6 +96,12 @@ class SellerProfileResponse(CamelModel):
     profile_image_url: str | None
     cover_image_url: str | None
     contact_preference: str | None
+    owner_full_name: str | None = None
+    contact_phone: str | None = None
+    workshop_address: str | None = None
+    national_id_number: str | None = None
+    business_license_number: str | None = None
+    years_experience: int | None = None
     status: SellerStatus
     status_reason: str | None
     applied_at: datetime
@@ -73,6 +109,7 @@ class SellerProfileResponse(CamelModel):
     verified_at: datetime | None
     categories: list[CategoryResponse]
     document_count: int
+    documents: list[SellerDocumentSummary] = Field(default_factory=list)
 
 
 class MySellerApplicationResponse(CamelModel):
@@ -82,6 +119,7 @@ class MySellerApplicationResponse(CamelModel):
 class AdminSellerDocumentItem(CamelModel):
     id: str
     kind: str
+    original_filename: str | None = None
     signed_url: str
     created_at: datetime
 
@@ -96,7 +134,14 @@ class AdminSellerItem(CamelModel):
     bio: str | None
     city: str
     region: str | None
+    profile_image_url: str | None = None
     contact_preference: str | None
+    owner_full_name: str | None = None
+    contact_phone: str | None = None
+    workshop_address: str | None = None
+    national_id_number: str | None = None
+    business_license_number: str | None = None
+    years_experience: int | None = None
     status: SellerStatus
     status_reason: str | None
     applied_at: datetime
@@ -146,6 +191,7 @@ class PublicArtisanSummary(CamelModel):
     region: str | None
     profile_image_url: str | None
     cover_image_url: str | None
+    years_experience: int | None = None
     approved_at: datetime | None
     verified_at: datetime | None
     is_new_artisan: bool = False

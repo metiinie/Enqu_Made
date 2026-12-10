@@ -30,6 +30,10 @@ export function ShopProfileEditor() {
   const [region, setRegion] = useState("");
   const [bio, setBio] = useState("");
   const [contactPreference, setContactPreference] = useState("");
+  const [ownerFullName, setOwnerFullName] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [workshopAddress, setWorkshopAddress] = useState("");
+  const [yearsExperience, setYearsExperience] = useState("");
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
   const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
@@ -53,6 +57,14 @@ export function ShopProfileEditor() {
         setRegion(shop.region ?? "");
         setBio(shop.bio ?? "");
         setContactPreference(shop.contactPreference ?? "");
+        setOwnerFullName(shop.ownerFullName ?? "");
+        setContactPhone(shop.contactPhone ?? "");
+        setWorkshopAddress(shop.workshopAddress ?? "");
+        setYearsExperience(
+          shop.yearsExperience !== null && shop.yearsExperience !== undefined
+            ? String(shop.yearsExperience)
+            : ""
+        );
         setProfileImageUrl(shop.profileImageUrl);
         setCoverImageUrl(shop.coverImageUrl);
         setSelectedCategories(shop.categories.map((c) => c.id));
@@ -110,6 +122,8 @@ export function ShopProfileEditor() {
     }
     setSaving(true);
     try {
+      const expTrimmed = yearsExperience.trim();
+      const parsedExp = expTrimmed ? Number.parseInt(expTrimmed, 10) : null;
       await apiFetch<SellerProfileDto>("/api/v1/seller/shop", {
         method: "PATCH",
         body: JSON.stringify({
@@ -118,6 +132,10 @@ export function ShopProfileEditor() {
           region: region.trim() || null,
           bio: bio.trim() || null,
           contactPreference: contactPreference.trim() || null,
+          ownerFullName: ownerFullName.trim() || null,
+          contactPhone: contactPhone.trim() || null,
+          workshopAddress: workshopAddress.trim() || null,
+          yearsExperience: parsedExp !== null && Number.isFinite(parsedExp) ? parsedExp : null,
           profileImageUrl,
           coverImageUrl,
           categoryIds: selectedCategories,
@@ -383,6 +401,76 @@ export function ShopProfileEditor() {
                 className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
               />
             </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label
+                htmlFor="shop-owner-name"
+                className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
+              >
+                {t("sellerApply.ownerFullNameLabel")}
+              </label>
+              <input
+                id="shop-owner-name"
+                type="text"
+                value={ownerFullName}
+                onChange={(e) => setOwnerFullName(e.target.value)}
+                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="shop-contact-phone"
+                className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
+              >
+                {t("sellerApply.contactPhoneLabel")}
+              </label>
+              <input
+                id="shop-contact-phone"
+                type="tel"
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value)}
+                placeholder="+251 9XX XXX XXX"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="shop-years-exp"
+                className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
+              >
+                {t("sellerApply.yearsExperienceLabel")}
+              </label>
+              <input
+                id="shop-years-exp"
+                type="number"
+                min={0}
+                max={100}
+                value={yearsExperience}
+                onChange={(e) => setYearsExperience(e.target.value)}
+                className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="shop-workshop-address"
+              className="block text-xs font-bold uppercase tracking-wide text-[var(--seller-ink)]"
+            >
+              {t("sellerApply.workshopAddressLabel")}
+            </label>
+            <input
+              id="shop-workshop-address"
+              type="text"
+              value={workshopAddress}
+              onChange={(e) => setWorkshopAddress(e.target.value)}
+              placeholder={t("sellerApply.workshopAddressPlaceholder")}
+              className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
+            />
           </div>
 
           <div>

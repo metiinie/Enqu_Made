@@ -50,6 +50,12 @@ class SellerProfile(Base):
     profile_image_url: Mapped[str | None] = mapped_column(sa.String(512), nullable=True)
     cover_image_url: Mapped[str | None] = mapped_column(sa.String(512), nullable=True)
     contact_preference: Mapped[str | None] = mapped_column(sa.String(120), nullable=True)
+    owner_full_name: Mapped[str | None] = mapped_column(sa.String(160), nullable=True)
+    contact_phone: Mapped[str | None] = mapped_column(sa.String(32), nullable=True)
+    workshop_address: Mapped[str | None] = mapped_column(sa.String(255), nullable=True)
+    national_id_number: Mapped[str | None] = mapped_column(sa.String(64), nullable=True)
+    business_license_number: Mapped[str | None] = mapped_column(sa.String(64), nullable=True)
+    years_experience: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     status: Mapped[SellerStatus] = mapped_column(
         sa.Enum(SellerStatus, native_enum=False, length=32),
         nullable=False,
@@ -98,6 +104,7 @@ class SellerDocument(Base):
     )
     kind: Mapped[str] = mapped_column(sa.String(64), nullable=False)
     file_key: Mapped[str] = mapped_column(sa.String(512), nullable=False)
+    original_filename: Mapped[str | None] = mapped_column(sa.String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), nullable=False, default=utcnow, server_default=sa.func.now()
     )

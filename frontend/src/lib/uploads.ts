@@ -11,6 +11,8 @@ export type UploadPurpose =
   | "product-image"
   | "shop_image"
   | "shop-image"
+  | "seller_photo"
+  | "seller-photo"
   | "seller_document"
   | "verification-doc";
 

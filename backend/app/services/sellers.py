@@ -37,6 +37,7 @@ from app.schemas.seller import (
     AdminSellerItem,
     PublicArtisanSummary,
     SellerApplicationRequest,
+    SellerDocumentSummary,
     SellerPayoutAccountResponse,
     SellerPayoutMethodRequest,
     SellerPayoutMethodResponse,
@@ -91,6 +92,15 @@ def _validate_private_doc_key(user_id: str, file_key: str) -> str:
     return cleaned
 
 
+def _clean_optional_text(value: str | None, *, max_len: int | None = None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    return cleaned[:max_len] if max_len is not None else cleaned
+
+
 def to_seller_profile_response(seller: SellerProfile) -> SellerProfileResponse:
     return SellerProfileResponse(
         id=seller.id,
@@ -103,6 +113,12 @@ def to_seller_profile_response(seller: SellerProfile) -> SellerProfileResponse:
         profile_image_url=seller.profile_image_url,
         cover_image_url=seller.cover_image_url,
         contact_preference=seller.contact_preference,
+        owner_full_name=seller.owner_full_name,
+        contact_phone=seller.contact_phone,
+        workshop_address=seller.workshop_address,
+        national_id_number=seller.national_id_number,
+        business_license_number=seller.business_license_number,
+        years_experience=seller.years_experience,
         status=seller.status,
         status_reason=seller.status_reason,
         applied_at=seller.applied_at,
@@ -110,6 +126,15 @@ def to_seller_profile_response(seller: SellerProfile) -> SellerProfileResponse:
         verified_at=seller.verified_at,
         categories=[CategoryResponse.model_validate(c) for c in seller.categories],
         document_count=len(seller.documents),
+        documents=[
+            SellerDocumentSummary(
+                id=doc.id,
+                kind=doc.kind,
+                original_filename=doc.original_filename,
+                created_at=doc.created_at,
+            )
+            for doc in seller.documents
+        ],
     )
 
 
@@ -124,7 +149,14 @@ def to_admin_seller_item(seller: SellerProfile, storage: StorageAdapter) -> Admi
         bio=seller.bio,
         city=seller.city,
         region=seller.region,
+        profile_image_url=seller.profile_image_url,
         contact_preference=seller.contact_preference,
+        owner_full_name=seller.owner_full_name,
+        contact_phone=seller.contact_phone,
+        workshop_address=seller.workshop_address,
+        national_id_number=seller.national_id_number,
+        business_license_number=seller.business_license_number,
+        years_experience=seller.years_experience,
         status=seller.status,
         status_reason=seller.status_reason,
         applied_at=seller.applied_at,
@@ -135,6 +167,7 @@ def to_admin_seller_item(seller: SellerProfile, storage: StorageAdapter) -> Admi
             AdminSellerDocumentItem(
                 id=doc.id,
                 kind=doc.kind,
+                original_filename=doc.original_filename,
                 signed_url=storage.create_signed_read_url(
                     file_key=doc.file_key, expires_seconds=300
                 ),
@@ -168,7 +201,12 @@ def submit_seller_application(
 
     categories = _load_active_categories(db, data.category_ids)
     validated_docs = [
-        (doc.kind, _validate_private_doc_key(user.id, doc.file_key)) for doc in data.documents
+        (
+            doc.kind,
+            _validate_private_doc_key(user.id, doc.file_key),
+            _clean_optional_text(doc.original_filename, max_len=255),
+        )
+        for doc in data.documents
     ]
 
     existing = get_seller_profile_for_user(db, user.id)
@@ -184,20 +222,75 @@ def submit_seller_application(
             existing.slug = _unique_shop_slug(db, data.shop_name, exclude_id=existing.id)
         existing.shop_name = data.shop_name
         existing.city = data.city
-        existing.region = data.region.strip() if data.region else None
+        existing.region = _clean_optional_text(data.region, max_len=100)
         existing.bio = data.bio
-        existing.contact_preference = (
-            data.contact_preference.strip() if data.contact_preference else None
-        )
+        existing.contact_preference = _clean_optional_text(data.contact_preference, max_len=120)
+        if "owner_full_name" in data.model_fields_set:
+            existing.owner_full_name = _clean_optional_text(data.owner_full_name, max_len=160)
+        if "contact_phone" in data.model_fields_set:
+            existing.contact_phone = _clean_optional_text(data.contact_phone, max_len=32)
+        if "workshop_address" in data.model_fields_set:
+            existing.workshop_address = _clean_optional_text(data.workshop_address, max_len=255)
+        if "national_id_number" in data.model_fields_set:
+            existing.national_id_number = _clean_optional_text(
+                data.national_id_number, max_len=64
+            )
+        if "business_license_number" in data.model_fields_set:
+            existing.business_license_number = _clean_optional_text(
+                data.business_license_number, max_len=64
+            )
+        if "years_experience" in data.model_fields_set:
+            existing.years_experience = data.years_experience
+        if "profile_image_url" in data.model_fields_set:
+            existing.profile_image_url = _clean_optional_text(data.profile_image_url, max_len=512)
         existing.status = SellerStatus.PENDING
         existing.status_reason = None
         existing.applied_at = now
         existing.categories = categories
 
-        if validated_docs:
+        if data.keep_document_ids is not None:
+            keep_ids = set(data.keep_document_ids)
+            if keep_ids:
+                db.execute(
+                    sa.delete(SellerDocument).where(
+                        SellerDocument.seller_id == existing.id,
+                        SellerDocument.id.not_in(keep_ids),
+                    )
+                )
+                kept_count = int(
+                    db.execute(
+                        sa.select(sa.func.count(SellerDocument.id)).where(
+                            SellerDocument.seller_id == existing.id
+                        )
+                    ).scalar_one()
+                )
+            else:
+                db.execute(
+                    sa.delete(SellerDocument).where(SellerDocument.seller_id == existing.id)
+                )
+                kept_count = 0
+            for kind, file_key, original_filename in validated_docs:
+                db.add(
+                    SellerDocument(
+                        seller_id=existing.id,
+                        kind=kind,
+                        file_key=file_key,
+                        original_filename=original_filename,
+                    )
+                )
+            if kept_count + len(validated_docs) == 0:
+                raise ValidationAppError("Upload at least one verification document.")
+        elif validated_docs:
             db.execute(sa.delete(SellerDocument).where(SellerDocument.seller_id == existing.id))
-            for kind, file_key in validated_docs:
-                db.add(SellerDocument(seller_id=existing.id, kind=kind, file_key=file_key))
+            for kind, file_key, original_filename in validated_docs:
+                db.add(
+                    SellerDocument(
+                        seller_id=existing.id,
+                        kind=kind,
+                        file_key=file_key,
+                        original_filename=original_filename,
+                    )
+                )
         elif not existing.documents:
             raise ValidationAppError("Upload at least one verification document.")
 
@@ -217,8 +310,15 @@ def submit_seller_application(
         slug=slug,
         bio=data.bio,
         city=data.city,
-        region=data.region.strip() if data.region else None,
-        contact_preference=data.contact_preference.strip() if data.contact_preference else None,
+        region=_clean_optional_text(data.region, max_len=100),
+        profile_image_url=_clean_optional_text(data.profile_image_url, max_len=512),
+        contact_preference=_clean_optional_text(data.contact_preference, max_len=120),
+        owner_full_name=_clean_optional_text(data.owner_full_name, max_len=160),
+        contact_phone=_clean_optional_text(data.contact_phone, max_len=32),
+        workshop_address=_clean_optional_text(data.workshop_address, max_len=255),
+        national_id_number=_clean_optional_text(data.national_id_number, max_len=64),
+        business_license_number=_clean_optional_text(data.business_license_number, max_len=64),
+        years_experience=data.years_experience,
         status=SellerStatus.PENDING,
         applied_at=now,
     )
@@ -226,8 +326,15 @@ def submit_seller_application(
     db.add(profile)
     db.flush()
 
-    for kind, file_key in validated_docs:
-        db.add(SellerDocument(seller_id=profile.id, kind=kind, file_key=file_key))
+    for kind, file_key, original_filename in validated_docs:
+        db.add(
+            SellerDocument(
+                seller_id=profile.id,
+                kind=kind,
+                file_key=file_key,
+                original_filename=original_filename,
+            )
+        )
 
     db.flush()
     db.expire(profile, ["documents", "categories"])
@@ -276,6 +383,18 @@ def update_seller_shop(
 
     if data.cover_image_url is not None:
         seller.cover_image_url = data.cover_image_url.strip() or None
+
+    if "owner_full_name" in data.model_fields_set:
+        seller.owner_full_name = _clean_optional_text(data.owner_full_name, max_len=160)
+
+    if "contact_phone" in data.model_fields_set:
+        seller.contact_phone = _clean_optional_text(data.contact_phone, max_len=32)
+
+    if "workshop_address" in data.model_fields_set:
+        seller.workshop_address = _clean_optional_text(data.workshop_address, max_len=255)
+
+    if "years_experience" in data.model_fields_set:
+        seller.years_experience = data.years_experience
 
     if data.category_ids is not None:
         seller.categories = _load_active_categories(db, data.category_ids)
@@ -563,6 +682,7 @@ def build_public_artisan_summaries(
                 region=row.region,
                 profile_image_url=row.profile_image_url,
                 cover_image_url=row.cover_image_url,
+                years_experience=row.years_experience,
                 approved_at=row.approved_at,
                 verified_at=row.verified_at,
                 is_new_artisan=is_new,

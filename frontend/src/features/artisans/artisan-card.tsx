@@ -71,7 +71,12 @@ export function ArtisanCard({
 
             <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-[var(--muted)]">
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-              {artisan.city}
+              <span>
+                {artisan.city}
+                {artisan.yearsExperience !== null && artisan.yearsExperience !== undefined
+                  ? ` · ${artisan.yearsExperience}y exp`
+                  : ""}
+              </span>
             </p>
           </div>
         </div>
