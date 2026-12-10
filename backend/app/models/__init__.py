@@ -37,6 +37,7 @@ from app.models.enums import (
     UserStatus,
 )
 from app.models.platform import (
+    AdminNotification,
     AuditLog,
     ContentPage,
     EmailOutbox,
@@ -63,6 +64,7 @@ from app.models.user import (
 
 __all__ = [
     "Address",
+    "AdminNotification",
     "AuditLog",
     "BadgeType",
     "Base",

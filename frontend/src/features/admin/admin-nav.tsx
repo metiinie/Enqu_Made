@@ -12,6 +12,7 @@ import {
   PackageCheck,
   RotateCcw,
   ShoppingBag,
+  ShoppingCart,
   SlidersHorizontal,
   Sparkles,
   Star,
@@ -54,6 +55,12 @@ export const ADMIN_NAV_GROUPS = [
         labelKey: "admin.navOrders" as const,
         exact: false,
         icon: PackageCheck,
+      },
+      {
+        href: "/admin/carts",
+        labelKey: "admin.navCarts" as const,
+        exact: false,
+        icon: ShoppingCart,
       },
       {
         href: "/admin/refunds",

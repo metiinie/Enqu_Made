@@ -40,10 +40,13 @@ SETTINGS_REGISTRY: tuple[SettingSpec, ...] = (
     SettingSpec(
         key="fees.commissionBps",
         value_type="int_or_null",
-        default=None,
+        default=500,
         group="fees",
-        label="Commission rate (basis points)",
-        description="1000 = 10%. While unset, percentage commission is 0.",
+        label="Product listing commission (basis points)",
+        description=(
+            "500 = 5% added onto seller base price for buyer listing price (1000 = 10%). "
+            "Set 0 or null for 0%."
+        ),
         requires_confirmation=True,
         min_value=0,
         max_value=10_000,
@@ -342,6 +345,18 @@ SETTINGS_REGISTRY: tuple[SettingSpec, ...] = (
         min_value=1,
         max_value=20,
     ),
+    SettingSpec(
+        key="notifications.adminCartEmailEnabled",
+        value_type="bool",
+        default=False,
+        group="notifications",
+        label="Email admins on cart additions",
+        description=(
+            "When true, queue an admin email in addition to live in-app notifications "
+            "whenever a shopper adds a product to their cart."
+        ),
+        requires_confirmation=False,
+    ),
 )
 
 SETTING_SPECS = SETTINGS_REGISTRY
@@ -461,6 +476,9 @@ def get_public_settings(db: Session) -> dict[str, Any]:
         "minCountToShowRating": vals["reviews.minCountToShowRating"],
         "deliveryMode": vals["delivery.mode"],
         "productsRequireReview": bool(vals["moderation.productsRequireReview"]),
+        "commissionBps": int(vals["fees.commissionBps"])
+        if vals.get("fees.commissionBps") is not None
+        else 0,
     }
 
 

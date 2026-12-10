@@ -78,10 +78,13 @@ def get_artisan(
             db, seller_id=seller.id, limit=48, offset=0
         )
         rating_map = products_service.get_product_rating_map(db, [p.id for p in published_products])
+        commission_bps = products_service.get_commission_bps(db)
         return PublicArtisanDetailResponse(
             **summary.model_dump(),
             products=[
-                products_service.to_public_product_summary(p, rating_stats=rating_map.get(p.id))
+                products_service.to_public_product_summary(
+                    p, commission_bps=commission_bps, rating_stats=rating_map.get(p.id)
+                )
                 for p in published_products
             ],
         )
@@ -111,9 +114,12 @@ def list_artisan_products(
             offset=offset,
         )
         rating_map = products_service.get_product_rating_map(db, [p.id for p in rows])
+        commission_bps = products_service.get_commission_bps(db)
         return PublicProductListResponse(
             items=[
-                products_service.to_public_product_summary(p, rating_stats=rating_map.get(p.id))
+                products_service.to_public_product_summary(
+                    p, commission_bps=commission_bps, rating_stats=rating_map.get(p.id)
+                )
                 for p in rows
             ],
             total=total,

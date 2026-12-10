@@ -246,6 +246,7 @@ class OrderItem(Base):
         UuidStr(), sa.ForeignKey("seller_profiles.id"), nullable=False
     )
     title_snapshot: Mapped[str] = mapped_column(sa.String(200), nullable=False)
+    base_unit_price_minor: Mapped[int | None] = mapped_column(sa.BigInteger, nullable=True)
     unit_price_minor: Mapped[int] = mapped_column(sa.BigInteger, nullable=False)
     quantity: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     status: Mapped[ItemStatus] = mapped_column(

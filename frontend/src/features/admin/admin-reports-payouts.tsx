@@ -397,6 +397,33 @@ export function AdminReportsAndPayouts({
                   ))
                 )}
               </select>
+              {(() => {
+                const chosen = sellers.find((s) => s.id === sellerId);
+                const accounts = chosen?.payoutAccountsSummary ?? [];
+                if (!chosen) return null;
+                return (
+                  <div className="mt-2 rounded-xl border border-[var(--sand-dark)]/80 bg-[var(--offwhite)]/75 p-2.5 text-xs">
+                    {accounts.length === 0 ? (
+                      <p className="text-[var(--muted)]">
+                        No payout destination configured yet by {chosen.shopName}.
+                      </p>
+                    ) : (
+                      <div className="space-y-1">
+                        <p className="font-semibold text-[var(--forest)]">
+                          Seller payout destinations:
+                        </p>
+                        {accounts.map((acct) => (
+                          <p key={acct.id} className="text-[var(--charcoal)]">
+                            {acct.bankOrProvider} ({acct.method}) · {acct.accountName} ·{" "}
+                            <span className="font-mono">{acct.maskedAccountNumber}</span>
+                            {acct.isDefault ? " [Default]" : ""}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             <div>

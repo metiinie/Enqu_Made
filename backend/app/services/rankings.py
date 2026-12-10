@@ -4,8 +4,8 @@ Implements BUSINESS_RULES.md §§8, 9, 10, 14:
 - Eligible sale: `OrderItem.status == DELIVERED`, `Order.payment_status == SUCCESS`,
   `delivered_at IS NOT NULL`, `rank_excluded_at IS NULL`, `delivered_at <= ref - ranking.holdDays`,
   and `(unit_price_minor * quantity - refunded_minor) > 0`.
-- Net sales: `Σ(unit_price_minor * quantity - refunded_minor)` attributed to the EAT period
-  containing `delivered_at`.
+- Net sales: `Σ(max(0, unit_price_minor * quantity - refunded_minor - platform_fee_minor))`
+  attributed to the EAT period containing `delivered_at`.
 - Deterministic tie-breakers:
   `net_sales_minor DESC -> completed_orders DESC -> rating_avg DESC (NULLS LAST) -> seller_id ASC`.
 """
@@ -180,7 +180,11 @@ def _accumulate_item_for_bounds(
     if not _in_bounds(item.delivered_at, bounds):
         return
 
-    net_line = multiply_minor(item.unit_price_minor, item.quantity) - item.refunded_minor
+    net_line = max(
+        0,
+        (multiply_minor(item.unit_price_minor, item.quantity) - item.refunded_minor)
+        - item.platform_fee_minor,
+    )
     if net_line <= 0:
         return
 

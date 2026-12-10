@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { AdminProductDto, AdminProductListDto, ProductStatus } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
-import { etb } from "@/lib/money";
+import { etb, formatCommissionPercent } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 type ViewMode = "grid" | "list";
@@ -476,7 +476,13 @@ export function ProductsModerationQueue() {
                   <div className="mt-3 space-y-2.5 pt-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-sm font-bold text-[var(--charcoal)] tabular-nums sm:text-base">
-                        {etb(p.priceMinor)}
+                        {etb(p.listingPriceMinor ?? p.priceMinor)}
+                        {(p.commissionMinor ?? 0) > 0 && (
+                          <span className="ml-1.5 text-[11px] font-normal text-[var(--muted)]">
+                            (Base {etb(p.basePriceMinor ?? p.priceMinor)} +{" "}
+                            {formatCommissionPercent(p.commissionBps ?? 0)})
+                          </span>
+                        )}
                       </p>
                       <span className="text-[11px] text-[var(--muted)]">
                         Seller: {p.sellerStatus}
@@ -539,8 +545,11 @@ export function ProductsModerationQueue() {
                   {activeProduct.title}
                 </h2>
                 <p className="text-xs text-[var(--muted)]">
-                  {activeProduct.sellerShopName} · {etb(activeProduct.priceMinor)} · Stock:{" "}
-                  {activeProduct.stock}
+                  {activeProduct.sellerShopName} ·{" "}
+                  {etb(activeProduct.listingPriceMinor ?? activeProduct.priceMinor)}
+                  {(activeProduct.commissionMinor ?? 0) > 0 &&
+                    ` (Base ${etb(activeProduct.basePriceMinor ?? activeProduct.priceMinor)} + ${formatCommissionPercent(activeProduct.commissionBps ?? 0)})`}{" "}
+                  · Stock: {activeProduct.stock}
                 </p>
               </div>
               <button

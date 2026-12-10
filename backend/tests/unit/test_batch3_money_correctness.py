@@ -179,9 +179,10 @@ def test_seller_delivery_fees_are_settled_in_admin_payouts_once(
         assert tr.status_code == 200, tr.text
 
     dash = client.get("/api/v1/seller/dashboard").json()
-    # Item gross 30_000 - 10% fee (3_000) = 27_000 net + 15_000 SELLER delivery fee = 42_000
+    # Buyer paid 33_000 (30_000 base + 10% 3_000 fee);
+    # seller net = 30_000 + 15_000 SELLER delivery fee = 45_000
     assert dash["deliveryFeesEarnedMinor"] == 15_000
-    assert dash["availableBalanceMinor"] == 42_000
+    assert dash["availableBalanceMinor"] == 45_000
 
     # Admin creates payout settling full eligible balance
     _login(client, "admin@enkumade.et", "AdminPass!2026")
@@ -196,7 +197,7 @@ def test_seller_delivery_fees_are_settled_in_admin_payouts_once(
     )
     assert payout_res.status_code == 201, payout_res.text
     payout = payout_res.json()
-    assert payout["amountMinor"] == 42_000
+    assert payout["amountMinor"] == 45_000
     assert any(
         pi["kind"] == "DELIVERY_FEE" and pi["amountMinor"] == 15_000 for pi in payout["items"]
     )
@@ -261,8 +262,8 @@ def test_cumulative_partial_refund_avoids_fee_rounding_drift(
         },
     )
     assert r1.status_code == 201, r1.text
-    # Refund 2: 100 santim -> total refunded = 200, new_net = 29_800
-    # Cumulative formula: round_half_up(3702 * 29800 / 30000) = 3677 (iterative drift gives 3678)
+    # Refund 2: 100 santim -> total refunded = 200 on 33_702 gross, new_net = 33_502
+    # Cumulative formula: round_half_up(3702 * 33502 / 33702) = 3680 (avoids iterative drift)
     r2 = client.post(
         "/api/v1/admin/refunds",
         json={
@@ -276,7 +277,7 @@ def test_cumulative_partial_refund_avoids_fee_rounding_drift(
 
     ord_detail = client.get(f"/api/v1/admin/orders/{order_id}").json()
     assert ord_detail["items"][0]["refundedMinor"] == 200
-    assert ord_detail["items"][0]["platformFeeMinor"] == 3_677
+    assert ord_detail["items"][0]["platformFeeMinor"] == 3_680
 
 
 def test_predispatch_cancellations_execute_refunds_instead_of_leaving_requested(

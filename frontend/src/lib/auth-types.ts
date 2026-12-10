@@ -119,6 +119,10 @@ export interface SellerProductDto {
   dimensions: string | null;
   attributes: Record<string, unknown> | null;
   priceMinor: number;
+  basePriceMinor?: number;
+  commissionBps?: number;
+  commissionMinor?: number;
+  listingPriceMinor?: number;
   currency: string;
   stock: number;
   leadTimeDays?: number | null;
@@ -140,6 +144,12 @@ export interface AdminOverview {
   pendingRefundsCount?: number;
   pendingManualRefundsCount?: number;
   pendingSellersCount?: number;
+  unreadNotificationsCount?: number;
+  activeCartsCount?: number;
+  pendingProductsCount?: number;
+  openEnquiriesCount?: number;
+  pendingPayoutsCount?: number;
+  totalOrdersCount?: number;
 }
 
 export interface AdminUserItem {
@@ -151,7 +161,67 @@ export interface AdminUserItem {
   status: UserStatus;
   sellerStatus: SellerStatus | null;
   sellerShopName: string | null;
+  ordersCount?: number;
+  activeCartItemsCount?: number;
+  wishlistCount?: number;
   createdAt: string;
+}
+
+export interface AdminNotificationDto {
+  id: string;
+  kind: string;
+  severity: string;
+  title: string;
+  message: string;
+  href?: string | null;
+  actorUserId?: string | null;
+  actorLabel?: string | null;
+  entityType?: string | null;
+  entityId?: string | null;
+  details?: Record<string, unknown> | null;
+  isRead: boolean;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export interface AdminNotificationListDto {
+  items: AdminNotificationDto[];
+  total: number;
+  unreadCount: number;
+  limit: number;
+  offset: number;
+}
+
+export interface AdminCartItemDto {
+  productId: string;
+  title: string;
+  slug: string;
+  sellerId: string;
+  sellerShopName: string;
+  sellerSlug: string;
+  unitPriceMinor: number;
+  quantity: number;
+  lineTotalMinor: number;
+  availableStock: number;
+  primaryImageUrl?: string | null;
+}
+
+export interface AdminActiveCartDto {
+  cartId: string;
+  userId: string;
+  customerName: string;
+  customerEmail: string;
+  totalUnits: number;
+  subtotalMinor: number;
+  updatedAt: string;
+  items: AdminCartItemDto[];
+}
+
+export interface AdminActiveCartListDto {
+  items: AdminActiveCartDto[];
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 export interface AdminUserList {
@@ -195,6 +265,7 @@ export interface AdminSellerDto {
   verifiedAt: string | null;
   categories: CategoryItem[];
   documents: AdminSellerDocumentDto[];
+  payoutAccountsSummary?: SellerPayoutAccountDto[];
 }
 
 export interface AdminSellerListDto {
@@ -263,6 +334,10 @@ export interface PublicProductSummaryDto {
   title: string;
   slug: string;
   priceMinor: number;
+  basePriceMinor?: number;
+  commissionBps?: number;
+  commissionMinor?: number;
+  listingPriceMinor?: number;
   currency: string;
   stock: number;
   leadTimeDays?: number | null;
@@ -469,6 +544,7 @@ export interface OrderItemDto {
   sellerShopName: string;
   sellerSlug: string;
   titleSnapshot: string;
+  baseUnitPriceMinor?: number | null;
   unitPriceMinor: number;
   quantity: number;
   lineTotalMinor: number;
@@ -895,4 +971,5 @@ export interface PublicSettingsDto {
   minCountToShowRating: number;
   deliveryMode: "SELLER" | "ADMIN";
   productsRequireReview?: boolean;
+  commissionBps?: number;
 }

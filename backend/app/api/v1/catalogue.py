@@ -51,6 +51,7 @@ def get_homepage(response: Response, db: Session = Depends(get_db)) -> HomepageF
         new_arrivals = feed["new_arrivals"]
         all_pids = list({p.id for p in [*featured_prods, *new_arrivals]})
         rating_map = products_service.get_product_rating_map(db, all_pids)
+        commission_bps = products_service.get_commission_bps(db)
 
         best_board = rankings_service.get_public_leaderboard(db, period=RankPeriod.MONTH, limit=4)
         if not best_board.entries:
@@ -62,11 +63,15 @@ def get_homepage(response: Response, db: Session = Depends(get_db)) -> HomepageF
             banners=[BannerItemResponse.model_validate(b) for b in feed["banners"]],
             categories=[CategoryResponse.model_validate(c) for c in feed["categories"]],
             featured_products=[
-                products_service.to_public_product_summary(p, rating_stats=rating_map.get(p.id))
+                products_service.to_public_product_summary(
+                    p, commission_bps=commission_bps, rating_stats=rating_map.get(p.id)
+                )
                 for p in featured_prods
             ],
             new_arrivals=[
-                products_service.to_public_product_summary(p, rating_stats=rating_map.get(p.id))
+                products_service.to_public_product_summary(
+                    p, commission_bps=commission_bps, rating_stats=rating_map.get(p.id)
+                )
                 for p in new_arrivals
             ],
             best_selling_artisans=best_board.entries,
@@ -151,9 +156,12 @@ def list_public_products(
             offset=eff_offset,
         )
         rating_map = products_service.get_product_rating_map(db, [r.id for r in rows])
+        commission_bps = products_service.get_commission_bps(db)
         return PublicProductListResponse(
             items=[
-                products_service.to_public_product_summary(r, rating_stats=rating_map.get(r.id))
+                products_service.to_public_product_summary(
+                    r, commission_bps=commission_bps, rating_stats=rating_map.get(r.id)
+                )
                 for r in rows
             ],
             total=total,

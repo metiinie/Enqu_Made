@@ -65,6 +65,8 @@ export function AdminEnquiriesManager() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadEnquiries = useCallback(async () => {
     setLoading(true);
@@ -87,6 +89,28 @@ export function AdminEnquiriesManager() {
   useEffect(() => {
     void loadEnquiries();
   }, [loadEnquiries]);
+
+  async function updateEnquiry(
+    enquiry: AdminEnquiryDto,
+    payload: { status?: EnquiryStatus; reply?: string }
+  ) {
+    setBusyId(enquiry.id);
+    setError(null);
+    try {
+      const updated = await apiFetch<AdminEnquiryDto>(`/api/v1/admin/enquiries/${enquiry.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      setItems((prev) => prev.map((it) => (it.id === updated.id ? updated : it)));
+      if (payload.reply) {
+        setReplyDrafts((prev) => ({ ...prev, [enquiry.id]: "" }));
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to update enquiry.");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   const stats = useMemo(() => {
     let openCount = 0;
@@ -268,7 +292,7 @@ export function AdminEnquiriesManager() {
                         <div className="rounded-xl border border-[var(--green)]/25 bg-[var(--green)]/10 p-3.5 text-xs text-[var(--charcoal)]">
                           <p className="inline-flex items-center gap-1 font-bold text-[var(--green-strong)]">
                             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Artisan studio response</span>
+                            <span>Response sent</span>
                           </p>
                           <p className="mt-1 whitespace-pre-line leading-relaxed">{enq.reply}</p>
                         </div>
@@ -278,6 +302,61 @@ export function AdminEnquiriesManager() {
                           <span>Awaiting artisan studio response</span>
                         </p>
                       )}
+
+                      <div className="space-y-2 rounded-xl border border-[var(--sand-dark)]/70 bg-white p-3">
+                        <label
+                          htmlFor={`admin-enq-reply-${enq.id}`}
+                          className="block text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]"
+                        >
+                          Admin support reply / escalation
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          <input
+                            id={`admin-enq-reply-${enq.id}`}
+                            type="text"
+                            value={replyDrafts[enq.id] ?? ""}
+                            onChange={(e) =>
+                              setReplyDrafts((prev) => ({ ...prev, [enq.id]: e.target.value }))
+                            }
+                            placeholder="Send admin response to customer..."
+                            className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--sand-dark)] px-2.5 text-xs text-[var(--charcoal)]"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={busyId === enq.id || !(replyDrafts[enq.id] ?? "").trim()}
+                            onClick={() =>
+                              void updateEnquiry(enq, {
+                                reply: (replyDrafts[enq.id] ?? "").trim(),
+                                status: "ANSWERED",
+                              })
+                            }
+                          >
+                            Reply
+                          </Button>
+                          {enq.status !== "CLOSED" ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              disabled={busyId === enq.id}
+                              onClick={() => void updateEnquiry(enq, { status: "CLOSED" })}
+                            >
+                              Close
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              disabled={busyId === enq.id}
+                              onClick={() => void updateEnquiry(enq, { status: "OPEN" })}
+                            >
+                              Reopen
+                            </Button>
+                          )}
+                        </div>
+                      </div>
                     </div>
 
                     <div className="border-t border-[var(--sand-dark)]/60 pt-2.5 text-[11px] text-[var(--muted)]">

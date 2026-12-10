@@ -53,6 +53,35 @@ export function formatMinorForInput(amountMinor: number): string {
   return minor === 0 ? String(major) : `${major}.${String(minor).padStart(2, "0")}`;
 }
 
+export function applyBps(amountMinor: number, bps: number): number {
+  const checked = ensureMinorInt(amountMinor, "amountMinor");
+  const checkedBps = ensureMinorInt(bps, "bps");
+  if (checked < 0) {
+    throw new RangeError("amountMinor cannot be negative");
+  }
+  if (checkedBps < 0) {
+    throw new RangeError("bps cannot be negative");
+  }
+  return Math.floor((checked * checkedBps + 5_000) / 10_000);
+}
+
+export function computeCommissionMinor(basePriceMinor: number, commissionBps = 0): number {
+  const checked = ensureMinorInt(basePriceMinor, "basePriceMinor");
+  if (commissionBps <= 0) return 0;
+  return applyBps(checked, commissionBps);
+}
+
+export function computeListingPriceMinor(basePriceMinor: number, commissionBps = 0): number {
+  const checked = ensureMinorInt(basePriceMinor, "basePriceMinor");
+  return ensureMinorInt(checked + computeCommissionMinor(checked, commissionBps), "listingPriceMinor");
+}
+
+export function formatCommissionPercent(commissionBps = 0): string {
+  const checked = ensureMinorInt(commissionBps, "commissionBps");
+  const pct = checked / 100;
+  return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(2).replace(/\.?0+$/, "")}%`;
+}
+
 class ValueError extends Error {
   constructor(message: string) {
     super(message);

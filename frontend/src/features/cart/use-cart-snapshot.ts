@@ -33,6 +33,42 @@ const listeners = new Set<() => void>();
 let inflightRefresh: Promise<CartSnapshotState> | null = null;
 let globalEventsBound = false;
 
+export function broadcastAdminEvent(): void {
+  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {
+    return;
+  }
+  try {
+    const channel = new BroadcastChannel("enku_admin_events");
+    channel.postMessage({ type: "admin_notification_refresh", ts: Date.now() });
+    channel.close();
+  } catch {
+    // BroadcastChannel is best-effort only
+  }
+}
+
+export function notifyGuestCartAdded(
+  productId: string,
+  quantity: number,
+  addedQuantity: number
+): void {
+  if (typeof window === "undefined" || addedQuantity <= 0 || quantity <= 0) {
+    return;
+  }
+  void Promise.resolve()
+    .then(() =>
+      apiFetch("/api/v1/cart/events/add", {
+        method: "POST",
+        body: JSON.stringify({ productId, quantity, addedQuantity }),
+      })
+    )
+    .then(() => {
+      broadcastAdminEvent();
+    })
+    .catch(() => {
+      // Notification is non-blocking so local 0ms guest cart updates never stall
+    });
+}
+
 interface PendingProductSync {
   desiredQty: number;
   confirmedQty: number;
@@ -229,6 +265,7 @@ async function flushProductSync(productId: string): Promise<void> {
 
   if (!currentState.isAuthenticated || !currentState.user) {
     const guestTarget = entry.desiredQty;
+    const prevGuestQty = entry.confirmedQty;
     const maxStock = entry.maxStock;
     entry.inFlight = false;
     entry.confirmedQty = guestTarget;
@@ -236,6 +273,9 @@ async function flushProductSync(productId: string): Promise<void> {
     setGuestCartItemQuantity(productId, guestTarget, maxStock);
     currentState = buildStateFromGuestStorage();
     emitChange();
+    if (guestTarget > prevGuestQty) {
+      notifyGuestCartAdded(productId, guestTarget, guestTarget - prevGuestQty);
+    }
     return;
   }
 
@@ -253,7 +293,11 @@ async function flushProductSync(productId: string): Promise<void> {
           });
 
     entry.inFlight = false;
+    const prevConfirmed = entry.confirmedQty;
     entry.confirmedQty = targetQty;
+    if (targetQty > prevConfirmed) {
+      broadcastAdminEvent();
+    }
 
     // If the user clicked +/- again while the request was in flight, send the latest value once
     if (entry.desiredQty !== targetQty) {
@@ -300,9 +344,12 @@ export function setSnapshotProductQuantityOptimistic(
   // Instant 0 ms UI update across button & SiteHeader badge
   setOptimisticQuantityInMemory(productId, clamped);
 
-  // If already known to be a guest, persist directly in localStorage in 0 ms with zero HTTP calls
+  // If already known to be a guest, persist directly in localStorage in 0 ms with zero blocking HTTP calls
   if (currentState.ready && !currentState.isAuthenticated) {
     setGuestCartItemQuantity(productId, clamped, maxStock);
+    if (clamped > confirmedQty) {
+      notifyGuestCartAdded(productId, clamped, clamped - confirmedQty);
+    }
     return;
   }
 

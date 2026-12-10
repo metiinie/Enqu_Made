@@ -340,7 +340,7 @@ describe("CheckoutFlow same-origin redirect and idempotency rotation", () => {
 
     render(<CheckoutFlow />);
 
-    const confirmBtn = await screen.findByRole("button", { name: /ETB 1,300/i });
+    const confirmBtn = await screen.findByRole("button", { name: /ETB 1,300/i }, { timeout: 3000 });
     await waitFor(() => expect(confirmBtn.hasAttribute("disabled")).toBe(false));
 
     // Attempt 1 fails transiently

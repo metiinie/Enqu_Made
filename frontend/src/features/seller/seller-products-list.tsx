@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { SellerProductDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
-import { etb } from "@/lib/money";
+import { etb, formatCommissionPercent } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 export function SellerProductsList() {
@@ -309,7 +309,7 @@ export function SellerProductsList() {
                     )}
 
                     <span className="absolute top-3 left-3 rounded-full bg-[var(--seller-ink)]/90 px-3 py-1 text-xs font-bold text-white tabular-nums">
-                      {etb(product.priceMinor)}
+                      {etb(product.listingPriceMinor ?? product.priceMinor)}
                     </span>
 
                     <span
@@ -337,6 +337,11 @@ export function SellerProductsList() {
                         Stock: {product.stock}
                       </Badge>
                     </div>
+                    <p className="text-xs text-[var(--seller-muted-text)] tabular-nums">
+                      Base: {etb(product.basePriceMinor ?? product.priceMinor)}
+                      {(product.commissionMinor ?? 0) > 0 &&
+                        ` + ${formatCommissionPercent(product.commissionBps ?? 0)} (${etb(product.commissionMinor ?? 0)})`}
+                    </p>
                     {product.statusReason && (
                       <p className="text-xs font-medium text-[var(--danger)]">
                         {product.statusReason}

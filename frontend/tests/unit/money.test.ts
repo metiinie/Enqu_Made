@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { CURRENCY, ensureMinorInt, etb, formatMinorForInput, parseEtbToMinor } from "@/lib/money";
+import {
+  CURRENCY,
+  applyBps,
+  computeCommissionMinor,
+  computeListingPriceMinor,
+  ensureMinorInt,
+  etb,
+  formatCommissionPercent,
+  formatMinorForInput,
+  parseEtbToMinor,
+} from "@/lib/money";
 
 describe("money helpers", () => {
   it("uses ETB currency", () => {
@@ -40,5 +50,15 @@ describe("money helpers", () => {
     expect(() => parseEtbToMinor("12.999")).toThrow();
     expect(() => parseEtbToMinor("-10")).toThrow();
     expect(() => parseEtbToMinor("abc")).toThrow();
+  });
+
+  it("computes integer basis-point commissions with half-up rounding", () => {
+    expect(applyBps(100_000, 500)).toBe(5_000);
+    expect(computeCommissionMinor(100_000, 500)).toBe(5_000);
+    expect(computeListingPriceMinor(100_000, 500)).toBe(105_000);
+    expect(computeCommissionMinor(100, 500)).toBe(5);
+    expect(computeCommissionMinor(100_000, 0)).toBe(0);
+    expect(formatCommissionPercent(500)).toBe("5%");
+    expect(formatCommissionPercent(1250)).toBe("12.5%");
   });
 });

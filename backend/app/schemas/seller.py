@@ -116,6 +116,17 @@ class MySellerApplicationResponse(CamelModel):
     application: SellerProfileResponse | None
 
 
+class SellerPayoutAccountResponse(CamelModel):
+    id: str
+    label: str | None = None
+    method: str
+    bank_or_provider: str
+    account_name: str
+    masked_account_number: str
+    is_default: bool = False
+    created_at: datetime | None = None
+
+
 class AdminSellerDocumentItem(CamelModel):
     id: str
     kind: str
@@ -149,6 +160,7 @@ class AdminSellerItem(CamelModel):
     verified_at: datetime | None
     categories: list[CategoryResponse]
     documents: list[AdminSellerDocumentItem]
+    payout_accounts_summary: list[SellerPayoutAccountResponse] = Field(default_factory=list)
 
 
 class AdminSellerListResponse(CamelModel):
@@ -236,17 +248,6 @@ class SellerPayoutMethodRequest(CamelModel):
     account_number: str = Field(min_length=4, max_length=80)
     label: str | None = Field(default=None, max_length=60)
     is_default: bool = False
-
-
-class SellerPayoutAccountResponse(CamelModel):
-    id: str
-    label: str | None = None
-    method: str
-    bank_or_provider: str
-    account_name: str
-    masked_account_number: str
-    is_default: bool = False
-    created_at: datetime | None = None
 
 
 class SellerPayoutMethodResponse(CamelModel):

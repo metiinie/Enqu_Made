@@ -105,6 +105,12 @@ export function SellersReviewQueue() {
   const [reports, setReports] = useState<AdminReportsDto | null>(null);
   const [statusFilter, setStatusFilter] = useState<SellerStatus | "">("");
   const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const qParam = new URLSearchParams(window.location.search).get("q");
+    if (qParam) setSearchQuery(qParam);
+  }, []);
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);

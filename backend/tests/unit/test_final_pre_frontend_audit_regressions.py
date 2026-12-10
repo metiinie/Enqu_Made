@@ -843,7 +843,7 @@ def test_multi_seller_delivery_refunds_and_cumulative_fee_and_restock_cap(
             "orderItemId": qty_item_id,
             "kind": "ITEM",
             "reasonCode": "DAMAGED",
-            "amountMinor": 10_000,
+            "amountMinor": 11_000,
             "reason": "1 of 3 defective",
             "restock": True,
         },
@@ -857,7 +857,7 @@ def test_multi_seller_delivery_refunds_and_cumulative_fee_and_restock_cap(
             "orderItemId": qty_item_id,
             "kind": "ITEM",
             "reasonCode": "DAMAGED",
-            "amountMinor": 10_000,
+            "amountMinor": 11_000,
             "reason": "2 of 3 damaged",
             "restock": True,
         },
@@ -867,8 +867,8 @@ def test_multi_seller_delivery_refunds_and_cumulative_fee_and_restock_cap(
     with audit_env.session_factory() as db:
         oi = db.get(OrderItem, qty_item_id)
         assert oi is not None
-        assert oi.refunded_minor == 20_000
-        # 10% snapshotted rate on remaining 10_000 = 1_000 (NOT 2_500 from changed setting)
+        assert oi.refunded_minor == 22_000
+        # 10% snapshotted markup on remaining 1 of 3 units = 1_000 (NOT 25% from changed setting)
         assert oi.platform_fee_minor == 1_000
         # +1 unit on ref1 + 1 unit on ref2 -> stock 2 + 2 = 4 (NOT 2 + 3 + 3 = 8)
         assert db.get(Product, audit_env.product_a_id).stock == 4  # type: ignore[union-attr]
@@ -1282,7 +1282,7 @@ def test_audit_log_nullable_actor_url_scheme_local_storage_ratelimit_prod_and_al
     alembic_cfg = Config(str(backend_dir / "alembic.ini"))
     alembic_cfg.set_main_option("script_location", str(backend_dir / "alembic"))
     script = ScriptDirectory.from_config(alembic_cfg)
-    assert script.get_current_head() == "0004_seller_onboarding_columns"
+    assert script.get_current_head() == "0006_admin_notifications"
 
     proc = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head", "--sql"],
@@ -1298,3 +1298,5 @@ def test_audit_log_nullable_actor_url_scheme_local_storage_ratelimit_prod_and_al
     assert "trg_audit_logs_append_only" in proc.stdout
     assert "0003_batch3_money_columns" in proc.stdout
     assert "0004_seller_onboarding_columns" in proc.stdout
+    assert "0005_order_item_base_price" in proc.stdout
+    assert "0006_admin_notifications" in proc.stdout

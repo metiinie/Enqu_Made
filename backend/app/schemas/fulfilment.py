@@ -285,6 +285,11 @@ class SellerEnquiryReplyRequest(CamelModel):
         return cleaned
 
 
+class AdminEnquiryUpdateRequest(CamelModel):
+    status: EnquiryStatus | None = None
+    reply: str | None = Field(default=None, max_length=2000)
+
+
 # ---------- Admin Reports & Anomalies ----------
 class CategorySalesReportItem(CamelModel):
     category_id: str

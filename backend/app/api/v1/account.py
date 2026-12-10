@@ -42,8 +42,12 @@ def get_my_wishlist(
 ) -> list[PublicProductSummary]:
     rows = wishlist_service.list_wishlist_products(db, user.id)
     ratings = products_service.get_product_rating_map(db, [r.id for r in rows])
+    commission_bps = products_service.get_commission_bps(db)
     return [
-        products_service.to_public_product_summary(r, rating_stats=ratings.get(r.id)) for r in rows
+        products_service.to_public_product_summary(
+            r, commission_bps=commission_bps, rating_stats=ratings.get(r.id)
+        )
+        for r in rows
     ]
 
 

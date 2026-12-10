@@ -5,7 +5,12 @@ import Link from "next/link";
 import { AlertTriangle, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
-import { applyServerCartToSnapshot, refreshCartSnapshot } from "@/features/cart/use-cart-snapshot";
+import {
+  applyServerCartToSnapshot,
+  broadcastAdminEvent,
+  notifyGuestCartAdded,
+  refreshCartSnapshot,
+} from "@/features/cart/use-cart-snapshot";
 import { OrderFlowSteps } from "@/features/checkout/order-flow-steps";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { CartDto, CartLineDto } from "@/lib/auth-types";
@@ -129,6 +134,9 @@ export function CartView() {
 
       syncState.inFlight = false;
       syncState.fallbackCart = updated;
+      if (targetQty > 0) {
+        broadcastAdminEvent();
+      }
 
       if (syncState.desiredQty !== targetQty) {
         void flushServerLineUpdate(productId);
@@ -205,12 +213,15 @@ export function CartView() {
     commitCart(nextCart);
 
     if (isGuest) {
-      // 0 ms local guest cart update — zero network round-trip required
+      // 0 ms local guest cart update — zero blocking round-trip required
       setGuestCartItemQuantity(
         line.productId,
         effectiveQty,
         line.availableStock > 0 ? line.availableStock : undefined
       );
+      if (effectiveQty > line.quantity) {
+        notifyGuestCartAdded(line.productId, effectiveQty, effectiveQty - line.quantity);
+      }
     } else {
       applyServerCartToSnapshot(nextCart);
       if (existingSync) {

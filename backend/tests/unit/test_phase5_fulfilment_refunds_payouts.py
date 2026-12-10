@@ -242,8 +242,8 @@ def test_refunds_earnings_payouts_enquiries_reports_and_audit(
     client.post("/api/v1/auth/logout")
 
     gabi = client.get("/api/v1/products/handspun-cotton-gabi-throw").json()
-    line_gross = gabi["priceMinor"]  # 320_000 santim (ETB 3,200)
-    expected_full_fee = line_gross // 10  # 32_000 santim
+    line_gross = gabi["priceMinor"]  # 320_000 base + 10% markup = 352_000 santim
+    expected_full_fee = 32_000  # 10% of 320_000 base = 32_000 santim
 
     # Customer places, pays, and receives 1 Gabi
     _login(client, "customer@enkumade.et", "CustomerPass!2026")

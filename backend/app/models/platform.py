@@ -132,3 +132,34 @@ class RateLimitCounter(Base):
     key: Mapped[str] = mapped_column(sa.String(200), primary_key=True)
     window_start: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), primary_key=True)
     count: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1, server_default="1")
+
+
+class AdminNotification(Base):
+    __tablename__ = "admin_notifications"
+    __table_args__ = (
+        sa.Index("ix_admin_notifications_read_created", "is_read", "created_at"),
+        sa.Index("ix_admin_notifications_kind_created", "kind", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(UuidStr(), primary_key=True, default=new_id)
+    kind: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+    severity: Mapped[str] = mapped_column(
+        sa.String(16), nullable=False, default="INFO", server_default="INFO"
+    )
+    title: Mapped[str] = mapped_column(sa.String(200), nullable=False)
+    message: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    href: Mapped[str | None] = mapped_column(sa.String(255), nullable=True)
+    actor_user_id: Mapped[str | None] = mapped_column(
+        UuidStr(), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    actor_label: Mapped[str | None] = mapped_column(sa.String(160), nullable=True)
+    entity_type: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
+    entity_id: Mapped[str | None] = mapped_column(sa.String(64), nullable=True)
+    details: Mapped[dict[str, Any] | None] = mapped_column(JsonVariant, nullable=True)
+    is_read: Mapped[bool] = mapped_column(
+        sa.Boolean, nullable=False, default=False, server_default=sa.false()
+    )
+    read_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        sa.DateTime(timezone=True), nullable=False, default=utcnow, server_default=sa.func.now()
+    )

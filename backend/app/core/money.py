@@ -57,6 +57,20 @@ def apply_bps(amount_minor: int, bps: int) -> int:
     return (amount * bps + 5_000) // 10_000
 
 
+def compute_commission_minor(base_price_minor: int, commission_bps: int | None) -> int:
+    """Compute buyer-added listing commission in integer santim for a product base price."""
+    base = ensure_non_negative_minor(base_price_minor, "base_price_minor")
+    if commission_bps is None or commission_bps <= 0:
+        return 0
+    return apply_bps(base, commission_bps)
+
+
+def compute_listing_price_minor(base_price_minor: int, commission_bps: int | None) -> int:
+    """Return customer-facing listing price (seller base price + commission markup)."""
+    base = ensure_non_negative_minor(base_price_minor, "base_price_minor")
+    return add_minor(base, compute_commission_minor(base, commission_bps))
+
+
 def round_half_up_ratio(numerator: int, denominator: int) -> int:
     """Compute `round_half_up(numerator / denominator)` for non-negative integers."""
     ensure_non_negative_minor(numerator, "numerator")

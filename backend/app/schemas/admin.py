@@ -18,6 +18,12 @@ class AdminOverviewResponse(CamelModel):
     pending_refunds_count: int = 0
     pending_manual_refunds_count: int = 0
     pending_sellers_count: int = 0
+    unread_notifications_count: int = 0
+    active_carts_count: int = 0
+    pending_products_count: int = 0
+    open_enquiries_count: int = 0
+    pending_payouts_count: int = 0
+    total_orders_count: int = 0
 
 
 class AdminUserItem(CamelModel):
@@ -29,6 +35,9 @@ class AdminUserItem(CamelModel):
     status: UserStatus
     seller_status: SellerStatus | None = None
     seller_shop_name: str | None = None
+    orders_count: int = 0
+    active_cart_items_count: int = 0
+    wishlist_count: int = 0
     created_at: datetime
 
 
@@ -119,3 +128,64 @@ class AdminContentPageUpdateRequest(CamelModel):
     title: str = Field(min_length=2, max_length=200)
     body_markdown: str = Field(min_length=10, max_length=50_000)
     status: ContentStatus = ContentStatus.DRAFT
+
+
+class AdminNotificationItem(CamelModel):
+    id: str
+    kind: str
+    severity: str
+    title: str
+    message: str
+    href: str | None = None
+    actor_user_id: str | None = None
+    actor_label: str | None = None
+    entity_type: str | None = None
+    entity_id: str | None = None
+    details: dict[str, Any] | None = None
+    is_read: bool
+    read_at: datetime | None = None
+    created_at: datetime
+
+
+class AdminNotificationListResponse(CamelModel):
+    items: list[AdminNotificationItem]
+    total: int
+    unread_count: int
+    limit: int
+    offset: int
+
+
+class AdminNotificationMarkAllReadResponse(CamelModel):
+    marked_read: int
+
+
+class AdminCartItemResponse(CamelModel):
+    product_id: str
+    title: str
+    slug: str
+    seller_id: str
+    seller_shop_name: str
+    seller_slug: str
+    unit_price_minor: int
+    quantity: int
+    line_total_minor: int
+    available_stock: int
+    primary_image_url: str | None = None
+
+
+class AdminActiveCartResponse(CamelModel):
+    cart_id: str
+    user_id: str
+    customer_name: str
+    customer_email: str
+    total_units: int
+    subtotal_minor: int
+    updated_at: datetime
+    items: list[AdminCartItemResponse]
+
+
+class AdminActiveCartListResponse(CamelModel):
+    items: list[AdminActiveCartResponse]
+    total: int
+    limit: int
+    offset: int

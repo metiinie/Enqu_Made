@@ -62,7 +62,7 @@ Legend: **Auth** = `public`, `user` (any signed-in), `customer`, `seller` (appro
 |---|---|---|---|
 | `GET /health` | public | 0 | Liveness |
 | `GET /health/ready` | public | 0 | DB reachable, migrations at head |
-| `GET /settings/public` | public | 1 | Non-sensitive settings the UI needs (leaderboard display mode, week start, bands, review count threshold, delivery mode, `productsRequireReview`) |
+| `GET /settings/public` | public | 1 | Non-sensitive settings the UI needs (leaderboard display mode, week start, bands, review count threshold, delivery mode, `productsRequireReview`, `commissionBps`) |
 
 ### Auth and account
 | Method & path | Auth | Phase | Notes |
@@ -100,6 +100,7 @@ Legend: **Auth** = `public`, `user` (any signed-in), `customer`, `seller` (appro
 | `GET /wishlist` · `PUT/DELETE /wishlist/{productId}` | customer | 3 | |
 | `GET /cart` · `PUT /cart/items/{productId}` · `DELETE /cart/items/{productId}` · `DELETE /cart` | user | 4 | `PUT` sets quantity; returns `warnings` and per-line `unavailableReason` |
 | `POST /cart/quote` | public | 4 | Server-side quote for browser guest cart (`{items: [{productId, quantity}]}`) |
+| `POST /cart/events/add` | public | 4 | Records guest add-to-cart activity so Admin is notified immediately (CSRF + rate-limited) |
 | `POST /cart/merge` | user | 4 | Merges guest cart on login/register (`{items: [...]}`); returns `warnings` |
 | `POST /checkout/quote` | customer | 4 | Breakdown without side effects |
 | `POST /checkout` | customer | 4 | Body: `addressId`, `idempotencyKey`, `customerNote?`; returns `{ orderId, checkoutUrl }` |
@@ -146,7 +147,9 @@ Legend: **Auth** = `public`, `user` (any signed-in), `customer`, `seller` (appro
 | `GET /admin/refunds` · `POST /admin/refunds/{id}/decision` · `POST /admin/refunds/{id}/process` | 5 | `PENDING_MANUAL` fallback; optional `restock` |
 | `GET/POST /admin/payouts` · `POST /admin/payouts/{id}/mark-paid` | 5 | Builds `payout_items` |
 | `GET /admin/reports/sales` · `/orders` · `/anomalies` | 5 | |
-| `GET /admin/enquiries` | 5 | |
+| `GET /admin/enquiries` · `PATCH /admin/enquiries/{id}` | 5 | View & update status or support response |
+| `GET /admin/notifications` · `POST /admin/notifications/{id}/read` · `/read-all` | 5 | Immediate live admin alerts (cart adds, orders, sellers, products, refunds, enquiries, reviews) |
+| `GET /admin/carts` | 5 | Active customer shopping carts & recent cart activity |
 | `GET /admin/reviews` · `POST /admin/reviews/{id}/hide` · `/unhide` | 6 | Reason required |
 | `POST /admin/order-items/{id}/rank-exclusion` · `DELETE ...` | 6 | Reason required |
 | `GET /admin/audit-log` | 5 | Filter by actor, entity, date |

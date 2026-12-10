@@ -148,7 +148,8 @@ def test_guest_cart_quote_rejects_suspended_seller_inactive_category_and_warns(
         )
 
         assert [line.product_id for line in result.items] == [prod_valid.id]
-        assert result.subtotal_minor == 160_000
+        # 2 * 80_000 base = 160_000 + 5% (8_000) = 168_000
+        assert result.subtotal_minor == 168_000
         assert len(result.warnings) == 3
 
 

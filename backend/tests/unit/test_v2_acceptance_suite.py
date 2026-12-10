@@ -444,7 +444,8 @@ def test_payout_items_post_payout_adjustment_outbox_rank_exclusion_and_content_c
         },
     )
     assert payout_1.status_code == 201, payout_1.text
-    assert payout_1.json()["amountMinor"] == gabi["priceMinor"]
+    # Gabi buyer price = 336_000 (320k base + 5% = 16k fee); seller receives full base 320_000
+    assert payout_1.json()["amountMinor"] == 320_000
     assert len(payout_1.json()["items"]) == 1
 
     dup_payout = client.post(

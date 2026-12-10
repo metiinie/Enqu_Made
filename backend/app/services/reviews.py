@@ -47,6 +47,7 @@ from app.schemas.trust import (
     ReviewUpdateRequest,
     SellerReviewReplyRequest,
 )
+from app.services import admin_notifications as admin_notifications_service
 from app.services import settings as settings_service
 from app.services.audit import record_audit
 from app.services.emails import enqueue_email
@@ -175,6 +176,26 @@ def create_verified_review(
     )
 
     recompute_on_seller_change(db, item.seller_id)
+    admin_notifications_service.create_admin_notification(
+        db,
+        kind="REVIEW_POSTED",
+        severity="INFO",
+        title=f"New {data.product_stars}-star review: {item.product.title}",
+        message=(
+            f"{user.name} left a {data.product_stars}-star verified review "
+            f"for {item.seller.shop_name}."
+        ),
+        href="/admin/reviews",
+        actor_user_id=user.id,
+        actor_label=f"{user.name} ({user.email})",
+        entity_type="Review",
+        entity_id=review.id,
+        details={
+            "productId": item.product_id,
+            "sellerId": item.seller_id,
+            "stars": data.product_stars,
+        },
+    )
     db.flush()
 
     loaded = _load_review_with_relations(db, review.id)

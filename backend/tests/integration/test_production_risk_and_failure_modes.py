@@ -309,9 +309,10 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
     assert quote.status_code == 200, quote.text
     q_json = quote.json()
     assert q_json["shipmentCount"] == 2
-    assert q_json["subtotalMinor"] == 300_000
+    # 200_000 + 10% (220_000) and 100_000 + 10% (110_000) -> subtotal 330_000
+    assert q_json["subtotalMinor"] == 330_000
     assert q_json["deliveryFeeMinor"] == 20_000  # 10,000 per seller shipment
-    assert q_json["totalMinor"] == 320_000
+    assert q_json["totalMinor"] == 350_000
     assert q_json["deliveryMode"] == "SELLER"
 
     checkout = client.post(
@@ -381,21 +382,21 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
     # CRITICAL MONEY INVARIANT:
     # Seller 2's cancelled shipment triggered a 10,000 DELIVERY_FEE refund on `order_id`.
     # Seller 1's DELIVERED shipment must STILL earn its full 10,000 SELLER delivery fee!
-    # Seller 1 net = (200,000 gross - 20,000 10% fee) + 10,000 delivery = 190,000 santim.
+    # Seller 1 buyer gross = 220,000, fee = 20,000 -> base net = 200,000 + 10,000 deliv = 210,000
     _login(client, "tigist.gold@example.com", "CraftPassword99!")
     s1_dash = client.get("/api/v1/seller/dashboard")
     assert s1_dash.status_code == 200
     dash_json = s1_dash.json()
-    assert dash_json["grossDeliveredSalesMinor"] == 200_000
+    assert dash_json["grossDeliveredSalesMinor"] == 220_000
     assert dash_json["platformFeesMinor"] == 20_000
     assert dash_json["deliveryFeesEarnedMinor"] == 10_000
-    assert dash_json["estimatedNetEarningsMinor"] == 190_000
-    assert dash_json["availableBalanceMinor"] == 190_000
+    assert dash_json["estimatedNetEarningsMinor"] == 210_000
+    assert dash_json["availableBalanceMinor"] == 210_000
 
     s1_order_after = client.get(f"/api/v1/seller/orders/{order_id}")
     assert s1_order_after.status_code == 200
     assert s1_order_after.json()["sellerDeliveryFeeMinor"] == 10_000
-    assert s1_order_after.json()["sellerNetMinor"] == 190_000
+    assert s1_order_after.json()["sellerNetMinor"] == 210_000
 
     # Seller 2 earned 0
     _login(client, "dawit.clay@example.com", "CraftPassword99!")
@@ -404,7 +405,7 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
     assert s2_dash.json()["estimatedNetEarningsMinor"] == 0
     assert s2_dash.json()["availableBalanceMinor"] == 0
 
-    # Admin settles Seller 1's first payout (190,000 santim)
+    # Admin settles Seller 1's first payout (210,000 santim)
     _login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
     payout1 = client.post(
         "/api/v1/admin/payouts",
@@ -416,18 +417,18 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
         },
     )
     assert payout1.status_code == 201, payout1.text
-    assert payout1.json()["amountMinor"] == 190_000
+    assert payout1.json()["amountMinor"] == 210_000
     assert payout1.json()["status"] == "PAID"
 
-    # Post-payout partial refund on Seller 1's item (50,000 santim = 25% of 200,000):
-    # Proportional retained fee drops 20,000 -> 15,000; new item net = 150,000 - 15,000 = 135,000.
-    # Delta vs settled 180,000 = -45,000 santim negative carry-forward adjustment!
+    # Post-payout partial refund on Seller 1's item (55,000 santim = 25% of 220,000):
+    # Proportional retained fee drops 20,000 -> 15,000; new item net = 165,000 - 15,000 = 150,000.
+    # Delta vs settled 200,000 = -50,000 santim negative carry-forward adjustment!
     _login(client, "hanna.buyer@example.com", "BuyerPassword99!")
     ref_req = client.post(
         f"/api/v1/account/orders/{order_id}/items/{s1_item_id}/refund-request",
         json={
             "reasonCode": "DAMAGED",
-            "amountMinor": 50_000,
+            "amountMinor": 55_000,
             "note": "Minor clasp scratch agreed for 25% partial refund",
         },
     )
@@ -470,8 +471,8 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
             == 200
         )
 
-    # Admin settles Seller 1's second payout -> automatically applies -45,000 ADJUSTMENT!
-    # 190,000 new earnings - 45,000 carry-forward = 145,000 santim!
+    # Admin settles Seller 1's second payout -> automatically applies -50,000 ADJUSTMENT!
+    # 210,000 new earnings - 50,000 carry-forward = 160,000 santim!
     _login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
     payout2 = client.post(
         "/api/v1/admin/payouts",
@@ -483,10 +484,10 @@ def test_multi_seller_partial_sla_cancellation_delivery_fee_and_post_payout_refu
         },
     )
     assert payout2.status_code == 201, payout2.text
-    assert payout2.json()["amountMinor"] == 145_000
+    assert payout2.json()["amountMinor"] == 160_000
     adj_items = [i for i in payout2.json()["items"] if i["kind"] == "ADJUSTMENT"]
     assert len(adj_items) == 1
-    assert adj_items[0]["amountMinor"] == -45_000
+    assert adj_items[0]["amountMinor"] == -50_000
 
 
 def test_last_unit_stock_race_reservation_expiry_late_webhook_and_paid_buyer_cancel(
@@ -632,14 +633,14 @@ def test_last_unit_stock_race_reservation_expiry_late_webhook_and_paid_buyer_can
         restocked_prod = db.get(Product, scarce_prod_id)
         assert restocked_prod is not None and restocked_prod.stock == 1
 
-    # Admin financial reports reconcile: 160,000 collected == 160,000 refunded, 0 net delivered
+    # Admin financial reports reconcile: 175,000 collected (165k + 10k deliv) == 175,000 refunded
     _login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
     reports = client.get("/api/v1/admin/reports")
     assert reports.status_code == 200
     rep_json = reports.json()
-    assert rep_json["grossPaidMerchandiseMinor"] == 150_000
+    assert rep_json["grossPaidMerchandiseMinor"] == 165_000
     assert rep_json["deliveryFeesCollectedMinor"] == 10_000
-    assert rep_json["processedRefundsMinor"] == 160_000
+    assert rep_json["processedRefundsMinor"] == 175_000
     assert rep_json["netDeliveredMerchandiseMinor"] == 0
     assert rep_json["platformFeesEarnedMinor"] == 0
 

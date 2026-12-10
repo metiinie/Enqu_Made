@@ -508,7 +508,7 @@ def test_settings_and_public_cache_ttls_expire_for_multiworker_freshness(
     with session_local() as db:
         monkeypatch.setattr(settings_service, "monotonic", lambda: fake_clock[0], raising=False)
         initial = settings_service.get_setting_value(db, "fees.commissionBps")
-        assert initial is None
+        assert initial == 500
 
         # Simulate another worker updating the setting directly in PostgreSQL
         row = db.get(Setting, "fees.commissionBps")

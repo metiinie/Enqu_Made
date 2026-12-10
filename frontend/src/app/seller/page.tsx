@@ -364,7 +364,7 @@ export default async function SellerDashboardOverviewPage() {
                       )}
 
                       <span className="absolute top-2.5 left-2.5 rounded-full bg-[var(--seller-ink)]/90 px-2.5 py-1 text-[11px] font-bold text-white tabular-nums backdrop-blur-xs">
-                        {etb(product.priceMinor)}
+                        {etb(product.listingPriceMinor ?? product.priceMinor)}
                       </span>
 
                       <span

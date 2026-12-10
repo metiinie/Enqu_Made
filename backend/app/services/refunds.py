@@ -37,6 +37,7 @@ from app.schemas.fulfilment import (
     CustomerRefundCreateRequest,
     RefundResponse,
 )
+from app.services import admin_notifications as admin_notifications_service
 from app.services import settings as settings_service
 from app.services.audit import record_audit
 from app.services.emails import enqueue_email
@@ -300,6 +301,26 @@ def request_customer_refund(
             payload={"orderId": order.id, "refundId": refund.id, "sellerId": item.seller_id},
         )
     db.flush()
+    admin_notifications_service.create_admin_notification(
+        db,
+        kind="REFUND_REQUESTED",
+        severity="ACTION",
+        title=f"Refund requested: {order.order_number}",
+        message=(
+            f"{order.customer.name} requested {etb(requested_amount)} for "
+            f"'{item.title_snapshot}' ({reason_label})."
+        ),
+        href="/admin/refunds",
+        actor_user_id=customer_id,
+        actor_label=f"{order.customer.name} ({order.customer.email})",
+        entity_type="Refund",
+        entity_id=refund.id,
+        details={
+            "orderId": order.id,
+            "orderNumber": order.order_number,
+            "amountMinor": requested_amount,
+        },
+    )
     refund.order_item = item
     return to_refund_response(refund, order.order_number)
 

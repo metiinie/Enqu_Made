@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Lock, Mail, Phone, Search, ShieldCheck, Store, UserCheck, Users } from "lucide-react";
 
 import { Badge } from "@/components/stageshow/kit";
@@ -298,6 +299,34 @@ export function UsersManager() {
                       )}
                     </p>
                   )}
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-[var(--muted)]">
+                    <Link
+                      href={`/admin/orders?q=${encodeURIComponent(u.email)}`}
+                      className="font-semibold text-[var(--forest)] hover:underline"
+                    >
+                      Orders: {u.ordersCount ?? 0}
+                    </Link>
+                    <span>·</span>
+                    <Link
+                      href={`/admin/carts?q=${encodeURIComponent(u.email)}`}
+                      className="font-semibold text-[var(--forest)] hover:underline"
+                    >
+                      Cart items: {u.activeCartItemsCount ?? 0}
+                    </Link>
+                    <span>·</span>
+                    <span>Wishlist: {u.wishlistCount ?? 0}</span>
+                    {u.sellerShopName && (
+                      <>
+                        <span>·</span>
+                        <Link
+                          href={`/admin/sellers?q=${encodeURIComponent(u.email)}`}
+                          className="font-semibold text-[var(--forest)] hover:underline"
+                        >
+                          Seller studio
+                        </Link>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
 

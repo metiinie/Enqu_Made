@@ -355,7 +355,7 @@ def test_leaderboard_net_sales_eat_boundaries_tiebreakers_badges_and_score(
     assert "TOP_SELLER" in board_band["entries"][0]["badges"]
     assert "TRUSTED_SELLER" in board_band["entries"][0]["badges"]
 
-    # Partial refund of 200,000 on Selam drops Selam net to 440,000 -> Harar (480,000) becomes #1!
+    # Refund 210,000 (200k base + 10k 5% fee) drops Selam net to 440,000 -> Harar becomes #1!
     _login(client, "admin@enkumade.et", "AdminPass!2026")
     client.put("/api/v1/admin/settings/leaderboard.salesDisplay", json={"value": "EXACT"})
     client.put("/api/v1/admin/settings/ranking.scoreEnabled", json={"value": True})
@@ -364,7 +364,7 @@ def test_leaderboard_net_sales_eat_boundaries_tiebreakers_badges_and_score(
         json={
             "orderId": ord_selam,
             "orderItemId": item_selam,
-            "amountMinor": 200_000,
+            "amountMinor": 210_000,
             "reason": "Partial adjustment",
         },
     )
@@ -380,14 +380,14 @@ def test_leaderboard_net_sales_eat_boundaries_tiebreakers_badges_and_score(
     assert board_exact["entries"][1]["exactNetSalesMinor"] == 440_000
     assert board_exact["entries"][0]["performanceScore"] is not None
 
-    # Tie-breaker test: refund 40,000 from Harar so BOTH Harar & Selam have 440,000 & 1 order
+    # Tie-breaker: refund 42,000 (40k base + 2k fee) from Harar so both tie at 440,000 & 1 order
     _login(client, "admin@enkumade.et", "AdminPass!2026")
     client.post(
         "/api/v1/admin/refunds",
         json={
             "orderId": ord_harar,
             "orderItemId": item_harar,
-            "amountMinor": 40_000,
+            "amountMinor": 42_000,
             "reason": "Tie net sales at 440,000",
         },
     )

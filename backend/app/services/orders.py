@@ -17,7 +17,7 @@ from app.core.exceptions import (
     ValidationAppError,
     assert_owns,
 )
-from app.core.money import CURRENCY, add_minor, multiply_minor
+from app.core.money import CURRENCY, add_minor, compute_listing_price_minor, etb, multiply_minor
 from app.models.catalogue import Product
 from app.models.commerce import (
     Cart,
@@ -61,7 +61,9 @@ from app.schemas.orders import (
     ShipmentResponse,
 )
 from app.services import addresses as addresses_service
+from app.services import admin_notifications as admin_notifications_service
 from app.services import inventory as inventory_service
+from app.services import products as products_service
 from app.services import settings as settings_service
 from app.services.emails import enqueue_email
 
@@ -168,6 +170,7 @@ def to_order_detail_response(order: Order) -> OrderDetailResponse:
                 seller_shop_name=item.seller.shop_name,
                 seller_slug=item.seller.slug,
                 title_snapshot=item.title_snapshot,
+                base_unit_price_minor=item.base_unit_price_minor,
                 unit_price_minor=item.unit_price_minor,
                 quantity=item.quantity,
                 line_total_minor=multiply_minor(item.unit_price_minor, item.quantity),
@@ -295,8 +298,14 @@ def quote_checkout(
     lines = _load_validated_cart_lines(db, user_id)
     zone = addresses_service.find_delivery_zone_for_city(db, address.city)
     delivery_mode = str(settings_service.get_setting_value(db, "delivery.mode"))
+    commission_bps = products_service.get_commission_bps(db)
 
-    subtotal = add_minor(*(multiply_minor(p.price_minor, qty) for p, qty in lines))
+    subtotal = add_minor(
+        *(
+            multiply_minor(compute_listing_price_minor(p.price_minor, commission_bps), qty)
+            for p, qty in lines
+        )
+    )
     by_seller: dict[str, tuple[str, int]] = {}
     quote_lines: list[CheckoutQuoteLineResponse] = []
     warnings: list[str] = []
@@ -306,7 +315,7 @@ def quote_checkout(
             CheckoutQuoteLineResponse(
                 product_id=prod.id,
                 title=prod.title,
-                unit_price_minor=prod.price_minor,
+                unit_price_minor=compute_listing_price_minor(prod.price_minor, commission_bps),
                 quantity=qty,
                 seller_id=prod.seller_id,
                 lead_time_days=prod.lead_time_days,
@@ -468,7 +477,13 @@ def create_checkout_order(
             product_title=product.title,
         )
 
-    subtotal_minor = add_minor(*(multiply_minor(p.price_minor, qty) for p, qty in sorted_lines))
+    commission_bps = products_service.get_commission_bps(db)
+    subtotal_minor = add_minor(
+        *(
+            multiply_minor(compute_listing_price_minor(p.price_minor, commission_bps), qty)
+            for p, qty in sorted_lines
+        )
+    )
     seller_ids = sorted({p.seller_id for p, _ in sorted_lines})
     delivery_fee_minor = multiply_minor(zone.fee_minor, len(seller_ids))
     total_minor = add_minor(subtotal_minor, delivery_fee_minor)
@@ -519,6 +534,7 @@ def create_checkout_order(
         shipment_by_seller[seller_id] = shipment
 
     for product, qty in sorted_lines:
+        unit_listing_price = compute_listing_price_minor(product.price_minor, commission_bps)
         db.add(
             OrderItem(
                 order_id=order.id,
@@ -526,7 +542,8 @@ def create_checkout_order(
                 product_id=product.id,
                 seller_id=product.seller_id,
                 title_snapshot=product.title,
-                unit_price_minor=product.price_minor,
+                base_unit_price_minor=product.price_minor,
+                unit_price_minor=unit_listing_price,
                 quantity=qty,
                 status=ItemStatus.PENDING,
                 platform_fee_minor=0,
@@ -556,6 +573,22 @@ def create_checkout_order(
     )
     db.add(payment)
     db.flush()
+
+    admin_notifications_service.create_admin_notification(
+        db,
+        kind="ORDER_PLACED",
+        severity="INFO",
+        title=f"New order {order.order_number}",
+        message=(
+            f"{user.name} ({user.email}) placed order {order.order_number} for {etb(total_minor)}."
+        ),
+        href="/admin/orders",
+        actor_user_id=user.id,
+        actor_label=f"{user.name} ({user.email})",
+        entity_type="Order",
+        entity_id=order.id,
+        details={"orderNumber": order.order_number, "totalMinor": total_minor},
+    )
 
     checkout_res = payment_provider.create_checkout(
         CheckoutInput(

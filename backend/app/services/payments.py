@@ -25,6 +25,7 @@ from app.models.seller import SellerProfile
 from app.providers.mail.types import Mailer
 from app.providers.payments.types import PaymentProvider
 from app.schemas.orders import OrderDetailResponse
+from app.services import admin_notifications as admin_notifications_service
 from app.services import inventory as inventory_service
 from app.services import orders as orders_service
 from app.services import settings as settings_service
@@ -32,11 +33,21 @@ from app.services.audit import record_audit
 from app.services.emails import enqueue_email
 
 
-def _compute_item_platform_fee_minor(db: Session, line_gross_minor: int) -> int:
-    bps = settings_service.get_setting_value(db, "fees.commissionBps")
+def _compute_item_platform_fee_minor(
+    db: Session,
+    line_gross_minor: int,
+    *,
+    base_unit_price_minor: int | None = None,
+    quantity: int = 1,
+) -> int:
     fixed = settings_service.get_setting_value(db, "fees.commissionFixedMinor")
-    pct_fee = apply_bps(line_gross_minor, int(bps)) if bps is not None else 0
     fixed_fee = int(fixed) if fixed is not None else 0
+    if base_unit_price_minor is not None:
+        base_line = multiply_minor(base_unit_price_minor, quantity)
+        markup_fee = max(0, line_gross_minor - base_line)
+        return min(markup_fee + fixed_fee, line_gross_minor)
+    bps = settings_service.get_setting_value(db, "fees.commissionBps")
+    pct_fee = apply_bps(line_gross_minor, int(bps)) if bps is not None else 0
     return min(pct_fee + fixed_fee, line_gross_minor)
 
 
@@ -283,7 +294,12 @@ def confirm_payment(
     ordered_product_ids: list[str] = []
     for item in order.items:
         line_gross = multiply_minor(item.unit_price_minor, item.quantity)
-        fee_minor = _compute_item_platform_fee_minor(db, line_gross)
+        fee_minor = _compute_item_platform_fee_minor(
+            db,
+            line_gross,
+            base_unit_price_minor=item.base_unit_price_minor,
+            quantity=item.quantity,
+        )
         item.initial_platform_fee_minor = fee_minor
         item.platform_fee_minor = fee_minor
         item.status = ItemStatus.PENDING
@@ -303,6 +319,19 @@ def confirm_payment(
     )
 
     total_formatted = etb(order.total_minor)
+    admin_notifications_service.create_admin_notification(
+        db,
+        kind="PAYMENT_CONFIRMED",
+        severity="INFO",
+        title=f"Payment confirmed: {order.order_number}",
+        message=f"{order.customer.name} paid {total_formatted} for order {order.order_number}.",
+        href="/admin/orders",
+        actor_user_id=order.customer_id,
+        actor_label=f"{order.customer.name} ({order.customer.email})",
+        entity_type="Order",
+        entity_id=order.id,
+        details={"orderNumber": order.order_number, "totalMinor": order.total_minor},
+    )
     enqueue_email(
         db,
         to_email=order.customer.email,

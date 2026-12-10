@@ -123,7 +123,10 @@ def list_my_products(
 ) -> list[SellerProductResponse]:
     profile = _require_seller_profile(db, user)
     rows = products_service.list_seller_products(db, profile.id)
-    return [products_service.to_seller_product_response(r) for r in rows]
+    commission_bps = products_service.get_commission_bps(db)
+    return [
+        products_service.to_seller_product_response(r, commission_bps=commission_bps) for r in rows
+    ]
 
 
 @router.post(
@@ -137,7 +140,9 @@ def create_my_product(
     db: Session = Depends(get_db),
 ) -> SellerProductResponse:
     created = products_service.create_seller_product(db, seller=seller, data=payload)
-    return products_service.to_seller_product_response(created)
+    return products_service.to_seller_product_response(
+        created, commission_bps=products_service.get_commission_bps(db)
+    )
 
 
 @router.get("/seller/products/{product_id}", response_model=SellerProductResponse)
@@ -148,7 +153,9 @@ def get_my_product(
 ) -> SellerProductResponse:
     profile = _require_seller_profile(db, user)
     product = products_service.get_seller_product(db, product_id=product_id, seller_id=profile.id)
-    return products_service.to_seller_product_response(product)
+    return products_service.to_seller_product_response(
+        product, commission_bps=products_service.get_commission_bps(db)
+    )
 
 
 @router.patch("/seller/products/{product_id}", response_model=SellerProductResponse)
@@ -161,7 +168,9 @@ def update_my_product(
     updated = products_service.update_seller_product(
         db, product_id=product_id, seller=seller, data=payload
     )
-    return products_service.to_seller_product_response(updated)
+    return products_service.to_seller_product_response(
+        updated, commission_bps=products_service.get_commission_bps(db)
+    )
 
 
 @router.post("/seller/products/{product_id}/publish", response_model=SellerProductResponse)
@@ -172,7 +181,9 @@ def publish_my_product(
     db: Session = Depends(get_db),
 ) -> SellerProductResponse:
     published = products_service.publish_seller_product(db, product_id=product_id, seller=seller)
-    return products_service.to_seller_product_response(published)
+    return products_service.to_seller_product_response(
+        published, commission_bps=products_service.get_commission_bps(db)
+    )
 
 
 @router.post("/seller/products/{product_id}/pause", response_model=SellerProductResponse)
@@ -183,7 +194,9 @@ def pause_my_product(
 ) -> SellerProductResponse:
     profile = _require_seller_profile(db, user)
     paused = products_service.pause_seller_product(db, product_id=product_id, seller_id=profile.id)
-    return products_service.to_seller_product_response(paused)
+    return products_service.to_seller_product_response(
+        paused, commission_bps=products_service.get_commission_bps(db)
+    )
 
 
 @router.post("/seller/products/{product_id}/resume", response_model=SellerProductResponse)
@@ -193,7 +206,9 @@ def resume_my_product(
     db: Session = Depends(get_db),
 ) -> SellerProductResponse:
     resumed = products_service.resume_seller_product(db, product_id=product_id, seller=seller)
-    return products_service.to_seller_product_response(resumed)
+    return products_service.to_seller_product_response(
+        resumed, commission_bps=products_service.get_commission_bps(db)
+    )
 
 
 @router.delete("/seller/products/{product_id}", status_code=status.HTTP_204_NO_CONTENT)

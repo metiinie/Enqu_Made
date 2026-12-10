@@ -34,6 +34,17 @@ class CartQuoteRequest(CamelModel):
     items: list[CartLineInput] = Field(default_factory=list, max_length=50)
 
 
+class CartAddEventRequest(CamelModel):
+    product_id: str = Field(min_length=1, max_length=64)
+    quantity: StrictInt = Field(ge=1, le=99)
+    added_quantity: StrictInt = Field(default=1, ge=1, le=99)
+
+
+class CartAddEventResponse(CamelModel):
+    recorded: bool
+    notification_id: str | None = None
+
+
 class CartLineResponse(CamelModel):
     product_id: str
     title: str
@@ -224,6 +235,7 @@ class OrderItemResponse(CamelModel):
     seller_shop_name: str
     seller_slug: str
     title_snapshot: str
+    base_unit_price_minor: int | None = None
     unit_price_minor: int
     quantity: int
     line_total_minor: int

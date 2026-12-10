@@ -257,6 +257,7 @@ def _to_item_response(item: OrderItem) -> OrderItemResponse:
         seller_shop_name=item.seller.shop_name,
         seller_slug=item.seller.slug,
         title_snapshot=item.title_snapshot,
+        base_unit_price_minor=item.base_unit_price_minor,
         unit_price_minor=item.unit_price_minor,
         quantity=item.quantity,
         line_total_minor=multiply_minor(item.unit_price_minor, item.quantity),

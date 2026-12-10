@@ -14,7 +14,12 @@ from app.core.exceptions import (
     assert_owns,
 )
 from app.core.geo import normalize_city_key
-from app.core.money import CURRENCY, ensure_positive_minor
+from app.core.money import (
+    CURRENCY,
+    compute_commission_minor,
+    compute_listing_price_minor,
+    ensure_positive_minor,
+)
 from app.core.slug import slugify
 from app.models.catalogue import Category, Product, ProductImage
 from app.models.commerce import DeliveryZone, Order, OrderItem
@@ -42,6 +47,7 @@ from app.schemas.catalogue import (
     PublicProductSummary,
     SellerProductResponse,
 )
+from app.services import admin_notifications as admin_notifications_service
 from app.services import settings as settings_service
 from app.services.audit import record_audit
 from app.services.emails import enqueue_email
@@ -92,7 +98,18 @@ def _ordered_image_responses(product: Product) -> list[ProductImageResponse]:
     return [ProductImageResponse.model_validate(img) for img in ordered]
 
 
-def to_seller_product_response(product: Product) -> SellerProductResponse:
+def get_commission_bps(db: Session) -> int:
+    raw = settings_service.get_setting_value(db, "fees.commissionBps")
+    return max(0, int(raw)) if raw is not None else 0
+
+
+def to_seller_product_response(
+    product: Product,
+    *,
+    commission_bps: int = 0,
+) -> SellerProductResponse:
+    commission_minor = compute_commission_minor(product.price_minor, commission_bps)
+    listing_price_minor = product.price_minor + commission_minor
     return SellerProductResponse(
         id=product.id,
         seller_id=product.seller_id,
@@ -105,6 +122,10 @@ def to_seller_product_response(product: Product) -> SellerProductResponse:
         dimensions=product.dimensions,
         attributes=product.attributes,
         price_minor=product.price_minor,
+        base_price_minor=product.price_minor,
+        commission_bps=commission_bps,
+        commission_minor=commission_minor,
+        listing_price_minor=listing_price_minor,
         currency=product.currency,
         stock=product.stock,
         lead_time_days=product.lead_time_days,
@@ -117,7 +138,13 @@ def to_seller_product_response(product: Product) -> SellerProductResponse:
     )
 
 
-def to_admin_product_item(product: Product) -> AdminProductItem:
+def to_admin_product_item(
+    product: Product,
+    *,
+    commission_bps: int = 0,
+) -> AdminProductItem:
+    commission_minor = compute_commission_minor(product.price_minor, commission_bps)
+    listing_price_minor = product.price_minor + commission_minor
     return AdminProductItem(
         id=product.id,
         seller_id=product.seller_id,
@@ -133,6 +160,10 @@ def to_admin_product_item(product: Product) -> AdminProductItem:
         dimensions=product.dimensions,
         attributes=product.attributes,
         price_minor=product.price_minor,
+        base_price_minor=product.price_minor,
+        commission_bps=commission_bps,
+        commission_minor=commission_minor,
+        listing_price_minor=listing_price_minor,
         currency=product.currency,
         stock=product.stock,
         lead_time_days=product.lead_time_days,
@@ -174,16 +205,18 @@ def get_product_rating_map(
 def to_public_product_summary(
     product: Product,
     *,
+    commission_bps: int = 0,
     rating_stats: tuple[float | None, int] | None = None,
 ) -> PublicProductSummary:
     ordered_imgs = sorted(product.images, key=lambda i: i.position)
     primary = ordered_imgs[0] if ordered_imgs else None
     rating_avg, rating_count = rating_stats if rating_stats is not None else (None, 0)
+    listing_price_minor = compute_listing_price_minor(product.price_minor, commission_bps)
     return PublicProductSummary(
         id=product.id,
         title=product.title,
         slug=product.slug,
-        price_minor=product.price_minor,
+        price_minor=listing_price_minor,
         currency=product.currency,
         stock=product.stock,
         lead_time_days=product.lead_time_days,
@@ -207,7 +240,12 @@ def to_public_product_detail(
     product: Product,
 ) -> PublicProductDetail:
     rating_map = get_product_rating_map(db, [product.id])
-    summary = to_public_product_summary(product, rating_stats=rating_map.get(product.id))
+    commission_bps = get_commission_bps(db)
+    summary = to_public_product_summary(
+        product,
+        commission_bps=commission_bps,
+        rating_stats=rating_map.get(product.id),
+    )
     delivery_mode = str(settings_service.get_setting_value(db, "delivery.mode"))
     active_zones = list(
         db.execute(sa.select(DeliveryZone).where(DeliveryZone.is_active.is_(True))).scalars().all()
@@ -322,6 +360,20 @@ def create_seller_product(
     db.flush()
     db.expire(product, ["images"])
     invalidate_public_cache()
+    if data.submit_for_publish:
+        admin_notifications_service.create_admin_notification(
+            db,
+            kind="PRODUCT_SUBMITTED",
+            severity="ACTION" if target_status == ProductStatus.PENDING_REVIEW else "INFO",
+            title=f"Product submitted: {product.title}",
+            message=f"{seller.shop_name} submitted '{product.title}' ({target_status.value}).",
+            href="/admin/products",
+            actor_user_id=seller.user_id,
+            actor_label=seller.shop_name,
+            entity_type="Product",
+            entity_id=product.id,
+            details={"status": target_status.value, "sellerId": seller.id},
+        )
     return _load_seller_product(db, product.id, seller.id)
 
 
@@ -426,6 +478,19 @@ def publish_seller_product(db: Session, *, product_id: str, seller: SellerProfil
         product.published_at = now_utc()
     db.flush()
     invalidate_public_cache()
+    admin_notifications_service.create_admin_notification(
+        db,
+        kind="PRODUCT_SUBMITTED",
+        severity="ACTION" if target_status == ProductStatus.PENDING_REVIEW else "INFO",
+        title=f"Product submitted: {product.title}",
+        message=f"{seller.shop_name} submitted '{product.title}' ({target_status.value}).",
+        href="/admin/products",
+        actor_user_id=seller.user_id,
+        actor_label=seller.shop_name,
+        entity_type="Product",
+        entity_id=product.id,
+        details={"status": target_status.value, "sellerId": seller.id},
+    )
     return _load_seller_product(db, product.id, seller.id)
 
 
@@ -672,10 +737,21 @@ def list_public_products(
         )
     if region and region.strip():
         base_stmt = base_stmt.where(sa.func.lower(SellerProfile.region) == region.strip().lower())
-    if min_price_minor is not None:
-        base_stmt = base_stmt.where(Product.price_minor >= min_price_minor)
-    if max_price_minor is not None:
-        base_stmt = base_stmt.where(Product.price_minor <= max_price_minor)
+    commission_bps = get_commission_bps(db)
+    if min_price_minor is not None or max_price_minor is not None:
+        if commission_bps > 0:
+            listing_price_expr = Product.price_minor + sa.cast(
+                (Product.price_minor * commission_bps + 5000) / 10000, sa.BigInteger
+            )
+            if min_price_minor is not None:
+                base_stmt = base_stmt.where(listing_price_expr >= min_price_minor)
+            if max_price_minor is not None:
+                base_stmt = base_stmt.where(listing_price_expr <= max_price_minor)
+        else:
+            if min_price_minor is not None:
+                base_stmt = base_stmt.where(Product.price_minor >= min_price_minor)
+            if max_price_minor is not None:
+                base_stmt = base_stmt.where(Product.price_minor <= max_price_minor)
     if in_stock is True:
         base_stmt = base_stmt.where(Product.stock > 0)
     if seller_id:
@@ -715,13 +791,16 @@ def list_public_products(
             Product.id.asc(),
         )
     elif sort in ("best_selling", "bestSelling"):
+        net_expr = (
+            OrderItem.unit_price_minor * OrderItem.quantity
+            - OrderItem.refunded_minor
+            - OrderItem.platform_fee_minor
+        )
         sales_subq = (
             sa.select(
                 OrderItem.product_id.label("s_product_id"),
                 sa.func.coalesce(
-                    sa.func.sum(
-                        OrderItem.unit_price_minor * OrderItem.quantity - OrderItem.refunded_minor
-                    ),
+                    sa.func.sum(net_expr),
                     0,
                 ).label("net_sales_minor"),
             )
@@ -730,7 +809,7 @@ def list_public_products(
                 OrderItem.status == ItemStatus.DELIVERED,
                 OrderItem.rank_excluded_at.is_(None),
                 Order.payment_status == PaymentStatus.SUCCESS,
-                (OrderItem.unit_price_minor * OrderItem.quantity - OrderItem.refunded_minor) > 0,
+                net_expr > 0,
             )
             .group_by(OrderItem.product_id)
             .subquery()

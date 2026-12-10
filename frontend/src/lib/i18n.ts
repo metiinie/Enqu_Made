@@ -175,7 +175,12 @@ const enMessages = {
     "Use real product photos at minimum 1000px, square (1:1) or 4:5 portrait crop, plain background, and natural daylight. Include multiple angles and close-ups of materials.",
   "seller.productTitleLabel": "Product title",
   "seller.productCategoryLabel": "Category",
-  "seller.productPriceLabel": "Price (ETB)",
+  "seller.productPriceLabel": "Your base price (ETB)",
+  "seller.productPriceHint":
+    "Enter your base price per unit. Platform commission ({rate}) is automatically added for the buyer listing price.",
+  "seller.productCommissionPreviewBase": "Your base price (you earn)",
+  "seller.productCommissionPreviewFee": "Platform commission ({rate})",
+  "seller.productCommissionPreviewListing": "Buyer listing price (shown in shop)",
   "seller.productStockLabel": "Available stock",
   "seller.productDescLabel": "Description",
   "seller.productMaterialsLabel": "Materials (optional)",
@@ -193,6 +198,13 @@ const enMessages = {
   // Admin shell & pages
   "admin.shellTitle": "ENQU MADE Admin",
   "admin.navOverview": "Overview",
+  "admin.navCarts": "Live Carts",
+  "admin.notificationsTitle": "Live Notifications",
+  "admin.notificationsEmpty": "All caught up — no notifications yet.",
+  "admin.markAllRead": "Mark all read",
+  "admin.cartsTitle": "Live Cart Activity & Customer Carts",
+  "admin.cartsSubtitle":
+    "Immediate notifications whenever shoppers add products to cart, plus active customer carts.",
   "admin.navSellers": "Sellers",
   "admin.navProducts": "Products",
   "admin.navUsers": "Users",

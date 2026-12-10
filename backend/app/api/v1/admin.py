@@ -10,8 +10,8 @@ from app.auth.guards import require_role
 from app.core.dates import now_utc
 from app.core.errors import ValidationAppError
 from app.db.session import get_db
-from app.models.catalogue import Category
-from app.models.commerce import Order, Refund, Shipment
+from app.models.catalogue import Category, Product
+from app.models.commerce import Cart, CartItem, Order, Refund, Shipment, WishlistItem
 from app.models.enums import (
     ContentStatus,
     EnquiryStatus,
@@ -26,13 +26,18 @@ from app.models.enums import (
     ShipmentStatus,
     UserStatus,
 )
-from app.models.seller import SellerProfile
+from app.models.platform import AdminNotification
+from app.models.seller import Enquiry, Payout, SellerProfile
 from app.models.user import User
 from app.providers.mail import Mailer, get_mailer
 from app.providers.payments import PaymentProvider, get_payment_provider
 from app.providers.storage import StorageAdapter, get_storage
 from app.schemas.admin import (
+    AdminActiveCartListResponse,
     AdminContentPageUpdateRequest,
+    AdminNotificationItem,
+    AdminNotificationListResponse,
+    AdminNotificationMarkAllReadResponse,
     AdminOverviewResponse,
     AdminUserItem,
     AdminUserListResponse,
@@ -56,7 +61,9 @@ from app.schemas.catalogue import (
 )
 from app.schemas.fulfilment import (
     AdminAnomalyReportResponse,
+    AdminEnquiryItemResponse,
     AdminEnquiryListResponse,
+    AdminEnquiryUpdateRequest,
     AdminOrderDetailResponse,
     AdminOrderListResponse,
     AdminPayoutCreateRequest,
@@ -89,6 +96,7 @@ from app.schemas.trust import (
     AdminReviewModerationRequest,
 )
 from app.services import addresses as addresses_service
+from app.services import admin_notifications as admin_notifications_service
 from app.services import audit as audit_service
 from app.services import catalogue as catalogue_service
 from app.services import content as content_service
@@ -113,7 +121,13 @@ router = APIRouter(
 )
 
 
-def _to_admin_user_item(user: User) -> AdminUserItem:
+def _to_admin_user_item(
+    user: User,
+    *,
+    orders_count: int = 0,
+    active_cart_items_count: int = 0,
+    wishlist_count: int = 0,
+) -> AdminUserItem:
     seller = user.seller_profile
     return AdminUserItem(
         id=user.id,
@@ -124,6 +138,9 @@ def _to_admin_user_item(user: User) -> AdminUserItem:
         status=user.status,
         seller_status=seller.status if seller is not None else None,
         seller_shop_name=seller.shop_name if seller is not None else None,
+        orders_count=orders_count,
+        active_cart_items_count=active_cart_items_count,
+        wishlist_count=wishlist_count,
         created_at=user.created_at,
     )
 
@@ -176,6 +193,35 @@ def get_overview(db: Session = Depends(get_db)) -> AdminOverviewResponse:
             )
         ).scalar_one()
     )
+    unread_notifications = int(
+        db.execute(
+            sa.select(sa.func.count(AdminNotification.id)).where(
+                AdminNotification.is_read.is_(False)
+            )
+        ).scalar_one()
+    )
+    active_carts = int(
+        db.execute(sa.select(sa.func.count(sa.distinct(CartItem.cart_id)))).scalar_one()
+    )
+    pending_products = int(
+        db.execute(
+            sa.select(sa.func.count(Product.id)).where(
+                Product.status == ProductStatus.PENDING_REVIEW,
+                Product.deleted_at.is_(None),
+            )
+        ).scalar_one()
+    )
+    open_enquiries = int(
+        db.execute(
+            sa.select(sa.func.count(Enquiry.id)).where(Enquiry.status == EnquiryStatus.OPEN)
+        ).scalar_one()
+    )
+    pending_payouts = int(
+        db.execute(
+            sa.select(sa.func.count(Payout.id)).where(Payout.status == PayoutStatus.PENDING)
+        ).scalar_one()
+    )
+    total_orders = int(db.execute(sa.select(sa.func.count(Order.id))).scalar_one())
 
     return AdminOverviewResponse(
         total_users=total_users,
@@ -187,6 +233,12 @@ def get_overview(db: Session = Depends(get_db)) -> AdminOverviewResponse:
         pending_refunds_count=pending_refunds,
         pending_manual_refunds_count=pending_manual_refunds,
         pending_sellers_count=pending_sellers,
+        unread_notifications_count=unread_notifications,
+        active_carts_count=active_carts,
+        pending_products_count=pending_products,
+        open_enquiries_count=open_enquiries,
+        pending_payouts_count=pending_payouts,
+        total_orders_count=total_orders,
     )
 
 
@@ -202,8 +254,46 @@ def list_admin_users(
     users, total = users_service.list_users(
         db, q=q, role=role, status=user_status, limit=limit, offset=offset
     )
+    user_ids = [u.id for u in users]
+    order_counts: dict[str, int] = {}
+    cart_counts: dict[str, int] = {}
+    wishlist_counts: dict[str, int] = {}
+    if user_ids:
+        order_counts = {
+            str(uid): int(cnt)
+            for uid, cnt in db.execute(
+                sa.select(Order.customer_id, sa.func.count(Order.id))
+                .where(Order.customer_id.in_(user_ids))
+                .group_by(Order.customer_id)
+            ).all()
+        }
+        cart_counts = {
+            str(uid): int(cnt)
+            for uid, cnt in db.execute(
+                sa.select(Cart.user_id, sa.func.coalesce(sa.func.sum(CartItem.quantity), 0))
+                .join(CartItem, Cart.id == CartItem.cart_id)
+                .where(Cart.user_id.in_(user_ids))
+                .group_by(Cart.user_id)
+            ).all()
+        }
+        wishlist_counts = {
+            str(uid): int(cnt)
+            for uid, cnt in db.execute(
+                sa.select(WishlistItem.user_id, sa.func.count(WishlistItem.id))
+                .where(WishlistItem.user_id.in_(user_ids))
+                .group_by(WishlistItem.user_id)
+            ).all()
+        }
     return AdminUserListResponse(
-        items=[_to_admin_user_item(u) for u in users],
+        items=[
+            _to_admin_user_item(
+                u,
+                orders_count=order_counts.get(u.id, 0),
+                active_cart_items_count=cart_counts.get(u.id, 0),
+                wishlist_count=wishlist_counts.get(u.id, 0),
+            )
+            for u in users
+        ],
         total=total,
         limit=limit,
         offset=offset,
@@ -308,8 +398,11 @@ def list_admin_products(
     rows, total = products_service.list_products_for_admin(
         db, status=product_status, q=q, limit=limit, offset=offset
     )
+    commission_bps = products_service.get_commission_bps(db)
     return AdminProductListResponse(
-        items=[products_service.to_admin_product_item(r) for r in rows],
+        items=[
+            products_service.to_admin_product_item(r, commission_bps=commission_bps) for r in rows
+        ],
         total=total,
         limit=limit,
         offset=offset,
@@ -332,7 +425,9 @@ def moderate_admin_product(
         actor_id=admin.id,
         mailer=mailer,
     )
-    return products_service.to_admin_product_item(updated)
+    return products_service.to_admin_product_item(
+        updated, commission_bps=products_service.get_commission_bps(db)
+    )
 
 
 # ---------- Admin Orders, Refunds, Payouts & Reports ----------
@@ -602,6 +697,83 @@ def list_admin_enquiries(
         offset=eff_offset,
         page=eff_page,
         page_size=eff_limit,
+    )
+
+
+@router.patch("/enquiries/{enquiry_id}", response_model=AdminEnquiryItemResponse)
+def update_admin_enquiry(
+    enquiry_id: str,
+    payload: AdminEnquiryUpdateRequest,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+    mailer: Mailer = Depends(get_mailer),
+) -> AdminEnquiryItemResponse:
+    if payload.status is None and (payload.reply is None or not payload.reply.strip()):
+        raise ValidationAppError("Provide a status update or reply message.")
+    return enquiries_service.update_admin_enquiry(
+        db,
+        enquiry_id=enquiry_id,
+        status=payload.status,
+        reply=payload.reply,
+        actor_id=admin.id,
+        mailer=mailer,
+    )
+
+
+@router.get("/notifications", response_model=AdminNotificationListResponse)
+def list_admin_notifications(
+    kind: str | None = Query(default=None, max_length=64),
+    unread_only: bool = Query(default=False, alias="unreadOnly"),
+    limit: int = Query(default=30, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+) -> AdminNotificationListResponse:
+    rows, total, unread_count = admin_notifications_service.list_admin_notifications(
+        db, kind=kind, unread_only=unread_only, limit=limit, offset=offset
+    )
+    return AdminNotificationListResponse(
+        items=[AdminNotificationItem.model_validate(r) for r in rows],
+        total=total,
+        unread_count=unread_count,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.post("/notifications/read-all", response_model=AdminNotificationMarkAllReadResponse)
+def mark_all_admin_notifications_read(
+    db: Session = Depends(get_db),
+) -> AdminNotificationMarkAllReadResponse:
+    marked = admin_notifications_service.mark_all_notifications_read(db)
+    return AdminNotificationMarkAllReadResponse(marked_read=marked)
+
+
+@router.post("/notifications/{notification_id}/read", response_model=AdminNotificationItem)
+def mark_admin_notification_read(
+    notification_id: str,
+    db: Session = Depends(get_db),
+) -> AdminNotificationItem:
+    updated = admin_notifications_service.mark_notification_read(
+        db, notification_id=notification_id
+    )
+    return AdminNotificationItem.model_validate(updated)
+
+
+@router.get("/carts", response_model=AdminActiveCartListResponse)
+def list_admin_carts(
+    q: str | None = Query(default=None, max_length=120),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+) -> AdminActiveCartListResponse:
+    items, total = admin_notifications_service.list_admin_active_carts(
+        db, q=q, limit=limit, offset=offset
+    )
+    return AdminActiveCartListResponse(
+        items=items,
+        total=total,
+        limit=limit,
+        offset=offset,
     )
 
 

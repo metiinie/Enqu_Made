@@ -60,7 +60,7 @@ stateDiagram-v2
 ## 4. Checkout and payment flow
 **(v2) Eligibility checks** (re-validated server-side at quote and at checkout): every product is `PUBLISHED` and not soft-deleted; every seller is `APPROVED`; a customer cannot buy their own shop's product (`SELF_PURCHASE_BLOCKED`); quantity ≤ stock and ≥ 1; the delivery city is in an active `DeliveryZone`; email verified if `auth.requireVerifiedEmailForCheckout`.
 
-1. **(v2)** `POST /api/v1/checkout/quote` returns the full breakdown (items, delivery fee per seller shipment, delivery estimates, total) without creating anything, so the customer sees price + delivery + total before confirming. Customer-visible lines are: items subtotal, delivery fees, total. Platform commission is seller-side and is **not** added to the customer's total **[CONFIRM: no buyer-side service fee]**.
+1. **(v2)** `POST /api/v1/checkout/quote` returns the full breakdown (items, delivery fee per seller shipment, delivery estimates, total) without creating anything, so the customer sees price + delivery + total before confirming. Customer-visible lines are: items subtotal (using each product's commission-inclusive listing price), delivery fees, total. Platform commission is automatically added onto each product's seller base price when computing the buyer listing price.
 2. Customer submits checkout (`POST /api/v1/checkout`) with an `idempotencyKey`. A retry with the same key and same payload returns the same order; the same key with a different payload returns `IDEMPOTENCY_CONFLICT` (store `orders.idempotency_hash`).
 3. Backend re-prices lines from the DB, groups items by seller into shipments, computes the delivery fee per shipment (section 6), creates `Order` + `Shipment`s + `OrderItem`s + `Payment(INITIATED)`, and reserves stock, all in one transaction.
 4. Backend returns the provider checkout URL; the frontend redirects the customer.
@@ -68,11 +68,12 @@ stateDiagram-v2
 6. Seller works the order; the customer sees status updates.
 
 ## 5. Commission and earnings **[CONFIRM]**
-- Setting `fees.commissionBps` (basis points; 1000 = 10%) and optional `fees.commissionFixedMinor`. **Default: unset (`null`).** While unset, platform fee = 0 and the admin dashboard shows "Commission not configured".
-- `OrderItem.platform_fee_minor` is snapshotted when payment is confirmed: `round_half_up(line_total × bps / 10000) + fixed`, where fixed applies once per item line **[CONFIRM per item or per order]**.
-- **(v2) Refund proportionality:** the retained fee is always recomputed from the *cumulative* refund, never from increments, to avoid rounding drift: `fee_retained = round_half_up(platform_fee_minor × (line_total − refunded_minor) / line_total)`.
+- Setting `fees.commissionBps` (basis points; `500` = 5%) and optional `fees.commissionFixedMinor`. **Default: `500` (5%) [CONFIRM].** When set (`> 0`), the platform automatically adds `round_half_up(base_price_minor × bps / 10000)` onto the seller's base listing price (`Product.price_minor`) so buyers see and pay the single commission-inclusive price (`listing_price_minor = base_price_minor + commission_minor`), while the seller receives 100% of their base price (`base_price_minor`) upon delivery/settlement (minus any optional seller-side fixed fee or refunds). When `0` or `null`, commission markup is 0.
+- `OrderItem` snapshots both `base_unit_price_minor` (seller's base unit price) and `unit_price_minor` (buyer's commission-inclusive unit price) at checkout. On payment confirmation (`confirm_payment`), `OrderItem.platform_fee_minor` snapshots `(unit_price_minor − base_unit_price_minor) × quantity + fixed`, where optional `fixed` applies once per item line (legacy rows with `base_unit_price_minor IS NULL` apply `round_half_up(line_total × bps / 10000) + fixed`).
+- Sellers see the full breakdown (`basePriceMinor`, `commissionBps`, `commissionMinor`, `listingPriceMinor`) in seller product management and order details; buyers see the single inclusive listing price (`ETB 1,050`) across catalog, product detail, cart, and checkout.
+- **(v2) Refund proportionality:** the retained fee is always recomputed from the *cumulative* refund, never from increments, to avoid rounding drift: `fee_retained = round_half_up(initial_platform_fee_minor × (line_total − refunded_minor) / line_total)`.
 - **(v2) Delivery fee ownership:** when `delivery.mode = SELLER` the shipment's delivery fee is seller revenue (not subject to commission); when `ADMIN` it belongs to the platform. **[CONFIRM]**
-- Seller estimated earnings = delivered net item sales (− platform fees) + delivery fees owed to the seller.
+- Seller estimated earnings = delivered net item sales (− platform fees, i.e. seller net base proceeds) + delivery fees owed to the seller.
 - **(v2) Payouts (manual in MVP):** admin creates a `Payout` (method, reference) whose `payout_items` link the exact `order_items` being settled (each item can be settled once) and signed adjustments (for example a refund processed after the item was paid out becomes a negative line carried into the next payout). Admin marks the payout `PAID`; sellers see status and history. Only items delivered at least `payouts.holdDays` ago are payable. Settlement schedule: `payouts.cycleDays` **[CONFIRM]**. Seller balance = payable earnings − paid payouts, always derivable from the ledger.
 
 ## 6. Delivery **[CONFIRM]**
@@ -93,7 +94,7 @@ stateDiagram-v2
 ## 8. Best-selling Artisans leaderboard
 **Eligible sale:** an `OrderItem` where item status = `DELIVERED`, the order's payment status = `SUCCESS`, the item is **not** excluded (`rank_excluded_at IS NULL`, section 14), and **(v2)** `delivered_at <= now() − ranking.holdDays`. Cancelled, unpaid, failed and fully refunded items never count.
 
-**Net sales (santim):** Σ over eligible items of `unit_price_minor × quantity − refunded_minor`. The sale is attributed to the period containing `delivered_at`. A later refund reduces the net of the period of the original delivery and triggers a recompute.
+**Net sales (santim):** Σ over eligible items of `max(0, (unit_price_minor × quantity − refunded_minor) − platform_fee_minor)` (ranking by seller net/base proceeds minus refunds, excluding platform commission). The sale is attributed to the period containing `delivered_at`. A later refund reduces the net of the period of the original delivery and triggers a recompute.
 
 **Periods** (all in `Africa/Addis_Ababa`, UTC+3, no DST): `WEEK` (Monday 00:00:00 to Sunday 23:59:59), `MONTH` (calendar month, Gregorian), `ALL_TIME`. Show the time zone and period dates on the page. **[CONFIRM week start and calendar]** (setting `leaderboard.weekStartsOn`).
 
@@ -135,7 +136,7 @@ Defined once in a code registry (`SETTINGS_REGISTRY`: key, type, default, valida
 
 | Key | Type | Default |
 |---|---|---|
-| `fees.commissionBps` | int \| null | null **[CONFIRM]** |
+| `fees.commissionBps` | int \| null | 500 **[CONFIRM]** |
 | `fees.commissionFixedMinor` | int \| null | null **[CONFIRM]** |
 | `payouts.cycleDays` | int \| null | null **[CONFIRM]** |
 | `payouts.holdDays` (v2) | int | 0 **[CONFIRM]** |
@@ -161,6 +162,7 @@ Defined once in a code registry (`SETTINGS_REGISTRY`: key, type, default, valida
 | `badges.highlyRatedMinCount` | int | 10 |
 | `badges.trustedFulfilmentMin` | int | 90 |
 | `uploads.maxImageMb` / `uploads.maxImagesPerProduct` | int | 5 / 8 |
+| `notifications.adminCartEmailEnabled` | bool | false **[CONFIRM]** (queue immediate admin email in addition to live in-app alert when a product is added to cart) |
 
 ## 12. Policy content to draft with the owner (placeholders OK, never invent legal terms)
 Terms of use, privacy notice, returns and refunds (window, reasons, evidence, who decides), delivery policy (area, timing, responsibility, lost/damaged), seller terms (verification, fees, prohibited items, fulfilment duties), review rules (what can be hidden). **(v2)** Pages live in `content_pages` (slug, title, Markdown body, `DRAFT`/`PUBLISHED`), are editable by admins, and are seeded with clearly marked `DRAFT: owner to confirm` placeholders. A `DRAFT` page renders the placeholder banner to the public; the launch checklist fails while any required policy page is still `DRAFT`.

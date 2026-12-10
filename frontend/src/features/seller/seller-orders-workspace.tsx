@@ -569,7 +569,11 @@ export function SellerOrdersWorkspace({
                                       {item.titleSnapshot}
                                     </p>
                                     <p className="text-[var(--seller-muted-text)]">
-                                      {etb(item.unitPriceMinor)} × {item.quantity}
+                                      {item.baseUnitPriceMinor != null &&
+                                      item.baseUnitPriceMinor !== item.unitPriceMinor
+                                        ? `${etb(item.unitPriceMinor)} (Base ${etb(item.baseUnitPriceMinor)})`
+                                        : etb(item.unitPriceMinor)}{" "}
+                                      × {item.quantity}
                                     </p>
                                   </div>
                                   <span className="shrink-0 font-bold text-[var(--seller-ink)] tabular-nums">

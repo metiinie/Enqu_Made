@@ -303,7 +303,8 @@ def test_end_to_end_release_1_marketplace_journey(lifecycle_client: TestClient) 
 
     detail_res = client.get(f"/api/v1/products/{product_slug}")
     assert detail_res.status_code == 200
-    assert detail_res.json()["priceMinor"] == 150_000
+    # 150_000 base + 10% (15_000) commission = 165_000 buyer listing price
+    assert detail_res.json()["priceMinor"] == 165_000
 
     # 6. Customer registers, updates profile, merges guest cart (qty 2), adds address & checks out
     reg_buyer = client.post(
@@ -329,7 +330,7 @@ def test_end_to_end_release_1_marketplace_journey(lifecycle_client: TestClient) 
         json={"items": [{"productId": product_id, "quantity": 2}]},
     )
     assert merge_res.status_code == 200
-    assert merge_res.json()["subtotalMinor"] == 300_000  # 2 * ETB 1,500
+    assert merge_res.json()["subtotalMinor"] == 330_000  # 2 * ETB 1,650 (incl. 10% commission)
 
     addr_res = client.post(
         "/api/v1/account/addresses",
@@ -348,7 +349,7 @@ def test_end_to_end_release_1_marketplace_journey(lifecycle_client: TestClient) 
 
     quote_res = client.post("/api/v1/checkout/quote", json={"addressId": address_id})
     assert quote_res.status_code == 200
-    assert quote_res.json()["totalMinor"] == 312_000  # 300_000 + 12_000 delivery
+    assert quote_res.json()["totalMinor"] == 342_000  # 330_000 + 12_000 delivery
 
     chk_res = client.post(
         "/api/v1/checkout",
@@ -420,14 +421,14 @@ def test_end_to_end_release_1_marketplace_journey(lifecycle_client: TestClient) 
     assert "Ameseginalehu" in reply_res.json()["sellerResponse"]
     client.post("/api/v1/auth/logout")
 
-    # 11. Admin processes partial refund of ETB 500 (50_000 santim) -> net sales & fee adjust
+    # 11. Admin processes partial refund of ETB 550 (55_000 = 1/6 of 330_000) -> fee adjusts
     _login(client, "admin@enkumade.et", "AdminPass!2026")
     ref_res = client.post(
         "/api/v1/admin/refunds",
         json={
             "orderId": order_id,
             "orderItemId": order_item_id,
-            "amountMinor": 50_000,
+            "amountMinor": 55_000,
             "reason": "Minor glaze chip discount agreed with customer",
             "restock": False,
         },
@@ -437,8 +438,8 @@ def test_end_to_end_release_1_marketplace_journey(lifecycle_client: TestClient) 
 
     ord_admin = client.get(f"/api/v1/admin/orders/{order_id}").json()
     item_after = ord_admin["items"][0]
-    assert item_after["refundedMinor"] == 50_000
-    # Gross 300_000 @ 10% = 30_000 fee; after 50_000 refund -> net 250_000 @ 10% = 25_000 fee
+    assert item_after["refundedMinor"] == 55_000
+    # Initial 30_000 fee; after 55_000 refund (new_net 275_000 of 330_000) -> retained fee = 25_000
     assert item_after["platformFeeMinor"] == 25_000
 
 

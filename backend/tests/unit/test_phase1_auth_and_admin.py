@@ -52,7 +52,7 @@ def test_env(
         second_seed = seed_phase1(db)
         assert first_seed["users"] == 3
         assert first_seed["categories"] == 6
-        assert first_seed["settings"] == 28
+        assert first_seed["settings"] == 29
         assert first_seed["delivery_zones"] == 2
         # Second run must be a no-op (idempotent)
         assert second_seed == {"users": 0, "categories": 0, "settings": 0, "delivery_zones": 0}
@@ -132,7 +132,7 @@ def test_all_three_roles_sign_in_and_seller_cannot_access_admin(
     overview_json = overview.json()
     assert overview_json["totalUsers"] == 3
     assert overview_json["totalCategories"] == 6
-    assert overview_json["commissionConfigured"] is False
+    assert overview_json["commissionConfigured"] is True
     assert overview_json["unconfirmedSettingsCount"] > 0
 
 
@@ -282,7 +282,7 @@ def test_categories_settings_user_status_and_audit_logs(
     comm_item = next(s for s in settings_list if s["key"] == "fees.commissionBps")
     assert comm_item["requiresConfirmation"] is True
     assert comm_item["isConfirmed"] is False
-    assert comm_item["value"] is None
+    assert comm_item["value"] == 500
 
     # Reject float for integer setting
     bad_setting = client.put(

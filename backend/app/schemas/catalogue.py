@@ -123,6 +123,10 @@ class SellerProductResponse(CamelModel):
     dimensions: str | None
     attributes: dict[str, Any] | None
     price_minor: int
+    base_price_minor: int
+    commission_bps: int
+    commission_minor: int
+    listing_price_minor: int
     currency: str
     stock: int
     lead_time_days: int | None = None

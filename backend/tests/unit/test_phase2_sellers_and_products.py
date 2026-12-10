@@ -356,10 +356,10 @@ def test_seller_onboarding_public_visibility_and_product_moderation_flow(
     assert pub.status_code == 200
     assert pub.json()["status"] == "PUBLISHED"
 
-    # Now publicly visible on both /products and /artisans/{slug}
+    # Now publicly visible on both /products and /artisans/{slug} with 5% commission added
     pub_detail = client.get(f"/api/v1/products/{prod_slug}")
     assert pub_detail.status_code == 200
-    assert pub_detail.json()["priceMinor"] == 185_000
+    assert pub_detail.json()["priceMinor"] == 194_250
     assert len(client.get(f"/api/v1/artisans/{seller_slug}").json()["products"]) == 1
 
     # Suspending seller hides shop AND pauses published products

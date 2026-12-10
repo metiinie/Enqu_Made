@@ -413,7 +413,8 @@ def test_real_user_admin_seller_buyer_and_mock_payment_integrations(
 
     quote_res = client.post("/api/v1/checkout/quote", json={"addressId": address_id})
     assert quote_res.status_code == 200
-    assert quote_res.json()["totalMinor"] == 230_000  # 220_000 + 10_000 delivery
+    # 220_000 base + 5% (11_000) = 231_000 + 10_000 delivery = 241_000
+    assert quote_res.json()["totalMinor"] == 241_000
 
     chk_res = client.post(
         "/api/v1/checkout",
@@ -567,8 +568,9 @@ def test_real_user_admin_seller_buyer_and_mock_payment_integrations(
     )
     assert payout_create.status_code == 201, payout_create.text
     assert payout_create.json()["status"] == "PAID"
-    # 220_000 gross - 20_000 refund (0% default commission)
-    assert payout_create.json()["amountMinor"] == 200_000
+    # 231_000 buyer gross - 20_000 refund = 211_000;
+    # retained fee = round_half_up(11_000 * 211_000 / 231_000) = 10_048 -> payout 200_952
+    assert payout_create.json()["amountMinor"] == 200_952
     client.post("/api/v1/auth/logout")
 
     # Seller sees settled payout and 0 remaining available balance
@@ -577,5 +579,5 @@ def test_real_user_admin_seller_buyer_and_mock_payment_integrations(
     assert len(seller_payouts) == 1
     assert seller_payouts[0]["reference"] == "CBE-REAL-001"
     seller_dash = client.get("/api/v1/seller/dashboard").json()
-    assert seller_dash["paidPayoutsMinor"] == 200_000
+    assert seller_dash["paidPayoutsMinor"] == 200_952
     assert seller_dash["availableBalanceMinor"] == 0

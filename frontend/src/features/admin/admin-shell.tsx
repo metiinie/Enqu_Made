@@ -1,14 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Menu, PackageCheck, RotateCcw, Store, X } from "lucide-react";
+import {
+  Bell,
+  CheckCheck,
+  LayoutDashboard,
+  Menu,
+  PackageCheck,
+  RotateCcw,
+  ShoppingCart,
+  Store,
+  X,
+} from "lucide-react";
 
 import { EnquLogo } from "@/components/brand/enqu-logo";
-
 import { ADMIN_NAV_GROUPS, AdminNav } from "@/features/admin/admin-nav";
 import { SignOutButton } from "@/features/auth/sign-out-button";
+import { apiFetch } from "@/lib/api";
+import type { AdminNotificationDto, AdminNotificationListDto } from "@/lib/auth-types";
+import { formatEatDateTime } from "@/lib/dates";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -61,21 +73,101 @@ function AdminSidebarBrand() {
 export function AdminShell({ user, children }: AdminShellProps) {
   const pathname = usePathname() ?? "/admin";
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<AdminNotificationDto[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [liveToast, setLiveToast] = useState<AdminNotificationDto | null>(null);
+  const latestSeenIdRef = useRef<string | null>(null);
+  const hydratedRef = useRef(false);
+
+  const loadNotifications = useCallback(async () => {
+    try {
+      const res = await apiFetch<AdminNotificationListDto>("/api/v1/admin/notifications?limit=25");
+      setNotifications(res.items);
+      setUnreadCount(res.unreadCount);
+
+      const topUnread = res.items.find((item) => !item.isRead) ?? null;
+      if (!hydratedRef.current) {
+        hydratedRef.current = true;
+        latestSeenIdRef.current = res.items[0]?.id ?? null;
+      } else if (topUnread && topUnread.id !== latestSeenIdRef.current) {
+        latestSeenIdRef.current = topUnread.id;
+        setLiveToast(topUnread);
+      } else if (res.items[0]) {
+        latestSeenIdRef.current = res.items[0].id;
+      }
+    } catch {
+      // Keep existing notification state on background poll failure
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadNotifications();
+    const timer = window.setInterval(() => {
+      void loadNotifications();
+    }, 4000);
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        channel = new BroadcastChannel("enku_admin_events");
+        channel.onmessage = () => {
+          void loadNotifications();
+        };
+      } catch {
+        channel = null;
+      }
+    }
+
+    return () => {
+      window.clearInterval(timer);
+      channel?.close();
+    };
+  }, [loadNotifications]);
+
+  async function markNotificationRead(id: string) {
+    try {
+      const updated = await apiFetch<AdminNotificationDto>(
+        `/api/v1/admin/notifications/${id}/read`,
+        { method: "POST" }
+      );
+      setNotifications((prev) => prev.map((n) => (n.id === id ? updated : n)));
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+      if (liveToast?.id === id) {
+        setLiveToast(null);
+      }
+    } catch {
+      // Ignore transient error
+    }
+  }
+
+  async function markAllRead() {
+    try {
+      await apiFetch("/api/v1/admin/notifications/read-all", { method: "POST" });
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setUnreadCount(0);
+      setLiveToast(null);
+    } catch {
+      // Ignore transient error
+    }
+  }
 
   useEffect(() => {
     setDrawerOpen(false);
+    setNotifOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!drawerOpen) return;
+    if (!drawerOpen && !notifOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setDrawerOpen(false);
+        setNotifOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [drawerOpen]);
+  }, [drawerOpen, notifOpen]);
 
   const currentSection = getSectionLabel(pathname);
 
@@ -107,7 +199,12 @@ export function AdminShell({ user, children }: AdminShellProps) {
 
       {/* Mobile / Tablet Drawer Navigation */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Admin navigation">
+        <div
+          className="fixed inset-0 z-50 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin navigation"
+        >
           <div
             className="fixed inset-0 bg-[var(--charcoal)]/55 backdrop-blur-xs"
             onClick={() => setDrawerOpen(false)}
@@ -173,7 +270,117 @@ export function AdminShell({ user, children }: AdminShellProps) {
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2.5">
+            <div className="relative flex shrink-0 items-center gap-2.5">
+              <button
+                type="button"
+                aria-label={`${t("admin.notificationsTitle")} (${unreadCount} unread)`}
+                aria-expanded={notifOpen}
+                onClick={() => setNotifOpen((prev) => !prev)}
+                className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)] text-[var(--forest)] hover:bg-[var(--sand)]"
+              >
+                <Bell className="h-5 w-5" aria-hidden="true" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--gold)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--charcoal)] tabular-nums ring-2 ring-white">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div
+                  role="dialog"
+                  aria-label={t("admin.notificationsTitle")}
+                  className="absolute top-13 right-0 z-50 w-88 max-w-[92vw] overflow-hidden rounded-2xl border border-[var(--sand-dark)] bg-white shadow-xl"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-[var(--sand-dark)] bg-[var(--offwhite)] px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <Bell className="h-4 w-4 text-[var(--forest)]" aria-hidden="true" />
+                      <span className="text-sm font-semibold text-[var(--forest)]">
+                        {t("admin.notificationsTitle")}
+                      </span>
+                    </div>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void markAllRead()}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[var(--forest)] hover:bg-[var(--sand)]"
+                      >
+                        <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t("admin.markAllRead")}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="max-h-96 divide-y divide-[var(--sand-dark)]/70 overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <p className="p-6 text-center text-xs text-[var(--muted)]">
+                        {t("admin.notificationsEmpty")}
+                      </p>
+                    ) : (
+                      notifications.map((n) => (
+                        <div
+                          key={n.id}
+                          className={cn(
+                            "flex flex-col gap-1.5 px-4 py-3 text-xs transition-colors",
+                            !n.isRead ? "bg-[var(--gold)]/10" : "bg-white"
+                          )}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="font-semibold text-[var(--charcoal)]">{n.title}</p>
+                            {!n.isRead && (
+                              <span
+                                className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--forest)]"
+                                aria-label="Unread"
+                              />
+                            )}
+                          </div>
+                          <p className="text-[var(--muted)] leading-relaxed">{n.message}</p>
+                          <div className="flex items-center justify-between gap-2 pt-1 text-[11px]">
+                            <span className="text-[var(--muted)]">
+                              {formatEatDateTime(new Date(n.createdAt))}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {n.href && (
+                                <Link
+                                  href={n.href}
+                                  onClick={() => {
+                                    if (!n.isRead) void markNotificationRead(n.id);
+                                    setNotifOpen(false);
+                                  }}
+                                  className="font-semibold text-[var(--forest)] hover:underline"
+                                >
+                                  Open
+                                </Link>
+                              )}
+                              {!n.isRead && (
+                                <button
+                                  type="button"
+                                  onClick={() => void markNotificationRead(n.id)}
+                                  className="font-semibold text-[var(--charcoal)] hover:underline"
+                                >
+                                  Mark read
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="border-t border-[var(--sand-dark)] bg-[var(--offwhite)] px-4 py-2.5 text-center">
+                    <Link
+                      href="/admin/carts"
+                      onClick={() => setNotifOpen(false)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--forest)] hover:underline"
+                    >
+                      <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Open Live Carts & Alerts</span>
+                    </Link>
+                  </div>
+                </div>
+              )}
+
               <div className="hidden text-right sm:block">
                 <p className="text-xs font-semibold text-[var(--charcoal)]">{user.name}</p>
                 <p className="text-[11px] text-[var(--muted)]">{user.email}</p>
@@ -182,6 +389,42 @@ export function AdminShell({ user, children }: AdminShellProps) {
             </div>
           </div>
         </header>
+
+        {liveToast && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="border-b border-[var(--gold)] bg-[var(--gold)]/20 px-4 py-2.5 text-xs text-[var(--charcoal)] sm:px-6 lg:px-8"
+          >
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <ShoppingCart className="h-4 w-4 shrink-0 text-[var(--forest)]" aria-hidden="true" />
+                <p className="truncate font-semibold">{liveToast.title}</p>
+                <span className="hidden truncate text-[var(--charcoal)]/80 md:inline">
+                  — {liveToast.message}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {liveToast.href && (
+                  <Link
+                    href={liveToast.href}
+                    onClick={() => void markNotificationRead(liveToast.id)}
+                    className="rounded-lg bg-[var(--forest)] px-2.5 py-1 font-semibold text-white hover:bg-[var(--forest-deep)]"
+                  >
+                    Inspect
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void markNotificationRead(liveToast.id)}
+                  className="rounded-lg border border-[var(--sand-dark)] bg-white px-2.5 py-1 font-semibold text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-24 lg:px-8 lg:pb-8">
           {children}

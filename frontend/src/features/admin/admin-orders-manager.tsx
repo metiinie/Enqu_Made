@@ -185,6 +185,12 @@ export function AdminOrdersManager() {
   const [total, setTotal] = useState<number>(0);
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [search, setSearch] = useState<string>("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const qParam = new URLSearchParams(window.location.search).get("q");
+    if (qParam) setSearch(qParam);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.cache import invalidate_public_cache
 from app.core.dates import now_utc
-from app.core.money import multiply_minor
+from app.core.money import compute_listing_price_minor, multiply_minor, round_half_up_ratio
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models.catalogue import Category, Product, ProductImage
@@ -73,6 +73,7 @@ from app.models.user import (
     User,
     UserSession,
 )
+from app.services import settings as settings_service
 from app.services.content import ensure_default_content_pages
 from app.services.rankings import rebuild_all_rankings_and_badges
 from app.services.settings import SETTING_SPECS, invalidate_settings_cache
@@ -790,6 +791,9 @@ def seed_full_marketplace(db: Session) -> dict[str, int]:
             ),
         )
 
+        raw_bps = settings_service.get_setting_value(db, "fees.commissionBps")
+        commission_bps = max(0, int(raw_bps)) if raw_bps is not None else 0
+
         for (
             order_num,
             idem_key,
@@ -813,13 +817,28 @@ def seed_full_marketplace(db: Session) -> dict[str, int]:
             if product is None:
                 continue
 
-            line_gross = multiply_minor(product.price_minor, qty)
+            base_unit_price = product.price_minor
+            unit_listing_price = compute_listing_price_minor(base_unit_price, commission_bps)
+            line_gross = multiply_minor(unit_listing_price, qty)
             placed_time = now - timedelta(days=3)
             delivered_time = (
                 now - timedelta(days=1) if item_status == ItemStatus.DELIVERED else None
             )
 
             is_cancelled = ord_status == OrderStatus.CANCELLED
+            initial_fee = (
+                0 if is_cancelled else multiply_minor(unit_listing_price - base_unit_price, qty)
+            )
+            net_line = max(0, line_gross - partial_refund_minor)
+            retained_fee = (
+                0
+                if is_cancelled or net_line == 0
+                else (
+                    round_half_up_ratio(initial_fee * net_line, line_gross)
+                    if partial_refund_minor > 0 and line_gross > 0
+                    else initial_fee
+                )
+            )
             order = Order(
                 order_number=order_num,
                 customer_id=customer.id,
@@ -868,10 +887,12 @@ def seed_full_marketplace(db: Session) -> dict[str, int]:
                 product_id=product.id,
                 seller_id=product.seller_id,
                 title_snapshot=product.title,
-                unit_price_minor=product.price_minor,
+                base_unit_price_minor=base_unit_price,
+                unit_price_minor=unit_listing_price,
                 quantity=qty,
                 status=item_status,
-                platform_fee_minor=0,
+                initial_platform_fee_minor=initial_fee,
+                platform_fee_minor=retained_fee,
                 refunded_minor=partial_refund_minor,
                 delivered_at=delivered_time,
             )

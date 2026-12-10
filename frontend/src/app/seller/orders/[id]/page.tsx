@@ -100,8 +100,11 @@ export default async function SellerOrderDetailPage({ params }: SellerOrderDetai
                 <div>
                   <p className="font-bold text-[var(--seller-ink)]">{item.titleSnapshot}</p>
                   <p className="text-xs text-[var(--seller-muted-text)]">
-                    {etb(item.unitPriceMinor)} × {item.quantity} = {etb(item.lineTotalMinor)} ·
-                    Platform fee: {etb(item.platformFeeMinor)}
+                    {item.baseUnitPriceMinor != null && item.baseUnitPriceMinor !== item.unitPriceMinor
+                      ? `Listing ${etb(item.unitPriceMinor)} (Base ${etb(item.baseUnitPriceMinor)})`
+                      : etb(item.unitPriceMinor)}{" "}
+                    × {item.quantity} = {etb(item.lineTotalMinor)} · Platform fee:{" "}
+                    {etb(item.platformFeeMinor)}
                   </p>
                   {item.refundedMinor > 0 && (
                     <p className="text-xs font-medium text-[var(--danger)]">

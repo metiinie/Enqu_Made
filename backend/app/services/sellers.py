@@ -44,6 +44,7 @@ from app.schemas.seller import (
     SellerProfileResponse,
     SellerShopUpdateRequest,
 )
+from app.services import admin_notifications as admin_notifications_service
 from app.services import settings as settings_service
 from app.services.audit import record_audit
 from app.services.emails import enqueue_email
@@ -175,6 +176,7 @@ def to_admin_seller_item(seller: SellerProfile, storage: StorageAdapter) -> Admi
             )
             for doc in seller.documents
         ],
+        payout_accounts_summary=list_seller_payout_accounts(seller),
     )
 
 
@@ -294,6 +296,22 @@ def submit_seller_application(
         db.expire(existing, ["documents", "categories"])
         refreshed = get_seller_profile_for_user(db, user.id)
         assert refreshed is not None
+        admin_notifications_service.create_admin_notification(
+            db,
+            kind="SELLER_APPLIED",
+            severity="ACTION",
+            title=f"Seller application resubmitted: {refreshed.shop_name}",
+            message=(
+                f"{user.name} ({user.email}) resubmitted seller verification "
+                f"for {refreshed.shop_name}."
+            ),
+            href="/admin/sellers",
+            actor_user_id=user.id,
+            actor_label=f"{user.name} ({user.email})",
+            entity_type="SellerProfile",
+            entity_id=refreshed.id,
+            details={"shopName": refreshed.shop_name, "resubmitted": True},
+        )
         return refreshed
 
     if not validated_docs:
@@ -336,6 +354,21 @@ def submit_seller_application(
     db.expire(profile, ["documents", "categories"])
     created = get_seller_profile_for_user(db, user.id)
     assert created is not None
+    admin_notifications_service.create_admin_notification(
+        db,
+        kind="SELLER_APPLIED",
+        severity="ACTION",
+        title=f"New seller application: {created.shop_name}",
+        message=(
+            f"{user.name} ({user.email}) applied to sell as {created.shop_name} in {created.city}."
+        ),
+        href="/admin/sellers",
+        actor_user_id=user.id,
+        actor_label=f"{user.name} ({user.email})",
+        entity_type="SellerProfile",
+        entity_id=created.id,
+        details={"shopName": created.shop_name, "city": created.city, "resubmitted": False},
+    )
     return created
 
 

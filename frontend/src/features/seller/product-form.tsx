@@ -9,7 +9,14 @@ import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { CategoryItem, PublicSettingsDto, SellerProductDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
-import { formatMinorForInput, parseEtbToMinor } from "@/lib/money";
+import {
+  computeCommissionMinor,
+  computeListingPriceMinor,
+  etb,
+  formatCommissionPercent,
+  formatMinorForInput,
+  parseEtbToMinor,
+} from "@/lib/money";
 import { uploadSignedFile } from "@/lib/uploads";
 
 interface DraftImage {
@@ -31,6 +38,7 @@ export function ProductForm({ productId }: { productId?: string }) {
   );
   const [productSlug, setProductSlug] = useState<string | null>(null);
   const [productsRequireReview, setProductsRequireReview] = useState<boolean | null>(null);
+  const [commissionBps, setCommissionBps] = useState<number | null>(null);
 
   const [title, setTitle] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -57,6 +65,9 @@ export function ProductForm({ productId }: { productId?: string }) {
         if (typeof publicSettings?.productsRequireReview === "boolean") {
           setProductsRequireReview(publicSettings.productsRequireReview);
         }
+        if (typeof publicSettings?.commissionBps === "number") {
+          setCommissionBps(publicSettings.commissionBps);
+        }
         if (!productId && cats[0]) {
           setCategoryId(cats[0].id);
         }
@@ -66,7 +77,10 @@ export function ProductForm({ productId }: { productId?: string }) {
           if (!active) return;
           setTitle(prod.title);
           setCategoryId(prod.categoryId);
-          setPriceEtb(formatMinorForInput(prod.priceMinor));
+          setPriceEtb(formatMinorForInput(prod.basePriceMinor ?? prod.priceMinor));
+          if (typeof prod.commissionBps === "number" && publicSettings?.commissionBps === undefined) {
+            setCommissionBps(prod.commissionBps);
+          }
           setStock(String(prod.stock));
           setLeadTimeDays(prod.leadTimeDays ? String(prod.leadTimeDays) : "");
           setDescription(prod.description);
@@ -334,6 +348,11 @@ export function ProductForm({ productId }: { productId?: string }) {
               onChange={(e) => setPriceEtb(e.target.value)}
               className="mt-1.5 h-11 w-full rounded-xl border border-[var(--seller-border)] bg-[var(--seller-surface)] px-3.5 text-sm text-[var(--seller-ink)] focus:border-[var(--seller-ink)]"
             />
+            <p className="mt-1 text-xs text-[var(--seller-muted-text)]">
+              {t("seller.productPriceHint", {
+                rate: formatCommissionPercent(commissionBps ?? 500),
+              })}
+            </p>
           </div>
 
           <div>
@@ -354,6 +373,50 @@ export function ProductForm({ productId }: { productId?: string }) {
             />
           </div>
         </div>
+
+        {(() => {
+          const activeBps = commissionBps ?? 500;
+          let previewBaseMinor: number | null = null;
+          try {
+            const candidate = parseEtbToMinor(priceEtb);
+            if (candidate > 0) previewBaseMinor = candidate;
+          } catch {
+            previewBaseMinor = null;
+          }
+          if (previewBaseMinor === null) return null;
+          const previewFeeMinor = computeCommissionMinor(previewBaseMinor, activeBps);
+          const previewListingMinor = computeListingPriceMinor(previewBaseMinor, activeBps);
+          return (
+            <div className="grid gap-3 rounded-2xl border border-[var(--seller-border)] bg-[var(--seller-bg)]/60 p-3.5 text-xs sm:grid-cols-3">
+              <div>
+                <p className="text-[var(--seller-muted-text)]">
+                  {t("seller.productCommissionPreviewBase")}
+                </p>
+                <p className="mt-0.5 font-bold text-[var(--seller-ink)] tabular-nums">
+                  {etb(previewBaseMinor)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[var(--seller-muted-text)]">
+                  {t("seller.productCommissionPreviewFee", {
+                    rate: formatCommissionPercent(activeBps),
+                  })}
+                </p>
+                <p className="mt-0.5 font-bold text-[var(--seller-ink)] tabular-nums">
+                  +{etb(previewFeeMinor)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[var(--seller-muted-text)]">
+                  {t("seller.productCommissionPreviewListing")}
+                </p>
+                <p className="mt-0.5 text-sm font-bold text-[var(--seller-ink)] tabular-nums">
+                  {etb(previewListingMinor)}
+                </p>
+              </div>
+            </div>
+          );
+        })()}
 
         <div>
           <label

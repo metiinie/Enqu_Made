@@ -306,7 +306,8 @@ export function HomepageCurationManager() {
                         {draftProduct.title}
                       </p>
                       <p className="truncate text-[11px] text-[var(--muted)]">
-                        {draftProduct.sellerShopName} · {etb(draftProduct.priceMinor)}
+                        {draftProduct.sellerShopName} ·{" "}
+                        {etb(draftProduct.listingPriceMinor ?? draftProduct.priceMinor)}
                       </p>
                     </div>
                   </div>
@@ -613,7 +614,9 @@ export function HomepageCurationManager() {
                                   {prod ? prod.title : `Product ${f.refId ?? ""}`}
                                 </p>
                                 <p className="truncate text-xs text-[var(--muted)]">
-                                  {prod ? `${prod.sellerShopName} · ${etb(prod.priceMinor)}` : `Ref: ${f.refId ?? ""}`}
+                                  {prod
+                                    ? `${prod.sellerShopName} · ${etb(prod.listingPriceMinor ?? prod.priceMinor)}`
+                                    : `Ref: ${f.refId ?? ""}`}
                                 </p>
                               </div>
                             </div>

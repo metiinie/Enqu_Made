@@ -2,10 +2,13 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.auth.csrf import verify_csrf
-from app.auth.guards import require_user
+from app.auth.guards import get_optional_user, require_user
+from app.core.ratelimit import rate_limit
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.orders import (
+    CartAddEventRequest,
+    CartAddEventResponse,
     CartItemUpdateRequest,
     CartMergeRequest,
     CartQuoteRequest,
@@ -73,3 +76,25 @@ def quote_guest_cart(
 ) -> CartResponse:
     verify_csrf(request)
     return cart_service.quote_guest_cart(db, payload.items)
+
+
+@router.post(
+    "/events/add",
+    response_model=CartAddEventResponse,
+    dependencies=[Depends(rate_limit("cart.events_add", limit=60, window_seconds=60))],
+)
+def notify_guest_cart_add(
+    payload: CartAddEventRequest,
+    request: Request,
+    user: User | None = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+) -> CartAddEventResponse:
+    verify_csrf(request)
+    notif_id = cart_service.record_guest_cart_add(
+        db,
+        product_id=payload.product_id,
+        quantity=payload.quantity,
+        added_quantity=payload.added_quantity,
+        user=user,
+    )
+    return CartAddEventResponse(recorded=notif_id is not None, notification_id=notif_id)

@@ -14,6 +14,7 @@ import {
   RotateCcw,
   ShieldAlert,
   ShoppingBag,
+  ShoppingCart,
   SlidersHorizontal,
   Sparkles,
   Star,
@@ -210,7 +211,7 @@ export function AdminOperationalQueues({
                   >
                     <p className="truncate font-semibold text-[var(--charcoal)]">{prod.title}</p>
                     <p className="truncate text-[11px] text-[var(--muted)]">
-                      {prod.sellerShopName} · {etb(prod.priceMinor)}
+                      {prod.sellerShopName} · {etb(prod.listingPriceMinor ?? prod.priceMinor)}
                     </p>
                   </li>
                 ))}
@@ -450,9 +451,15 @@ export function AdminManagementHub({
   reports: AdminReportsDto | null;
 }) {
   const pendingSellers = overview.pendingSellersCount ?? 0;
+  const pendingProducts = overview.pendingProductsCount ?? 0;
   const openRefunds =
     (overview.pendingRefundsCount ?? 0) + (overview.pendingManualRefundsCount ?? 0);
   const staleShipments = overview.staleUnacceptedShipmentsCount ?? 0;
+  const activeCarts = overview.activeCartsCount ?? 0;
+  const unreadNotifs = overview.unreadNotificationsCount ?? 0;
+  const openEnquiries = overview.openEnquiriesCount ?? 0;
+  const pendingPayouts = overview.pendingPayoutsCount ?? 0;
+  const totalOrders = overview.totalOrdersCount ?? 0;
 
   const managementModules = [
     {
@@ -473,9 +480,20 @@ export function AdminManagementHub({
       href: "/admin/products",
       cta: "Moderate listings",
       icon: ShoppingBag,
-      badge: "Catalogue",
-      badgeTone: "neutral" as const,
+      badge: pendingProducts > 0 ? `${pendingProducts} pending` : "Catalogue",
+      badgeTone: pendingProducts > 0 ? ("warning" as const) : ("neutral" as const),
       metric: reports ? `${reports.publishedProductsCount} published` : "Moderation queue",
+    },
+    {
+      title: t("admin.navCarts"),
+      description:
+        "Track immediate buyer & guest cart additions and inspect active customer carts.",
+      href: "/admin/carts",
+      cta: "View live carts",
+      icon: ShoppingCart,
+      badge: unreadNotifs > 0 ? `${unreadNotifs} alerts` : `${activeCarts} active`,
+      badgeTone: unreadNotifs > 0 ? ("warning" as const) : ("accent" as const),
+      metric: `${activeCarts} active buyer carts`,
     },
     {
       title: t("admin.navOrders"),
@@ -486,7 +504,7 @@ export function AdminManagementHub({
       icon: PackageCheck,
       badge: staleShipments > 0 ? `${staleShipments} stale SLA` : "On schedule",
       badgeTone: staleShipments > 0 ? ("warning" as const) : ("success" as const),
-      metric: "Lifecycle control",
+      metric: `${totalOrders} total orders`,
     },
     {
       title: t("admin.navRefunds"),
@@ -502,12 +520,12 @@ export function AdminManagementHub({
     {
       title: t("admin.navEnquiries"),
       description:
-        "Inspect buyer questions sent to artisan studios and verify maker response status.",
+        "Inspect buyer questions sent to artisan studios and update or answer open enquiries.",
       href: "/admin/enquiries",
       cta: "View enquiries",
       icon: MessageSquare,
-      badge: "Support",
-      badgeTone: "neutral" as const,
+      badge: openEnquiries > 0 ? `${openEnquiries} open` : "Clear",
+      badgeTone: openEnquiries > 0 ? ("warning" as const) : ("neutral" as const),
       metric: "Buyer-artisan Q&A",
     },
     {
@@ -517,8 +535,8 @@ export function AdminManagementHub({
       href: "/admin/payouts",
       cta: "Open payouts",
       icon: Wallet,
-      badge: "Settlement",
-      badgeTone: "accent" as const,
+      badge: pendingPayouts > 0 ? `${pendingPayouts} pending` : "Settlement",
+      badgeTone: pendingPayouts > 0 ? ("warning" as const) : ("accent" as const),
       metric: reports ? etb(reports.payoutsPaidMinor) : "Payout ledger",
     },
     {
