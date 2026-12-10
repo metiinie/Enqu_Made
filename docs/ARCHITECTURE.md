@@ -104,7 +104,7 @@ enku-made/
 │   │   │   ├── auth.py  sellers.py  catalogue.py  cart.py  orders.py  checkout.py
 │   │   │   ├── payments.py  inventory.py  shipments.py  refunds.py  payouts.py
 │   │   │   ├── reviews.py  rankings.py  badges.py  settings.py  audit.py
-│   │   │   ├── content.py  notifications.py  emails.py  reports.py
+│   │   │   ├── content.py  emails.py  reports.py
 │   │   ├── providers/
 │   │   │   ├── payments/                   # types.py (Protocol), mock.py, chapa.py
 │   │   │   ├── storage/                    # types.py (Protocol), local.py, cloudinary.py

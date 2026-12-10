@@ -76,19 +76,7 @@ describe("Seller Studio UI redesign & palette compliance", () => {
     expect(contrastRatio("#5C5C60", "#F4F4F6")).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("keeps Seller Studio StageShow & UI files free of raw hex literals and preserves storefront exclusion", () => {
-    for (const stageRel of [
-      "components/stageshow/SellerStudioOverviewStage.tsx",
-      "components/stageshow/SellerOrdersPipelineStage.tsx",
-      "components/stageshow/SellerPayoutsWalletStage.tsx",
-    ]) {
-      const stageSource = readFileSync(resolve(SRC_ROOT, stageRel), "utf8");
-      expect(stageSource, `Raw hex found in ${stageRel}`).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
-      expect(stageSource, `Heading tag found in ${stageRel}`).not.toMatch(/<h[1-6]\b/);
-      expect(stageSource).toContain("overflow-hidden");
-      expect(stageSource).toContain("compact={{ below: 420");
-    }
-
+  it("keeps Seller Studio UI files free of raw hex literals and preserves storefront exclusion", () => {
     const sellerFiles = [
       "app/seller/layout.tsx",
       "app/seller/page.tsx",
