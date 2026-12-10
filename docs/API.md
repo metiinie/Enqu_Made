@@ -115,9 +115,9 @@ Legend: **Auth** = `public`, `user` (any signed-in), `customer`, `seller` (appro
 ### Seller
 | Method & path | Auth | Phase | Notes |
 |---|---|---|---|
-| `POST /sellers/apply` · `GET /seller/application` | user | 2 | Application with document keys |
+| `POST /sellers/apply` · `GET /seller/application` | user | 2 | Application with seller photo (`profileImageUrl`), maker/workshop fields, and separate verification documents (`ID`, `BUSINESS_LICENSE`, `OTHER`) |
 | `GET/PATCH /seller/shop` | seller | 2 | Shop profile; payout info write-only (masked on read) |
-| `POST /uploads/sign` | user / seller | 2 | Body: `purpose` (`product-image`, `shop-image`, `verification-doc`), `contentType`, `size` |
+| `POST /uploads/sign` | user / seller | 2 | Body: `purpose` (`product-image`, `shop-image`, `seller-photo`, `verification-doc`), `contentType`, `size` |
 | `GET/POST /seller/products` · `GET/PATCH/DELETE /seller/products/{id}` | seller | 2 | `DELETE` = soft delete |
 | `POST /seller/products/{id}/submit` · `/publish` · `/pause` · `/resume` | seller | 2 | Per moderation setting |
 | `GET /seller/dashboard` | seller | 5 | Sales, earnings, low stock, awaiting-acceptance |

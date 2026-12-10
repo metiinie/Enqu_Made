@@ -163,7 +163,7 @@ describe("Seller onboarding upload fixes and buyer account navigation", () => {
     });
   });
 
-  it("uploads a doc with empty browser MIME, surfaces upload errors inline, and submits application", async () => {
+  it("uploads seller photo, separate National ID and Business License docs, surfaces upload errors inline, and submits all onboarding columns", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ fileKey: "seller-docs/u-1/id.jpg", publicUrl: null }), {
         status: 200,
@@ -193,16 +193,23 @@ describe("Seller onboarding upload fixes and buyer account navigation", () => {
           bio: "Hand-burnished clay coffee pots crafted in Addis Ababa.",
           city: "Addis Ababa",
           region: null,
-          profileImageUrl: null,
+          profileImageUrl: "/api/v1/uploads/public/sellers/u-1/portrait.jpg",
           coverImageUrl: null,
           contactPreference: null,
+          ownerFullName: "Tigist Bekele",
+          contactPhone: "+251911223344",
+          workshopAddress: "Kechene, Woreda 04",
+          nationalIdNumber: "FIN-998877",
+          businessLicenseNumber: "BL-2026-441",
+          yearsExperience: 12,
           status: "PENDING",
           statusReason: null,
           appliedAt: "2026-12-01T00:00:00Z",
           approvedAt: null,
           verifiedAt: null,
           categories: [{ id: "cat-pottery", name: "Pottery", slug: "pottery" }],
-          documentCount: 1,
+          documentCount: 2,
+          documents: [],
         });
       }
       return Promise.resolve({});
@@ -214,20 +221,38 @@ describe("Seller onboarding upload fixes and buyer account navigation", () => {
     const potteryCheckbox = await screen.findByLabelText("Pottery");
     fireEvent.click(potteryCheckbox);
 
+    fireEvent.change(screen.getByLabelText(/Maker \/ Owner full legal name/i), {
+      target: { value: "Tigist Bekele" },
+    });
     fireEvent.change(screen.getByLabelText(/Shop or studio name/i), {
       target: { value: "Kechene Clay" },
+    });
+    fireEvent.change(screen.getByLabelText(/Workshop phone number/i), {
+      target: { value: "+251911223344" },
+    });
+    fireEvent.change(screen.getByLabelText(/Years of craft experience/i), {
+      target: { value: "12" },
     });
     fireEvent.change(screen.getByLabelText(/^City$/i), {
       target: { value: "Addis Ababa" },
     });
+    fireEvent.change(screen.getByLabelText(/Workshop address/i), {
+      target: { value: "Kechene, Woreda 04" },
+    });
     fireEvent.change(screen.getByLabelText(/Maker story/i), {
       target: { value: "Hand-burnished clay coffee pots crafted in Addis Ababa." },
     });
+    fireEvent.change(screen.getByLabelText(/National ID \/ Fayda number/i), {
+      target: { value: "FIN-998877" },
+    });
+    fireEvent.change(screen.getByLabelText(/Business license \/ TIN number/i), {
+      target: { value: "BL-2026-441" },
+    });
 
-    // Failed upload displays inline error inside document section and keeps it on submit
-    const fileInput = screen.getByLabelText(/Upload document/i);
+    // Failed upload displays inline error inside National ID section and keeps it on submit
+    const idFileInput = screen.getByLabelText(/Upload National ID/i);
     const badFile = new File(["img"], "id-front.jpg", { type: "" });
-    fireEvent.change(fileInput, { target: { files: [badFile] } });
+    fireEvent.change(idFileInput, { target: { files: [badFile] } });
 
     await waitFor(() => {
       expect(screen.getAllByText(/Storage backend rejected file\./i).length).toBeGreaterThanOrEqual(
@@ -238,17 +263,27 @@ describe("Seller onboarding upload fixes and buyer account navigation", () => {
     fireEvent.click(screen.getByRole("button", { name: /Submit application/i }));
     await waitFor(() => {
       expect(
-        screen.getByText(/Upload at least one verification document \(ID or business license\)\./i)
-      ).toBeTruthy();
+        screen.getAllByText(/Upload at least one verification document \(ID or business license\)\./i)
+          .length
+      ).toBeGreaterThanOrEqual(1);
       expect(screen.getByText(/Storage backend rejected file\./i)).toBeTruthy();
     });
 
-    // Now simulate successful signing + upload and verify application submits with document
+    // Now simulate successful signing + upload for Seller Photo, National ID, and Business License
     apiFetchMock.mockImplementation((path: string, opts?: RequestInit) => {
       if (path === "/api/v1/uploads/sign") {
+        const body = JSON.parse(String(opts?.body ?? "{}")) as { purpose: string };
+        if (body.purpose === "seller_photo") {
+          return Promise.resolve({
+            uploadUrl: "/api/v1/uploads/local/tok-photo",
+            fileKey: "sellers/u-1/portrait.jpg",
+            publicUrl: "/api/v1/uploads/public/sellers/u-1/portrait.jpg",
+            fields: {},
+          });
+        }
         return Promise.resolve({
           uploadUrl: "/api/v1/uploads/local/tok-ok",
-          fileKey: "seller-docs/u-1/id.jpg",
+          fileKey: "seller-docs/u-1/doc.jpg",
           publicUrl: null,
           fields: {},
         });
@@ -262,26 +297,47 @@ describe("Seller onboarding upload fixes and buyer account navigation", () => {
           bio: "Hand-burnished clay coffee pots crafted in Addis Ababa.",
           city: "Addis Ababa",
           region: null,
-          profileImageUrl: null,
+          profileImageUrl: "/api/v1/uploads/public/sellers/u-1/portrait.jpg",
           coverImageUrl: null,
           contactPreference: null,
+          ownerFullName: "Tigist Bekele",
+          contactPhone: "+251911223344",
+          workshopAddress: "Kechene, Woreda 04",
+          nationalIdNumber: "FIN-998877",
+          businessLicenseNumber: "BL-2026-441",
+          yearsExperience: 12,
           status: "PENDING",
           statusReason: null,
           appliedAt: "2026-12-01T00:00:00Z",
           approvedAt: null,
           verifiedAt: null,
           categories: [{ id: "cat-pottery", name: "Pottery", slug: "pottery" }],
-          documentCount: 1,
+          documentCount: 2,
+          documents: [],
         });
       }
       return Promise.resolve({});
     });
 
-    const goodFile = new File(["jpegdata"], "id-front.jpg", { type: "" });
-    fireEvent.change(fileInput, { target: { files: [goodFile] } });
+    const photoInput = screen.getByLabelText(/Upload seller photo/i);
+    fireEvent.change(photoInput, {
+      target: { files: [new File(["jpegphoto"], "portrait.jpg", { type: "image/jpeg" })] },
+    });
+    await waitFor(() => {
+      expect(screen.getByAltText("Seller portrait preview")).toBeTruthy();
+    });
 
+    const goodIdFile = new File(["jpegdata"], "id-front.jpg", { type: "" });
+    fireEvent.change(idFileInput, { target: { files: [goodIdFile] } });
     await waitFor(() => {
       expect(screen.getByText(/id-front\.jpg/i)).toBeTruthy();
+    });
+
+    const licenseFileInput = screen.getByLabelText(/Upload Business License/i);
+    const licenseFile = new File(["pdfdata"], "trade-license.pdf", { type: "application/pdf" });
+    fireEvent.change(licenseFileInput, { target: { files: [licenseFile] } });
+    await waitFor(() => {
+      expect(screen.getByText(/trade-license\.pdf/i)).toBeTruthy();
     });
 
     fireEvent.click(screen.getByRole("button", { name: /Submit application/i }));
@@ -293,9 +349,30 @@ describe("Seller onboarding upload fixes and buyer account navigation", () => {
       );
       expect(applyCall).toBeDefined();
       const body = JSON.parse(String((applyCall![1] as RequestInit).body)) as {
-        documents: Array<{ kind: string; fileKey: string }>;
+        profileImageUrl: string | null;
+        ownerFullName: string | null;
+        contactPhone: string | null;
+        workshopAddress: string | null;
+        nationalIdNumber: string | null;
+        businessLicenseNumber: string | null;
+        yearsExperience: number | null;
+        documents: Array<{ kind: string; fileKey: string; originalFilename?: string }>;
       };
-      expect(body.documents).toEqual([{ kind: "ID", fileKey: "seller-docs/u-1/id.jpg" }]);
+      expect(body.profileImageUrl).toBe("/api/v1/uploads/public/sellers/u-1/portrait.jpg");
+      expect(body.ownerFullName).toBe("Tigist Bekele");
+      expect(body.contactPhone).toBe("+251911223344");
+      expect(body.workshopAddress).toBe("Kechene, Woreda 04");
+      expect(body.nationalIdNumber).toBe("FIN-998877");
+      expect(body.businessLicenseNumber).toBe("BL-2026-441");
+      expect(body.yearsExperience).toBe(12);
+      expect(body.documents).toEqual([
+        { kind: "ID", fileKey: "seller-docs/u-1/doc.jpg", originalFilename: "id-front.jpg" },
+        {
+          kind: "BUSINESS_LICENSE",
+          fileKey: "seller-docs/u-1/doc.jpg",
+          originalFilename: "trade-license.pdf",
+        },
+      ]);
     });
   });
 

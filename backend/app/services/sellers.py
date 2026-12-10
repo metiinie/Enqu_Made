@@ -232,9 +232,7 @@ def submit_seller_application(
         if "workshop_address" in data.model_fields_set:
             existing.workshop_address = _clean_optional_text(data.workshop_address, max_len=255)
         if "national_id_number" in data.model_fields_set:
-            existing.national_id_number = _clean_optional_text(
-                data.national_id_number, max_len=64
-            )
+            existing.national_id_number = _clean_optional_text(data.national_id_number, max_len=64)
         if "business_license_number" in data.model_fields_set:
             existing.business_license_number = _clean_optional_text(
                 data.business_license_number, max_len=64
@@ -265,9 +263,7 @@ def submit_seller_application(
                     ).scalar_one()
                 )
             else:
-                db.execute(
-                    sa.delete(SellerDocument).where(SellerDocument.seller_id == existing.id)
-                )
+                db.execute(sa.delete(SellerDocument).where(SellerDocument.seller_id == existing.id))
                 kept_count = 0
             for kind, file_key, original_filename in validated_docs:
                 db.add(
