@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { SafeMediaImage } from "@/components/ui/safe-media-image";
 import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { AdminProductDto, AdminProductListDto, ProductStatus } from "@/lib/auth-types";
@@ -414,12 +415,18 @@ export function ProductsModerationQueue() {
                     className="block h-full w-full text-left"
                   >
                     {thumb ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <SafeMediaImage
                         src={thumb}
                         alt={p.images[0]?.alt ?? p.title}
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
+                        fallback={
+                          <div className="surface-atelier flex h-full w-full flex-col items-center justify-center p-3 text-center">
+                            <span className="font-display text-xs font-medium text-[var(--muted)]">
+                              {p.categoryName}
+                            </span>
+                          </div>
+                        }
                       />
                     ) : (
                       <div className="surface-atelier flex h-full w-full flex-col items-center justify-center p-3 text-center">
@@ -579,12 +586,16 @@ export function ProductsModerationQueue() {
               {activeProduct.images.length > 0 && (
                 <div className="grid grid-cols-3 gap-2">
                   {activeProduct.images.slice(0, 6).map((img) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <SafeMediaImage
                       key={img.id}
                       src={img.url}
                       alt={img.alt ?? activeProduct.title}
                       className="aspect-square w-full rounded-xl border border-[var(--sand-dark)] object-cover"
+                      fallback={
+                        <div className="surface-atelier flex aspect-square w-full items-center justify-center rounded-xl border border-[var(--sand-dark)] text-[10px] font-medium text-[var(--muted)]">
+                          No preview
+                        </div>
+                      }
                     />
                   ))}
                 </div>

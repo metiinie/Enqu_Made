@@ -1282,7 +1282,7 @@ def test_audit_log_nullable_actor_url_scheme_local_storage_ratelimit_prod_and_al
     alembic_cfg = Config(str(backend_dir / "alembic.ini"))
     alembic_cfg.set_main_option("script_location", str(backend_dir / "alembic"))
     script = ScriptDirectory.from_config(alembic_cfg)
-    assert script.get_current_head() == "0006_admin_notifications"
+    assert script.get_current_head() == "0007_stored_media_blobs"
 
     proc = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head", "--sql"],
@@ -1300,3 +1300,4 @@ def test_audit_log_nullable_actor_url_scheme_local_storage_ratelimit_prod_and_al
     assert "0004_seller_onboarding_columns" in proc.stdout
     assert "0005_order_item_base_price" in proc.stdout
     assert "0006_admin_notifications" in proc.stdout
+    assert "0007_stored_media_blobs" in proc.stdout

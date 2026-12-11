@@ -18,6 +18,7 @@ import {
 import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
+import { SafeMediaImage } from "@/components/ui/safe-media-image";
 import { ApiError, apiFetch } from "@/lib/api";
 import type {
   FeatureType,
@@ -289,18 +290,16 @@ export function HomepageCurationManager() {
 
                 {draftProduct && (
                   <div className="mt-3 flex items-center gap-3 rounded-xl border border-[var(--sand-dark)] bg-[var(--offwhite)] p-3">
-                    {draftProduct.primaryImageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={draftProduct.primaryImageUrl}
-                        alt={draftProduct.title}
-                        className="h-12 w-12 shrink-0 rounded-lg object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--sand)] text-[var(--muted)]">
-                        <ImageIcon className="h-4 w-4" aria-hidden="true" />
-                      </div>
-                    )}
+                    <SafeMediaImage
+                      src={draftProduct.primaryImageUrl}
+                      alt={draftProduct.title}
+                      className="h-12 w-12 shrink-0 rounded-lg object-cover"
+                      fallback={
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--sand)] text-[var(--muted)]">
+                          <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                        </div>
+                      }
+                    />
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-[var(--charcoal)]">
                         {draftProduct.title}
@@ -597,18 +596,16 @@ export function HomepageCurationManager() {
                             )}
                           >
                             <div className="flex items-center gap-3">
-                              {prod?.primaryImageUrl ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={prod.primaryImageUrl}
-                                  alt={prod.title}
-                                  className="h-14 w-14 shrink-0 rounded-xl object-cover"
-                                />
-                              ) : (
-                                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[var(--sand)] text-[var(--muted)]">
-                                  <ImageIcon className="h-5 w-5" aria-hidden="true" />
-                                </div>
-                              )}
+                              <SafeMediaImage
+                                src={prod?.primaryImageUrl}
+                                alt={prod?.title ?? `Product ${f.refId ?? ""}`}
+                                className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                                fallback={
+                                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[var(--sand)] text-[var(--muted)]">
+                                    <ImageIcon className="h-5 w-5" aria-hidden="true" />
+                                  </div>
+                                }
+                              />
                               <div className="min-w-0">
                                 <p className="truncate text-sm font-semibold text-[var(--charcoal)]">
                                   {prod ? prod.title : `Product ${f.refId ?? ""}`}

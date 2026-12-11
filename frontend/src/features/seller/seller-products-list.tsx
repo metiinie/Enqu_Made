@@ -7,6 +7,7 @@ import { ArrowUpRight, Info, Package, Plus, X } from "lucide-react";
 import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
+import { SafeMediaImage } from "@/components/ui/safe-media-image";
 import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { SellerProductDto } from "@/lib/auth-types";
@@ -317,18 +318,16 @@ export function SellerProductsList() {
               >
                 <div>
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-[var(--seller-bg)]">
-                    {thumb ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={thumb}
-                        alt={product.images[0]?.alt ?? product.title}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-[var(--seller-muted)]">
-                        <Package className="h-8 w-8" aria-hidden="true" />
-                      </div>
-                    )}
+                    <SafeMediaImage
+                      src={thumb}
+                      alt={product.images[0]?.alt ?? product.title}
+                      className="h-full w-full object-cover"
+                      fallback={
+                        <div className="flex h-full w-full items-center justify-center text-[var(--seller-muted)]">
+                          <Package className="h-8 w-8" aria-hidden="true" />
+                        </div>
+                      }
+                    />
 
                     <span className="absolute top-3 left-3 rounded-full bg-[var(--seller-ink)]/90 px-3 py-1 text-xs font-bold text-white tabular-nums">
                       {etb(product.listingPriceMinor ?? product.priceMinor)}

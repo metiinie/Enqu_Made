@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Star } from "lucide-react";
 
+import { SafeMediaImage } from "@/components/ui/safe-media-image";
 import { AddToCartButton } from "@/features/cart/add-to-cart-button";
 import { WishlistButton } from "@/features/catalogue/wishlist-button";
 import type { PublicProductSummaryDto } from "@/lib/auth-types";
@@ -33,21 +34,19 @@ export function ProductCard({
         )}
       >
         <Link href={`/products/${product.slug}`} className="block h-full w-full">
-          {product.primaryImageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={product.primaryImageUrl}
-              alt={product.primaryImageAlt ?? product.title}
-              loading="lazy"
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
-            />
-          ) : (
-            <div className="surface-atelier flex h-full w-full flex-col items-center justify-center p-3 text-center">
-              <span className="font-display text-xs font-medium text-[var(--muted)]">
-                {product.categoryName}
-              </span>
-            </div>
-          )}
+          <SafeMediaImage
+            src={product.primaryImageUrl}
+            alt={product.primaryImageAlt ?? product.title}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
+            fallback={
+              <div className="surface-atelier flex h-full w-full flex-col items-center justify-center p-3 text-center">
+                <span className="font-display text-xs font-medium text-[var(--muted)]">
+                  {product.categoryName}
+                </span>
+              </div>
+            }
+          />
         </Link>
 
         <div className="absolute top-2 right-2">

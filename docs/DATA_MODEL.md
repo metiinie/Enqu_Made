@@ -96,6 +96,7 @@ erDiagram
 | `content_pages` (v2) | Policy and static pages (terms, privacy, returns, delivery, seller terms, review rules, about, help) | `id`, `slug` (unique), `title`, `body_markdown`, `status` (`DRAFT`), `updated_by_id`, `updated_at` |
 | `email_outbox` (v2) | Transactional outbox for emails | `id`, `to_email`, `template`, `payload` (JSONB), `status`, `attempts`, `next_attempt_at`, `last_error`, `created_at`, `sent_at`; index `(status, next_attempt_at)` |
 | `admin_notifications` | Immediate admin notifications across cart additions and customer/seller activity | `id`, `kind`, `severity`, `title`, `message`, `href`, `actor_user_id` (nullable FK), `actor_label`, `entity_type`, `entity_id`, `details` (JSONB), `is_read`, `read_at`, `created_at` |
+| `stored_media_blobs` | Durable database backing for local storage uploads (`products`, `sellers`, `seller-docs`) | `file_key` (PK), `bucket` (`public`/`private`), `content_type`, `data` (`BYTEA`/`BLOB`), `created_at` |
 | `rate_limit_counters` (v2) | PostgreSQL-backed rate limiting | `key`, `window_start`, `count`, PK `(key, window_start)` |
 
 ## Invariants (enforce in services and, where possible, in PostgreSQL)

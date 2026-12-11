@@ -53,6 +53,17 @@ export function resolveUploadContentType(file: Pick<File, "type" | "name">): str
   return EXT_TO_MIME[ext] ?? (normalized || "application/octet-stream");
 }
 
+export function normalizeMediaUrl(rawUrl: string | null | undefined): string | null {
+  const cleaned = (rawUrl ?? "").trim();
+  if (!cleaned) return null;
+  const uploadMarker = "/api/v1/uploads/";
+  const idx = cleaned.indexOf(uploadMarker);
+  if (idx !== -1) {
+    return cleaned.slice(idx);
+  }
+  return cleaned;
+}
+
 function resolveUploadTargetUrl(rawUrl: string): string {
   if (typeof window !== "undefined" && getApiBaseUrl() === "") {
     const marker = "/api/v1/uploads/";
@@ -175,6 +186,6 @@ export async function uploadSignedFile(
 
   return {
     fileKey: signed.fileKey,
-    publicUrl: resolvedPublicUrl,
+    publicUrl: normalizeMediaUrl(resolvedPublicUrl),
   };
 }

@@ -163,3 +163,15 @@ class AdminNotification(Base):
     created_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), nullable=False, default=utcnow, server_default=sa.func.now()
     )
+
+
+class StoredMediaBlob(Base):
+    __tablename__ = "stored_media_blobs"
+
+    file_key: Mapped[str] = mapped_column(sa.String(512), primary_key=True)
+    bucket: Mapped[str] = mapped_column(sa.String(16), nullable=False)
+    content_type: Mapped[str] = mapped_column(sa.String(80), nullable=False)
+    data: Mapped[bytes] = mapped_column(sa.LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        sa.DateTime(timezone=True), nullable=False, default=utcnow, server_default=sa.func.now()
+    )

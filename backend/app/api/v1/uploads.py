@@ -5,7 +5,7 @@ from pydantic import Field, model_validator
 from sqlalchemy.orm import Session
 
 from app.auth.guards import require_user, verify_csrf_origin
-from app.core.errors import ForbiddenError, ValidationAppError
+from app.core.errors import ForbiddenError, NotFoundError, ValidationAppError
 from app.core.rate_limit import rate_limit
 from app.db.session import get_db
 from app.models.enums import Role
@@ -18,6 +18,7 @@ from app.providers.storage import (
     local_storage,
 )
 from app.schemas.base import CamelModel
+from app.services import media_blobs as media_blobs_service
 from app.services import settings as settings_service
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
@@ -143,7 +144,11 @@ def sign_upload(
 
 
 @router.put("/local/{token}", response_model=LocalUploadResult)
-async def upload_local_blob(token: str, request: Request) -> LocalUploadResult:
+async def upload_local_blob(
+    token: str,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> LocalUploadResult:
     verify_csrf_origin(request)
     body = await request.body()
     stored = local_storage.store_uploaded_bytes(
@@ -151,16 +156,40 @@ async def upload_local_blob(token: str, request: Request) -> LocalUploadResult:
         declared_content_type=request.headers.get("content-type"),
         body=body,
     )
+    file_key = str(stored["file_key"])
+    is_private = stored["public_url"] is None
+    bucket = "private" if is_private else "public"
+    clean_bytes, resolved_ct = (
+        local_storage.read_private_file_by_key(file_key=file_key)
+        if is_private
+        else local_storage.read_public_file(file_key)
+    )
+    media_blobs_service.save_stored_blob(
+        db,
+        file_key=file_key,
+        bucket=bucket,
+        content_type=str(stored["content_type"] or resolved_ct),
+        data=clean_bytes,
+    )
     return LocalUploadResult(
-        file_key=str(stored["file_key"]),
+        file_key=file_key,
         public_url=stored["public_url"],
         content_type=stored["content_type"],
     )
 
 
 @router.get("/public/{file_key:path}")
-def serve_public_blob(file_key: str) -> Response:
-    content, media_type = local_storage.read_public_file(file_key)
+def serve_public_blob(
+    file_key: str,
+    db: Session = Depends(get_db),
+) -> Response:
+    try:
+        content, media_type = local_storage.read_public_file(file_key)
+    except NotFoundError:
+        loaded = media_blobs_service.load_stored_blob(db, file_key=file_key, bucket="public")
+        if loaded is None:
+            raise
+        content, media_type = loaded
     return Response(
         content=content,
         media_type=media_type,
@@ -176,12 +205,16 @@ def serve_private_blob(
     file_key: str,
     expires: int = Query(...),
     sig: str = Query(...),
+    db: Session = Depends(get_db),
 ) -> Response:
-    content, media_type = local_storage.read_private_file(
-        file_key=file_key,
-        expires=expires,
-        sig=sig,
-    )
+    local_storage.verify_private_read_signature(file_key=file_key, expires=expires, sig=sig)
+    try:
+        content, media_type = local_storage.read_private_file_by_key(file_key=file_key)
+    except NotFoundError:
+        loaded = media_blobs_service.load_stored_blob(db, file_key=file_key, bucket="private")
+        if loaded is None:
+            raise
+        content, media_type = loaded
     return Response(
         content=content,
         media_type=media_type,

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
+import { SafeMediaImage } from "@/components/ui/safe-media-image";
 import {
   applyServerCartToSnapshot,
   broadcastAdminEvent,
@@ -397,16 +398,12 @@ export function CartView() {
                   )}
                 >
                   <div className="flex items-start gap-4">
-                    {line.primaryImageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={line.primaryImageUrl}
-                        alt={line.title}
-                        className="h-20 w-20 shrink-0 rounded-xl object-cover"
-                      />
-                    ) : (
-                      <div className="h-20 w-20 shrink-0 rounded-xl bg-[var(--sand)]" />
-                    )}
+                    <SafeMediaImage
+                      src={line.primaryImageUrl}
+                      alt={line.title}
+                      className="h-20 w-20 shrink-0 rounded-xl object-cover"
+                      fallback={<div className="h-20 w-20 shrink-0 rounded-xl bg-[var(--sand)]" />}
+                    />
 
                     <div className="space-y-1">
                       <Link

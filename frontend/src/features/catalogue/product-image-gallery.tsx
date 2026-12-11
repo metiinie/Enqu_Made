@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
+import { SafeMediaImage } from "@/components/ui/safe-media-image";
 import type { ProductImageDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
 
@@ -69,18 +70,16 @@ export function ProductImageGallery({
       aria-label={title}
     >
       <div className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-[var(--sand-dark)] bg-[var(--sand)]/50">
-        {activeImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={activeImage.url}
-            alt={activeImage.alt ?? title}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center px-4 text-center text-sm text-[var(--muted)]">
-            {emptyLabel}
-          </div>
-        )}
+        <SafeMediaImage
+          src={activeImage?.url}
+          alt={activeImage?.alt ?? title}
+          className="h-full w-full object-cover"
+          fallback={
+            <div className="flex h-full w-full items-center justify-center px-4 text-center text-sm text-[var(--muted)]">
+              {emptyLabel}
+            </div>
+          }
+        />
 
         {activeImage && (
           <button
@@ -141,8 +140,12 @@ export function ProductImageGallery({
                     : "border-[var(--charcoal)]/15 hover:border-[var(--clay-strong)]/60"
                 }`}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img.url} alt="" className="h-full w-full object-cover" />
+                <SafeMediaImage
+                  src={img.url}
+                  alt=""
+                  className="h-full w-full object-cover"
+                  fallback={<div className="h-full w-full bg-[var(--sand)]/60" />}
+                />
               </button>
             );
           })}

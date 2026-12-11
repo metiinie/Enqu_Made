@@ -44,6 +44,7 @@ from app.models.platform import (
     HomepageFeature,
     RateLimitCounter,
     Setting,
+    StoredMediaBlob,
 )
 from app.models.seller import (
     Enquiry,
@@ -115,6 +116,7 @@ __all__ = [
     "Setting",
     "Shipment",
     "ShipmentStatus",
+    "StoredMediaBlob",
     "User",
     "UserSession",
     "UserStatus",

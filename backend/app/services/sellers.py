@@ -49,6 +49,7 @@ from app.schemas.seller import (
     SellerShopUpdateRequest,
 )
 from app.services import admin_notifications as admin_notifications_service
+from app.services import media_blobs as media_blobs_service
 from app.services import settings as settings_service
 from app.services.audit import record_audit
 from app.services.emails import enqueue_email
@@ -1153,7 +1154,15 @@ def read_seller_document_content(
 
     suffix = Path(doc.file_key).suffix.lower()
     if isinstance(storage, LocalStorageAdapter):
-        content, media_type = storage.read_private_file_by_key(file_key=doc.file_key)
+        try:
+            content, media_type = storage.read_private_file_by_key(file_key=doc.file_key)
+        except NotFoundError:
+            loaded = media_blobs_service.load_stored_blob(
+                db, file_key=doc.file_key, bucket="private"
+            )
+            if loaded is None:
+                raise
+            content, media_type = loaded
     else:
         signed_url = storage.create_signed_read_url(file_key=doc.file_key, expires_seconds=120)
         try:
