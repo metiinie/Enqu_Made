@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { AuthUser } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
@@ -42,6 +43,11 @@ export function AccountProfileForm({ initialName, initialPhone }: AccountProfile
         }),
       });
       setSaved(true);
+      showActionToast({
+        dedupeKey: "profile-saved",
+        title: "Profile updated",
+        message: "Your account details were saved.",
+      });
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to update profile.");

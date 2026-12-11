@@ -69,7 +69,29 @@ export function AdminCartsMonitor() {
     const timer = window.setInterval(() => {
       void loadData();
     }, 5000);
-    return () => window.clearInterval(timer);
+
+    const onLocalSync = () => {
+      void loadData();
+    };
+    window.addEventListener("enku:admin-notifications-updated", onLocalSync);
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        channel = new BroadcastChannel("enku_admin_events");
+        channel.onmessage = () => {
+          void loadData();
+        };
+      } catch {
+        channel = null;
+      }
+    }
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("enku:admin-notifications-updated", onLocalSync);
+      channel?.close();
+    };
   }, [loadData]);
 
   async function markRead(id: string) {
@@ -77,6 +99,7 @@ export function AdminCartsMonitor() {
       await apiFetch(`/api/v1/admin/notifications/${id}/read`, { method: "POST" });
       setCartEvents((prev) => prev.map((e) => (e.id === id ? { ...e, isRead: true } : e)));
       setUnreadCount((prev) => Math.max(0, prev - 1));
+      window.dispatchEvent(new Event("enku:admin-notifications-updated"));
     } catch {
       // Ignore transient poll errors
     }
@@ -87,6 +110,7 @@ export function AdminCartsMonitor() {
       await apiFetch("/api/v1/admin/notifications/read-all", { method: "POST" });
       setCartEvents((prev) => prev.map((e) => ({ ...e, isRead: true })));
       setUnreadCount(0);
+      window.dispatchEvent(new Event("enku:admin-notifications-updated"));
     } catch {
       // Ignore transient error
     }

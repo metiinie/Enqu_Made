@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   ChevronRight,
+  Download,
   ExternalLink,
+  Eye,
   FileCheck2,
+  FileText,
   LayoutGrid,
   LayoutList,
   Mail,
@@ -19,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type {
   AdminOverview,
@@ -98,6 +102,138 @@ function StatusPill({ status }: { status: SellerStatus }) {
   );
 }
 
+function getDocumentLabel(kind: string): string {
+  if (kind === "ID") return "National / Fayda ID";
+  if (kind === "BUSINESS_LICENSE") return "Business License";
+  return "Craft / Guild Certificate";
+}
+
+function isLikelyPdfDocument(doc: AdminSellerDto["documents"][number]): boolean {
+  const filename = (doc.originalFilename ?? "").toLowerCase();
+  const signed = (doc.signedUrl ?? "").toLowerCase();
+  return filename.endsWith(".pdf") || signed.includes(".pdf");
+}
+
+interface DocumentViewerState {
+  sellerId: string;
+  sellerShopName: string;
+  doc: AdminSellerDto["documents"][number];
+  signedUrl: string;
+  blobUrl: string | null;
+  mimeType: string | null;
+  loading: boolean;
+  loadError: string | null;
+}
+
+function VerificationDocumentCard({
+  sellerId,
+  sellerShopName,
+  doc,
+  onPreview,
+}: {
+  sellerId: string;
+  sellerShopName: string;
+  doc: AdminSellerDto["documents"][number];
+  onPreview: () => void;
+}) {
+  const label = getDocumentLabel(doc.kind);
+  const isPdf = isLikelyPdfDocument(doc);
+  const contentUrl = `/api/v1/admin/sellers/${sellerId}/documents/${doc.id}/content`;
+  const [imgSrc, setImgSrc] = useState(contentUrl);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgSrc(`/api/v1/admin/sellers/${sellerId}/documents/${doc.id}/content`);
+    setImgFailed(false);
+  }, [sellerId, doc.id]);
+
+  return (
+    <li className="overflow-hidden rounded-xl border border-[var(--sand-dark)] bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sand-dark)]/70 bg-[var(--offwhite)]/70 px-3 py-2">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold text-[var(--forest)]">{label}</p>
+          {doc.originalFilename && (
+            <p className="truncate text-[11px] text-[var(--muted)]">{doc.originalFilename}</p>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onPreview}
+            aria-label={`Preview ${label}`}
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--forest)] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[var(--forest-deep)]"
+          >
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Preview</span>
+          </button>
+          <a
+            href={doc.signedUrl || contentUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open ${label} in new tab`}
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--sand-dark)] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[var(--charcoal)] hover:bg-[var(--sand)]"
+          >
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Open</span>
+          </a>
+        </div>
+      </div>
+
+      {isPdf ? (
+        <button
+          type="button"
+          onClick={onPreview}
+          className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-[var(--offwhite)]"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--clay)]/12 text-[var(--clay-strong)]">
+            <FileText className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-semibold text-[var(--charcoal)]">
+              PDF Verification Document
+            </span>
+            <span className="block text-[11px] text-[var(--muted)]">
+              Click Preview to inspect this document inline
+            </span>
+          </span>
+        </button>
+      ) : imgFailed ? (
+        <div className="space-y-1 px-3.5 py-3 text-xs text-[var(--muted)]">
+          <p className="font-medium text-[var(--danger)]">
+            Document preview could not be loaded automatically.
+          </p>
+          <p className="text-[11px]">
+            Try clicking Preview or Open above. If it returns 404, ask the seller to re-upload the
+            file.
+          </p>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={onPreview}
+          aria-label={`Inspect full-size ${label} for ${sellerShopName}`}
+          className="block w-full bg-[var(--offwhite)]/50 p-2 text-left transition-opacity hover:opacity-95"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={imgSrc}
+            alt={`${label} for ${sellerShopName}`}
+            onError={() => {
+              if (imgSrc === contentUrl && doc.signedUrl && doc.signedUrl !== contentUrl) {
+                setImgSrc(doc.signedUrl);
+              } else {
+                setImgFailed(true);
+              }
+            }}
+            className="max-h-44 w-full rounded-lg border border-[var(--sand-dark)]/60 bg-white object-contain"
+          />
+        </button>
+      )}
+    </li>
+  );
+}
+
 export function SellersReviewQueue() {
   const [sellers, setSellers] = useState<AdminSellerDto[]>([]);
   const [total, setTotal] = useState<number>(0);
@@ -119,6 +255,33 @@ export function SellersReviewQueue() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [viewingDoc, setViewingDoc] = useState<DocumentViewerState | null>(null);
+  const activeBlobUrlRef = useRef<string | null>(null);
+
+  const revokeActiveBlobUrl = useCallback(() => {
+    if (activeBlobUrlRef.current && typeof URL.revokeObjectURL === "function") {
+      URL.revokeObjectURL(activeBlobUrlRef.current);
+      activeBlobUrlRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      revokeActiveBlobUrl();
+    };
+  }, [revokeActiveBlobUrl]);
+
+  useEffect(() => {
+    if (!viewingDoc) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        revokeActiveBlobUrl();
+        setViewingDoc(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [viewingDoc, revokeActiveBlobUrl]);
 
   const loadSellers = useCallback(async () => {
     setLoading(true);
@@ -172,15 +335,95 @@ export function SellersReviewQueue() {
     [sellers, selectedId]
   );
 
-  async function openVerificationDocument(sellerId: string, docId: string) {
+  async function openVerificationDocument(
+    seller: AdminSellerDto,
+    doc: AdminSellerDto["documents"][number]
+  ) {
     setError(null);
+    revokeActiveBlobUrl();
+    const contentUrl = `/api/v1/admin/sellers/${seller.id}/documents/${doc.id}/content`;
+    setViewingDoc({
+      sellerId: seller.id,
+      sellerShopName: seller.shopName,
+      doc,
+      signedUrl: doc.signedUrl || contentUrl,
+      blobUrl: null,
+      mimeType: isLikelyPdfDocument(doc) ? "application/pdf" : null,
+      loading: true,
+      loadError: null,
+    });
+
+    const signedPromise = apiFetch<{ signedUrl: string }>(
+      `/api/v1/admin/sellers/${seller.id}/documents/${doc.id}/url`
+    ).catch(() => null);
+
     try {
-      const signed = await apiFetch<{ signedUrl: string }>(
-        `/api/v1/admin/sellers/${sellerId}/documents/${docId}/url`
+      const [signedResult, contentRes] = await Promise.all([
+        signedPromise,
+        fetch(contentUrl, { credentials: "include", cache: "no-store" }),
+      ]);
+      const resolvedSignedUrl = signedResult?.signedUrl || doc.signedUrl || contentUrl;
+
+      if (!contentRes.ok) {
+        let message = `Document could not be loaded (HTTP ${contentRes.status}).`;
+        try {
+          const errJson = (await contentRes.json()) as { error?: { message?: string } };
+          if (errJson?.error?.message) {
+            message = errJson.error.message;
+          }
+        } catch {
+          // keep default status message
+        }
+        setViewingDoc((prev) =>
+          prev && prev.doc.id === doc.id
+            ? {
+                ...prev,
+                signedUrl: resolvedSignedUrl,
+                loading: false,
+                loadError: message,
+              }
+            : prev
+        );
+        return;
+      }
+
+      const rawCt = (contentRes.headers.get("content-type") ?? "").split(";")[0]?.trim() || "";
+      let previewUrl = resolvedSignedUrl;
+      if (typeof URL.createObjectURL === "function") {
+        const blob = await contentRes.blob();
+        const nextBlobUrl = URL.createObjectURL(blob);
+        revokeActiveBlobUrl();
+        activeBlobUrlRef.current = nextBlobUrl;
+        previewUrl = nextBlobUrl;
+      }
+
+      setViewingDoc((prev) =>
+        prev && prev.doc.id === doc.id
+          ? {
+              ...prev,
+              signedUrl: resolvedSignedUrl,
+              blobUrl: previewUrl,
+              mimeType: rawCt || (isLikelyPdfDocument(doc) ? "application/pdf" : "image/jpeg"),
+              loading: false,
+              loadError: null,
+            }
+          : prev
       );
-      window.open(signed.signedUrl, "_blank", "noopener,noreferrer");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not open verification document.");
+      const signedResult = await signedPromise;
+      setViewingDoc((prev) =>
+        prev && prev.doc.id === doc.id
+          ? {
+              ...prev,
+              signedUrl: signedResult?.signedUrl || doc.signedUrl || contentUrl,
+              loading: false,
+              loadError:
+                err instanceof ApiError
+                  ? err.message
+                  : "Could not load verification document preview.",
+            }
+          : prev
+      );
     }
   }
 
@@ -203,7 +446,21 @@ export function SellersReviewQueue() {
         delete next[seller.id];
         return next;
       });
-      setNotice(`Updated ${seller.shopName} (${decision.toLowerCase().replace("_", " ")}).`);
+      const decisionMessage = `Updated ${seller.shopName} (${decision.toLowerCase().replace("_", " ")}).`;
+      setNotice(decisionMessage);
+      showActionToast({
+        dedupeKey: `admin-seller-${seller.id}`,
+        title:
+          decision === "APPROVE"
+            ? "Seller approved!"
+            : decision === "REINSTATE"
+              ? "Shop reinstated!"
+              : decision === "REVERIFY"
+                ? "Seller verification refreshed"
+                : "Seller decision saved",
+        message: decisionMessage,
+        tone: decision === "REJECT" || decision === "SUSPEND" ? "warning" : "success",
+      });
       setMobileInspectorOpen(false);
       await loadSellers();
     } catch (err) {
@@ -419,34 +676,16 @@ export function SellersReviewQueue() {
                 No identity or license documents attached.
               </p>
             ) : (
-              <ul className="space-y-2">
-                {seller.documents.map((doc) => {
-                  const docLabel =
-                    doc.kind === "ID"
-                      ? "National / Fayda ID"
-                      : doc.kind === "BUSINESS_LICENSE"
-                        ? "Business License"
-                        : "Craft / Guild Certificate";
-                  return (
-                    <li key={doc.id}>
-                      <button
-                        type="button"
-                        onClick={() => void openVerificationDocument(seller.id, doc.id)}
-                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-[var(--sand-dark)] bg-white px-3.5 py-2 text-left text-xs font-semibold text-[var(--forest)] transition-colors hover:border-[var(--forest)]/40 hover:bg-[var(--offwhite)]"
-                      >
-                        <span className="min-w-0 truncate">
-                          <span>View {docLabel}</span>
-                          {doc.originalFilename && (
-                            <span className="ml-1.5 font-normal text-[var(--muted)]">
-                              ({doc.originalFilename})
-                            </span>
-                          )}
-                        </span>
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      </button>
-                    </li>
-                  );
-                })}
+              <ul className="space-y-2.5">
+                {seller.documents.map((doc) => (
+                  <VerificationDocumentCard
+                    key={doc.id}
+                    sellerId={seller.id}
+                    sellerShopName={seller.shopName}
+                    doc={doc}
+                    onPreview={() => void openVerificationDocument(seller, doc)}
+                  />
+                ))}
               </ul>
             )}
           </div>
@@ -861,10 +1100,14 @@ export function SellersReviewQueue() {
                       {sellers.map((s) => {
                         const isSelected = selectedSeller?.id === s.id;
                         const initial = (s.shopName.trim().charAt(0) || "S").toUpperCase();
+                        const hasNationalId = s.documents.some((d) => d.kind === "ID");
+                        const hasBusinessLicense = s.documents.some(
+                          (d) => d.kind === "BUSINESS_LICENSE"
+                        );
                         return (
                           <tr
                             key={s.id}
-                            onClick={() => selectSeller(s.id, false)}
+                            onClick={() => selectSeller(s.id, true)}
                             className={cn(
                               "cursor-pointer transition-colors",
                               isSelected
@@ -916,10 +1159,22 @@ export function SellersReviewQueue() {
                             <td className="px-3 py-3.5 whitespace-nowrap">
                               <div className="flex flex-col items-start gap-1">
                                 <StatusPill status={s.status} />
-                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--muted)] tabular-nums">
-                                  <FileCheck2 className="h-3 w-3" aria-hidden="true" />
-                                  {s.documents.length} doc(s)
-                                </span>
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--muted)] tabular-nums">
+                                    <FileCheck2 className="h-3 w-3" aria-hidden="true" />
+                                    {s.documents.length} doc(s)
+                                  </span>
+                                  {hasNationalId && (
+                                    <span className="rounded bg-[var(--forest)]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--forest)]">
+                                      ID
+                                    </span>
+                                  )}
+                                  {hasBusinessLicense && (
+                                    <span className="rounded bg-[var(--gold)]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--charcoal)]">
+                                      License
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </td>
 
@@ -1085,6 +1340,125 @@ export function SellersReviewQueue() {
           />
           <div className="relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
             {renderInspectorBody(selectedSeller, true)}
+          </div>
+        </div>
+      )}
+
+      {/* In-App Verification Document Preview Lightbox */}
+      {viewingDoc && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${getDocumentLabel(viewingDoc.doc.kind)} — ${viewingDoc.sellerShopName}`}
+        >
+          <div
+            className="fixed inset-0 bg-[var(--charcoal)]/70 backdrop-blur-xs"
+            onClick={() => {
+              revokeActiveBlobUrl();
+              setViewingDoc(null);
+            }}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[var(--sand-dark)] bg-white shadow-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sand-dark)] bg-[var(--offwhite)] px-4 py-3 sm:px-6">
+              <div className="min-w-0">
+                <p className="truncate font-display text-base font-semibold text-[var(--forest)]">
+                  {getDocumentLabel(viewingDoc.doc.kind)}
+                </p>
+                <p className="truncate text-xs text-[var(--muted)]">
+                  {viewingDoc.sellerShopName}
+                  {viewingDoc.doc.originalFilename
+                    ? ` · ${viewingDoc.doc.originalFilename}`
+                    : ""}
+                </p>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <a
+                  href={viewingDoc.signedUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--sand-dark)] bg-white px-3 py-2 text-xs font-semibold text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Open in new tab</span>
+                </a>
+                {viewingDoc.blobUrl && (
+                  <a
+                    href={viewingDoc.blobUrl}
+                    download={viewingDoc.doc.originalFilename || `${viewingDoc.doc.kind}.bin`}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--sand-dark)] bg-white px-3 py-2 text-xs font-semibold text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Download</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    revokeActiveBlobUrl();
+                    setViewingDoc(null);
+                  }}
+                  aria-label="Close document preview"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--sand-dark)] bg-white text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-auto bg-[var(--offwhite)] p-4">
+              {viewingDoc.loading ? (
+                <div
+                  className="flex h-72 items-center justify-center text-sm text-[var(--muted)]"
+                  aria-busy="true"
+                >
+                  Loading verification document...
+                </div>
+              ) : viewingDoc.loadError ? (
+                <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-[var(--danger)]/35 bg-white p-6 text-center text-sm">
+                  <p className="font-semibold text-[var(--danger)]">{viewingDoc.loadError}</p>
+                  <p className="text-xs text-[var(--muted)]">
+                    If this seller uploaded before storage configuration changed, ask the seller to
+                    resubmit their document or try opening the signed link directly.
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        const seller = sellers.find((s) => s.id === viewingDoc.sellerId);
+                        if (seller) void openVerificationDocument(seller, viewingDoc.doc);
+                      }}
+                    >
+                      Retry preview
+                    </Button>
+                    <a
+                      href={viewingDoc.signedUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--sand-dark)] bg-white px-3 py-2 text-xs font-semibold text-[var(--charcoal)] hover:bg-[var(--sand)]"
+                    >
+                      Open signed URL
+                    </a>
+                  </div>
+                </div>
+              ) : viewingDoc.mimeType?.includes("pdf") && viewingDoc.blobUrl ? (
+                <iframe
+                  src={viewingDoc.blobUrl}
+                  title={`${getDocumentLabel(viewingDoc.doc.kind)} preview`}
+                  className="h-[72vh] w-full rounded-xl border border-[var(--sand-dark)] bg-white"
+                />
+              ) : viewingDoc.blobUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={viewingDoc.blobUrl}
+                  alt={`${getDocumentLabel(viewingDoc.doc.kind)} for ${viewingDoc.sellerShopName}`}
+                  className="mx-auto max-h-[75vh] w-auto rounded-xl border border-[var(--sand-dark)] bg-white object-contain shadow-xs"
+                />
+              ) : null}
+            </div>
           </div>
         </div>
       )}

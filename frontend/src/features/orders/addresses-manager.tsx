@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { AddressDto, CanonicalCityDto, DeliveryZoneDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
@@ -120,6 +121,11 @@ export function AddressesManager({
         isDefault: false,
       });
       onAddressCreated?.(created);
+      showActionToast({
+        dedupeKey: "address-saved",
+        title: "Delivery address saved",
+        message: `${created.city} address added to your account.`,
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to save address.");
     }

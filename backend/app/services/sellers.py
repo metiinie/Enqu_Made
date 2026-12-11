@@ -1,8 +1,11 @@
 """Seller onboarding, shop profile editing, admin verification queue, and public directory."""
 
+import re
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
+import httpx
 import sqlalchemy as sa
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -28,6 +31,7 @@ from app.models.seller import SellerDocument, SellerProfile
 from app.models.trust import Review, SalesSummary, SellerBadge
 from app.models.user import User
 from app.providers.mail.types import Mailer
+from app.providers.storage.local import LocalStorageAdapter
 from app.providers.storage.types import StorageAdapter
 from app.schemas.catalogue import CategoryResponse
 from app.schemas.seller import (
@@ -1122,3 +1126,44 @@ def get_seller_document_signed_url(
         signed_url=signed_url,
         expires_seconds=expires_seconds,
     )
+
+
+def _safe_inline_filename(raw_name: str | None, fallback_ext: str = "") -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", (raw_name or "").strip()).strip("._")
+    if cleaned:
+        return cleaned[:120]
+    return f"verification-document{fallback_ext}"
+
+
+def read_seller_document_content(
+    db: Session,
+    *,
+    seller_id: str,
+    doc_id: str,
+    storage: StorageAdapter,
+) -> tuple[bytes, str, str]:
+    doc = db.execute(
+        sa.select(SellerDocument).where(
+            SellerDocument.id == doc_id,
+            SellerDocument.seller_id == seller_id,
+        )
+    ).scalar_one_or_none()
+    if doc is None:
+        raise NotFoundError("Verification document not found.")
+
+    suffix = Path(doc.file_key).suffix.lower()
+    if isinstance(storage, LocalStorageAdapter):
+        content, media_type = storage.read_private_file_by_key(file_key=doc.file_key)
+    else:
+        signed_url = storage.create_signed_read_url(file_key=doc.file_key, expires_seconds=120)
+        try:
+            resp = httpx.get(signed_url, follow_redirects=True, timeout=15.0)
+        except httpx.HTTPError as exc:
+            raise NotFoundError("Verification document could not be fetched from storage.") from exc
+        if resp.status_code != 200 or not resp.content:
+            raise NotFoundError("Verification document file was not found in storage.")
+        content = resp.content
+        media_type = (resp.headers.get("content-type") or "application/octet-stream").split(";")[0]
+
+    filename = _safe_inline_filename(doc.original_filename, fallback_ext=suffix)
+    return content, media_type, filename

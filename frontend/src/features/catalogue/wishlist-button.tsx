@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Heart } from "lucide-react";
 
 import { toggleSnapshotWishlist, useCartSnapshot } from "@/features/cart/use-cart-snapshot";
+import { showActionToast } from "@/lib/action-toast";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +33,13 @@ export function WishlistButton({
       router.push(`/login?next=${encodeURIComponent(pathname || "/shop")}`);
       return;
     }
+    showActionToast({
+      dedupeKey: `wishlist-${productId}`,
+      title: result.saved ? "Saved to wishlist" : "Removed from wishlist",
+      message: productTitle,
+      tone: result.saved ? "success" : "info",
+      durationMs: 2800,
+    });
     if (pathname === "/account/wishlist") {
       router.refresh();
     }

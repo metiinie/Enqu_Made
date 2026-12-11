@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle2, PackageCheck, Truck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { ShipmentStatus } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
@@ -170,6 +171,12 @@ export function SellerShipmentControls({
         }),
       });
       setNote("");
+      showActionToast({
+        dedupeKey: `shipment-${shipmentId}`,
+        title: `Shipment updated: ${to}`,
+        message: to === "DELIVERED" ? "Shipment marked delivered." : "Order status updated.",
+        tone: to === "CANCELLED" ? "info" : "success",
+      });
       if (onUpdated) {
         onUpdated();
       }

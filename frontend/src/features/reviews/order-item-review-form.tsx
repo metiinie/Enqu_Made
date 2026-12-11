@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 
 interface OrderItemReviewFormProps {
@@ -64,6 +65,11 @@ export function OrderItemReviewForm({
         setSavedMsg("Thank you! Your verified review is now published.");
       }
       setOpen(false);
+      showActionToast({
+        dedupeKey: `review-${orderItemId}`,
+        title: isEdit ? "Review updated" : "Review published",
+        message: "Thank you for sharing verified buyer feedback.",
+      });
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save review.");

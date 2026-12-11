@@ -107,6 +107,11 @@ export function AdminShell({ user, children }: AdminShellProps) {
       void loadNotifications();
     }, 4000);
 
+    const onLocalSync = () => {
+      void loadNotifications();
+    };
+    window.addEventListener("enku:admin-notifications-updated", onLocalSync);
+
     let channel: BroadcastChannel | null = null;
     if (typeof BroadcastChannel !== "undefined") {
       try {
@@ -121,6 +126,7 @@ export function AdminShell({ user, children }: AdminShellProps) {
 
     return () => {
       window.clearInterval(timer);
+      window.removeEventListener("enku:admin-notifications-updated", onLocalSync);
       channel?.close();
     };
   }, [loadNotifications]);
@@ -136,6 +142,7 @@ export function AdminShell({ user, children }: AdminShellProps) {
       if (liveToast?.id === id) {
         setLiveToast(null);
       }
+      window.dispatchEvent(new Event("enku:admin-notifications-updated"));
     } catch {
       // Ignore transient error
     }
@@ -147,6 +154,7 @@ export function AdminShell({ user, children }: AdminShellProps) {
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
       setUnreadCount(0);
       setLiveToast(null);
+      window.dispatchEvent(new Event("enku:admin-notifications-updated"));
     } catch {
       // Ignore transient error
     }

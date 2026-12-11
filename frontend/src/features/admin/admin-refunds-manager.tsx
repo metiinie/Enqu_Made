@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { RefundDto, RefundStatus } from "@/lib/auth-types";
 import { formatEatDateTime } from "@/lib/dates";
@@ -160,7 +161,14 @@ export function AdminRefundsManager() {
           restock: Boolean(restockById[refund.id]),
         }),
       });
-      setNotice(`Updated refund for ${refund.orderNumber} (${decision.toLowerCase()}).`);
+      const refundMsg = `Updated refund for ${refund.orderNumber} (${decision.toLowerCase()}).`;
+      setNotice(refundMsg);
+      showActionToast({
+        dedupeKey: `admin-refund-${refund.id}`,
+        title: decision === "APPROVE" ? "Refund approved!" : "Refund rejected",
+        message: refundMsg,
+        tone: decision === "APPROVE" ? "success" : "warning",
+      });
       setMobileDrawerOpen(false);
       await loadRefunds();
     } catch (err) {
@@ -182,7 +190,13 @@ export function AdminRefundsManager() {
           restock: Boolean(restockById[refund.id]),
         }),
       });
-      setNotice(`Marked manual refund for ${refund.orderNumber} as processed.`);
+      const processedMsg = `Marked manual refund for ${refund.orderNumber} as processed.`;
+      setNotice(processedMsg);
+      showActionToast({
+        dedupeKey: `admin-refund-${refund.id}`,
+        title: "Refund marked processed!",
+        message: processedMsg,
+      });
       setMobileDrawerOpen(false);
       await loadRefunds();
     } catch (err) {

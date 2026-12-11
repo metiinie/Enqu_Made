@@ -139,6 +139,7 @@ Legend: **Auth** = `public`, `user` (any signed-in), `customer`, `seller` (appro
 | `GET /admin/settings` · `PUT /admin/settings/{key}` · `POST /admin/settings/{key}/confirm` | 1 | Shows `requiresConfirm` and `confirmedAt` |
 | `GET /admin/sellers` · `GET /admin/sellers/{id}` · `POST /admin/sellers/{id}/decision` | 2 | `decision`: `approve`, `reject`, `needsInfo`, `suspend`, `reinstate`; reason required except approve |
 | `GET /admin/sellers/{id}/documents/{docId}/url` | 2 | Expiring signed URL; logs access |
+| `GET /admin/sellers/{id}/documents/{docId}/content` | 2 | Streams private verification document inline for admin preview |
 | `GET /admin/products` · `POST /admin/products/{id}/decision` | 2 | `approve`/`reject` + reason |
 | `GET/POST /admin/homepage` · `PATCH/DELETE /admin/homepage/{id}` | 3 | Features |
 | `GET/PUT /admin/content/{slug}` | 3 | Policy pages |

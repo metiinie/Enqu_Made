@@ -368,6 +368,29 @@ def get_admin_seller_document_url(
     )
 
 
+@router.get("/sellers/{seller_id}/documents/{doc_id}/content")
+def get_admin_seller_document_content(
+    seller_id: str,
+    doc_id: str,
+    db: Session = Depends(get_db),
+    storage: StorageAdapter = Depends(get_storage),
+) -> Response:
+    content, media_type, filename = sellers_service.read_seller_document_content(
+        db,
+        seller_id=seller_id,
+        doc_id=doc_id,
+        storage=storage,
+    )
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'inline; filename="{filename}"',
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
 @router.post("/sellers/{seller_id}/decision", response_model=AdminSellerItem)
 def decide_admin_seller(
     seller_id: str,

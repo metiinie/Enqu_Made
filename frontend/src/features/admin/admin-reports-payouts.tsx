@@ -16,6 +16,7 @@ import { Badge, Meter } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
 import { AdminAnalyticsCharts } from "@/features/admin/admin-operations-visuals";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type {
   AdminAnomalyReportDto,
@@ -124,6 +125,11 @@ export function AdminReportsAndPayouts({
       });
       setAmountEtb("");
       setReference("");
+      showActionToast({
+        dedupeKey: "admin-payout",
+        title: markPaid ? "Payout recorded & marked paid!" : "Payout voucher created",
+        message: `${selectedSeller?.shopName ?? "Artisan"} settlement updated.`,
+      });
       await loadData();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not create payout.");
@@ -139,6 +145,11 @@ export function AdminReportsAndPayouts({
       await apiFetch(`/api/v1/admin/payouts/${payoutId}`, {
         method: "PATCH",
         body: JSON.stringify({ status }),
+      });
+      showActionToast({
+        dedupeKey: `admin-payout-${payoutId}`,
+        title: status === "PAID" ? "Payout marked paid!" : "Payout cancelled",
+        tone: status === "CANCELLED" ? "info" : "success",
       });
       await loadData();
     } catch (err) {

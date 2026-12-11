@@ -8,6 +8,7 @@ import { ArrowUpRight, Camera, CheckCircle2, MapPin, Sparkles, Store, Upload } f
 import { Badge, Meter } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { CategoryItem, SellerProfileDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
@@ -142,6 +143,11 @@ export function ShopProfileEditor() {
         }),
       });
       setSavedNotice(true);
+      showActionToast({
+        dedupeKey: "seller-shop-saved",
+        title: "Shop profile updated",
+        message: `${shopName.trim()} changes are now saved.`,
+      });
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to save shop profile.");

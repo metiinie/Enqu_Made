@@ -10,6 +10,7 @@ import {
   setSnapshotProductQuantityOptimistic,
   useCartSnapshot,
 } from "@/features/cart/use-cart-snapshot";
+import { showActionToast } from "@/lib/action-toast";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -45,14 +46,41 @@ export function AddToCartButton({
     setSnapshotProductQuantityOptimistic(productId, nextQty, availableStock, (msg) => {
       setError(msg);
     });
+    if (nextQty > 0) {
+      showActionToast({
+        dedupeKey: "cart-update",
+        title: "Added to cart",
+        message: nextQty === 1 ? "Item added to your cart." : `${nextQty} in your cart.`,
+        durationMs: 2800,
+      });
+    }
   }
 
   function adjustQuantity(delta: number) {
     if (availableStock <= 0 && delta > 0) return;
     setError(null);
+    const nextQty =
+      availableStock > 0
+        ? Math.max(0, Math.min(availableStock, qtyInCart + delta))
+        : Math.max(0, qtyInCart + delta);
     adjustSnapshotProductQuantityOptimistic(productId, delta, availableStock, (msg) => {
       setError(msg);
     });
+    if (delta > 0 && nextQty > qtyInCart) {
+      showActionToast({
+        dedupeKey: "cart-update",
+        title: "Added to cart",
+        message: `${nextQty} in your cart.`,
+        durationMs: 2800,
+      });
+    } else if (nextQty === 0 && qtyInCart > 0) {
+      showActionToast({
+        dedupeKey: "cart-update",
+        title: "Removed from cart",
+        tone: "info",
+        durationMs: 2800,
+      });
+    }
   }
 
   if (isOwnShopProduct) {

@@ -8,6 +8,7 @@ import { CheckCircle2, Clock, RefreshCw, ShieldCheck, XCircle } from "lucide-rea
 import { Button, buttonVariants } from "@/components/ui/button";
 import { refreshCartSnapshot } from "@/features/cart/use-cart-snapshot";
 import { OrderFlowSteps } from "@/features/checkout/order-flow-steps";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { OrderDetailDto } from "@/lib/auth-types";
 import { formatEatDateTime } from "@/lib/dates";
@@ -70,6 +71,13 @@ function CheckoutResultContent() {
       });
       setOrder(updated);
       syncCartIfPaid(updated);
+      if (updated.status === "PAID" || updated.status === "COMPLETED") {
+        showActionToast({
+          dedupeKey: `payment-${updated.id}`,
+          title: "Payment verified!",
+          message: `Order #${updated.orderNumber} is confirmed and artisans have been notified.`,
+        });
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Simulation failed.");
     } finally {

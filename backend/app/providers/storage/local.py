@@ -283,16 +283,19 @@ class LocalStorageAdapter:
         sig = _hmac_hex(message)
         return f"/api/v1/uploads/private/{file_key}?expires={expires_at}&sig={sig}"
 
+    def read_private_file_by_key(self, *, file_key: str) -> tuple[bytes, str]:
+        target = self._resolve_safe_path("private", file_key)
+        if not target.is_file():
+            raise NotFoundError("Document not found.")
+        return target.read_bytes(), _content_type_from_suffix(target.suffix)
+
     def read_private_file(self, *, file_key: str, expires: int, sig: str) -> tuple[bytes, str]:
         if expires < int(time.time()):
             raise ForbiddenError("Signed document link has expired.", code="SIGNED_URL_EXPIRED")
         expected_sig = _hmac_hex(f"{file_key}:{expires}".encode())
         if not hmac.compare_digest(sig, expected_sig):
             raise ForbiddenError("Invalid signed document URL.", code="INVALID_SIGNATURE")
-        target = self._resolve_safe_path("private", file_key)
-        if not target.is_file():
-            raise NotFoundError("Document not found.")
-        return target.read_bytes(), _content_type_from_suffix(target.suffix)
+        return self.read_private_file_by_key(file_key=file_key)
 
 
 def _content_type_from_suffix(suffix: str) -> str:

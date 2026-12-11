@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { applyServerCartToSnapshot } from "@/features/cart/use-cart-snapshot";
 import { OrderFlowSteps } from "@/features/checkout/order-flow-steps";
 import { AddressesManager } from "@/features/orders/addresses-manager";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { AddressDto, CartDto, CheckoutCreatedDto, CheckoutQuoteDto } from "@/lib/auth-types";
 import {
@@ -165,6 +166,11 @@ export function CheckoutFlow() {
           idempotencyKey,
           customerNote: customerNote.trim() || null,
         }),
+      });
+      showActionToast({
+        dedupeKey: "checkout-order",
+        title: "Order submitted",
+        message: "Stock reserved — complete payment to confirm your order.",
       });
       if (res.checkoutUrl.startsWith("http")) {
         try {

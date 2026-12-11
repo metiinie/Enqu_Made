@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { AdminProductDto, AdminProductListDto, ProductStatus } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
@@ -134,7 +135,19 @@ export function ProductsModerationQueue() {
         delete next[product.id];
         return next;
       });
-      setNotice(`Updated "${product.title}" (${decision.toLowerCase()}).`);
+      const productMsg = `Updated "${product.title}" (${decision.toLowerCase()}).`;
+      setNotice(productMsg);
+      showActionToast({
+        dedupeKey: `admin-product-${product.id}`,
+        title:
+          decision === "APPROVE"
+            ? "Product approved & published!"
+            : decision === "PAUSE"
+              ? "Listing paused"
+              : "Listing rejected",
+        message: productMsg,
+        tone: decision === "APPROVE" ? "success" : "warning",
+      });
       setActiveProduct(null);
       await loadProducts();
     } catch (err) {

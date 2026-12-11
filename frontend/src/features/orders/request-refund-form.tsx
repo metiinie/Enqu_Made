@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { etb, formatMinorForInput, parseEtbToMinor } from "@/lib/money";
@@ -81,6 +82,11 @@ export function RequestRefundForm({
       });
       setSubmitted(true);
       setOpen(false);
+      showActionToast({
+        dedupeKey: `refund-${orderItemId}`,
+        title: "Refund request submitted",
+        message: "Our team has received your request for review.",
+      });
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not submit refund request.");

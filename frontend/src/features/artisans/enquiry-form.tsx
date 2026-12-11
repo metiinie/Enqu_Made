@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import { t } from "@/lib/i18n";
 
@@ -52,6 +53,11 @@ export function ArtisanEnquiryForm({
         body: JSON.stringify(values),
       });
       setSent(true);
+      showActionToast({
+        dedupeKey: "enquiry-sent",
+        title: "Enquiry sent",
+        message: "Your message was delivered to the artisan studio.",
+      });
       reset({ name: values.name, email: values.email, message: "" });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to send message right now.");

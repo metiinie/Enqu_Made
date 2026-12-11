@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, SlidersHorizontal } from "lucide-react";
 import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { SettingItem } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
@@ -123,6 +124,11 @@ export function SettingsManager() {
       setSettings((prev) => prev.map((s) => (s.key === updated.key ? updated : s)));
       setDrafts((prev) => ({ ...prev, [updated.key]: serializeDraft(updated) }));
       setSavedKey(updated.key);
+      showActionToast({
+        dedupeKey: `setting-${updated.key}`,
+        title: "Setting saved",
+        message: updated.label,
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to update setting.");
     } finally {
@@ -141,6 +147,11 @@ export function SettingsManager() {
       );
       setSettings((prev) => prev.map((s) => (s.key === confirmed.key ? confirmed : s)));
       setSavedKey(confirmed.key);
+      showActionToast({
+        dedupeKey: `setting-${confirmed.key}`,
+        title: "Setting confirmed!",
+        message: confirmed.label,
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to confirm setting.");
     } finally {

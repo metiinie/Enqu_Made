@@ -17,6 +17,7 @@ import {
 import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { AdminEnquiryDto, AdminEnquiryListDto, EnquiryStatus } from "@/lib/auth-types";
 import { formatEatDateTime } from "@/lib/dates";
@@ -105,6 +106,11 @@ export function AdminEnquiriesManager() {
       if (payload.reply) {
         setReplyDrafts((prev) => ({ ...prev, [enquiry.id]: "" }));
       }
+      showActionToast({
+        dedupeKey: `admin-enq-${enquiry.id}`,
+        title: payload.reply ? "Reply sent to customer" : `Enquiry marked ${updated.status.toLowerCase()}`,
+        message: `${enquiry.sellerShopName} · ${enquiry.name}`,
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to update enquiry.");
     } finally {

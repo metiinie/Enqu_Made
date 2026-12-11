@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Button, buttonVariants } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type {
   CategoryItem,
@@ -347,6 +348,11 @@ export function SellerApplicationForm({ categories }: { categories: CategoryItem
       setDocSummaryError(null);
       setCategoryError(null);
       setSubmitted(true);
+      showActionToast({
+        dedupeKey: "seller-apply",
+        title: "Seller application submitted!",
+        message: `${created.shopName} has been sent to ENQU MADE admins for verification.`,
+      });
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("enku:auth-updated"));
       }

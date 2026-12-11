@@ -7,6 +7,7 @@ import { Lock, Mail, Phone, Search, ShieldCheck, Store, UserCheck, Users } from 
 import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { AdminUserItem, AdminUserList, UserRole, UserStatus } from "@/lib/auth-types";
 import { formatEatDate } from "@/lib/dates";
@@ -87,6 +88,12 @@ export function UsersManager() {
         body: JSON.stringify({ status: nextStatus }),
       });
       setUsers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      showActionToast({
+        dedupeKey: `admin-user-${user.id}`,
+        title: nextStatus === "ACTIVE" ? "Account reactivated!" : "Account suspended",
+        message: `${user.name} (${user.email}) is now ${nextStatus.toLowerCase()}.`,
+        tone: nextStatus === "ACTIVE" ? "success" : "warning",
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to update user status.");
     } finally {

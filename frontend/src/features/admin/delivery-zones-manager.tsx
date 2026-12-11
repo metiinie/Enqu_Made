@@ -7,6 +7,7 @@ import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { DeliveryZoneDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
@@ -99,6 +100,11 @@ export function DeliveryZonesManager() {
       setNewCities("");
       setNewFeeEtb("150");
       setFormNotice("Delivery zone created.");
+      showActionToast({
+        dedupeKey: "admin-zone-save",
+        title: "Delivery zone created",
+        message: `${newName.trim()} is now configured.`,
+      });
       await loadZones();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to create delivery zone.");
@@ -136,6 +142,11 @@ export function DeliveryZonesManager() {
         }),
       });
       setFormNotice(`${zone.name} updated.`);
+      showActionToast({
+        dedupeKey: `admin-zone-${zone.id}`,
+        title: "Delivery zone updated",
+        message: `${zone.name} saved.`,
+      });
       await loadZones();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to update delivery zone.");

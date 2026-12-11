@@ -12,6 +12,7 @@ import {
   refreshCartSnapshot,
 } from "@/features/cart/use-cart-snapshot";
 import { OrderFlowSteps } from "@/features/checkout/order-flow-steps";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { CartDto, CartLineDto } from "@/lib/auth-types";
 import {
@@ -211,6 +212,22 @@ export function CartView() {
 
     const nextCart = computeOptimisticCart(optimisticLines, prevCart.currency);
     commitCart(nextCart);
+    if (effectiveQty === 0) {
+      showActionToast({
+        dedupeKey: "cart-update",
+        title: "Removed from cart",
+        message: line.title,
+        tone: "info",
+        durationMs: 2600,
+      });
+    } else if (effectiveQty > line.quantity) {
+      showActionToast({
+        dedupeKey: "cart-update",
+        title: "Cart updated",
+        message: `${line.title} (${effectiveQty} in cart)`,
+        durationMs: 2600,
+      });
+    }
 
     if (isGuest) {
       // 0 ms local guest cart update — zero blocking round-trip required
@@ -270,6 +287,12 @@ export function CartView() {
         await apiFetch<void>("/api/v1/cart", { method: "DELETE" });
         notifyCartUpdated();
       }
+      showActionToast({
+        dedupeKey: "cart-update",
+        title: "Cart cleared",
+        message: "All items removed from your cart.",
+        tone: "info",
+      });
     } catch (err) {
       commitCart(previousCart);
       if (!isGuest) {

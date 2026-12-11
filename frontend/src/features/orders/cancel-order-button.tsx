@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import { t } from "@/lib/i18n";
 
@@ -23,6 +24,12 @@ export function CancelOrderButton({
     setError(null);
     try {
       await apiFetch(`/api/v1/account/orders/${orderId}/cancel`, { method: "POST" });
+      showActionToast({
+        dedupeKey: `cancel-${orderId}`,
+        title: "Order cancelled",
+        message: "Your order has been cancelled and reserved stock released.",
+        tone: "info",
+      });
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to cancel order.");

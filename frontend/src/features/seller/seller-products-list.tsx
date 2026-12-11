@@ -7,6 +7,7 @@ import { ArrowUpRight, Info, Package, Plus, X } from "lucide-react";
 import { Badge } from "@/components/stageshow/kit";
 import "@/components/stageshow/enku-look.css";
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { SellerProductDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
@@ -59,6 +60,11 @@ export function SellerProductsList() {
       });
       setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
       setSubmittedBanner({ status: updated.status, slug: updated.slug });
+      showActionToast({
+        dedupeKey: `seller-prod-${id}`,
+        title: updated.status === "PUBLISHED" ? "Product published!" : "Submitted for review",
+        message: `"${updated.title}" updated.`,
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to publish product.");
     } finally {
@@ -75,6 +81,11 @@ export function SellerProductsList() {
       });
       setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
       setSubmittedBanner({ status: updated.status, slug: updated.slug });
+      showActionToast({
+        dedupeKey: `seller-prod-${id}`,
+        title: updated.status === "PUBLISHED" ? "Product published!" : "Submitted for review",
+        message: `"${updated.title}" updated.`,
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to resume product.");
     } finally {
@@ -90,6 +101,12 @@ export function SellerProductsList() {
         method: "POST",
       });
       setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      showActionToast({
+        dedupeKey: `seller-prod-${id}`,
+        title: "Listing paused",
+        message: `"${updated.title}" is hidden from buyers until resumed.`,
+        tone: "info",
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to pause product.");
     } finally {
@@ -103,6 +120,11 @@ export function SellerProductsList() {
     try {
       await apiFetch<void>(`/api/v1/seller/products/${id}`, { method: "DELETE" });
       setProducts((prev) => prev.filter((p) => p.id !== id));
+      showActionToast({
+        dedupeKey: `seller-prod-${id}`,
+        title: "Product deleted",
+        tone: "info",
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to delete product.");
     } finally {

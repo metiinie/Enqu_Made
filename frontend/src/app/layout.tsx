@@ -4,6 +4,7 @@ import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
+import { ActionToastViewport } from "@/components/ui/action-toast";
 import { t } from "@/lib/i18n";
 
 import "./globals.css";
@@ -67,6 +68,7 @@ export default function RootLayout({
         </main>
         <SiteFooter />
         <MobileBottomNav />
+        <ActionToastViewport />
       </body>
     </html>
   );

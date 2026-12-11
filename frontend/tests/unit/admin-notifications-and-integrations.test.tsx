@@ -39,6 +39,7 @@ vi.mock("@/lib/api", async () => {
 import { AdminCartsMonitor } from "@/features/admin/admin-carts-monitor";
 import { AdminEnquiriesManager } from "@/features/admin/admin-enquiries-manager";
 import { AdminShell } from "@/features/admin/admin-shell";
+import { SellersReviewQueue } from "@/features/admin/sellers-review-queue";
 import { refreshCartSnapshot } from "@/features/cart/use-cart-snapshot";
 import { ApiError } from "@/lib/api";
 
@@ -238,5 +239,123 @@ describe("Admin real-time cart notifications and customer/seller integrations", 
         })
       );
     });
+  });
+
+  it("displays National ID and Business License inline previews and lightbox in SellersReviewQueue", async () => {
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn().mockReturnValue("blob:mock-doc-preview");
+    URL.revokeObjectURL = vi.fn();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(new Blob(["mock-image-bytes"], { type: "image/jpeg" }), {
+        status: 200,
+        headers: { "Content-Type": "image/jpeg" },
+      })
+    );
+    const windowOpenSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+
+    try {
+      apiFetchMock.mockImplementation(async (path: string) => {
+        if (path.startsWith("/api/v1/admin/sellers?")) {
+          return {
+            items: [
+              {
+                id: "seller-1",
+                userId: "user-1",
+                applicantName: "Dawit Maker",
+                applicantEmail: "dawit@example.com",
+                shopName: "Sheba Loom",
+                slug: "sheba-loom",
+                bio: "Handwoven Ethiopian cotton goods.",
+                city: "Addis Ababa",
+                region: "Addis Ababa",
+                profileImageUrl: "/api/v1/uploads/public/sellers/u1/photo.jpg",
+                contactPreference: "Phone",
+                ownerFullName: "Dawit Maker",
+                contactPhone: "+251911000111",
+                workshopAddress: "Bole Woreda 3",
+                nationalIdNumber: "FIN-12345",
+                businessLicenseNumber: "BL-998877",
+                yearsExperience: 7,
+                status: "PENDING",
+                statusReason: null,
+                appliedAt: "2026-12-10T20:00:00Z",
+                approvedAt: null,
+                verifiedAt: null,
+                categories: [],
+                documents: [
+                  {
+                    id: "doc-id",
+                    kind: "ID",
+                    originalFilename: "fayda-id.jpg",
+                    signedUrl: "/api/v1/uploads/private/seller-docs/u1/fayda-id.jpg?expires=9999999999&sig=ok",
+                    createdAt: "2026-12-10T20:00:00Z",
+                  },
+                  {
+                    id: "doc-lic",
+                    kind: "BUSINESS_LICENSE",
+                    originalFilename: "trade-license.jpg",
+                    signedUrl:
+                      "/api/v1/uploads/private/seller-docs/u1/trade-license.jpg?expires=9999999999&sig=ok",
+                    createdAt: "2026-12-10T20:00:00Z",
+                  },
+                ],
+              },
+            ],
+            total: 1,
+            limit: 100,
+            offset: 0,
+          };
+        }
+        if (path === "/api/v1/admin/overview") {
+          return {
+            totalUsers: 5,
+            totalCategories: 6,
+            activeCategories: 6,
+            unconfirmedSettingsCount: 0,
+            commissionConfigured: true,
+            pendingSellersCount: 1,
+          };
+        }
+        if (path === "/api/v1/admin/reports") {
+          return { approvedSellersCount: 1 };
+        }
+        if (path === "/api/v1/admin/sellers/seller-1/documents/doc-id/url") {
+          return {
+            signedUrl:
+              "/api/v1/uploads/private/seller-docs/u1/fayda-id.jpg?expires=9999999999&sig=fresh",
+          };
+        }
+        throw new Error(`Unexpected path: ${path}`);
+      });
+
+      render(<SellersReviewQueue />);
+
+      // Wait for inspector + inline document cards
+      expect(await screen.findByText("National / Fayda ID")).toBeTruthy();
+      expect(screen.getByText("Business License")).toBeTruthy();
+      expect(screen.getByAltText("National / Fayda ID for Sheba Loom")).toBeTruthy();
+      expect(screen.getByAltText("Business License for Sheba Loom")).toBeTruthy();
+
+      // Click Preview button for National ID -> opens inline dialog without window.open
+      fireEvent.click(screen.getByRole("button", { name: "Preview National / Fayda ID" }));
+
+      const dialog = await screen.findByRole("dialog", {
+        name: "National / Fayda ID — Sheba Loom",
+      });
+      expect(dialog).toBeTruthy();
+      await waitFor(() => {
+        expect(fetchSpy).toHaveBeenCalledWith(
+          "/api/v1/admin/sellers/seller-1/documents/doc-id/content",
+          expect.objectContaining({ credentials: "include" })
+        );
+      });
+      expect(windowOpenSpy).not.toHaveBeenCalled();
+    } finally {
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+      fetchSpy.mockRestore();
+      windowOpenSpy.mockRestore();
+    }
   });
 });

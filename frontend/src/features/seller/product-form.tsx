@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUpRight, Camera, Info, Trash2, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { showActionToast } from "@/lib/action-toast";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { CategoryItem, PublicSettingsDto, SellerProductDto } from "@/lib/auth-types";
 import { t } from "@/lib/i18n";
@@ -222,6 +223,16 @@ export function ProductForm({ productId }: { productId?: string }) {
           }),
         });
       }
+      showActionToast({
+        dedupeKey: "seller-product-save",
+        title:
+          saved.status === "PUBLISHED"
+            ? "Product published!"
+            : saved.status === "PENDING_REVIEW"
+              ? "Product submitted for review"
+              : "Product draft saved",
+        message: `"${saved.title}" was saved successfully.`,
+      });
       const nextQuery = new URLSearchParams({
         submitted: saved.status,
         ...(saved.slug ? { slug: saved.slug } : {}),

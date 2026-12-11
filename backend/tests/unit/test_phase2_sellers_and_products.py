@@ -262,6 +262,17 @@ def test_seller_onboarding_public_visibility_and_product_moderation_flow(
     )
     assert client.get(f"{parsed_signed.path}?expires=1&sig={qs['sig'][0]}").status_code == 403
 
+    # Authenticated inline admin document content stream works cleanly without URL expiry
+    doc_id = queued_item["documents"][0]["id"]
+    doc_stream = client.get(f"/api/v1/admin/sellers/{seller_id}/documents/{doc_id}/content")
+    assert doc_stream.status_code == 200
+    assert doc_stream.content == VALID_PDF_BYTES
+    assert doc_stream.headers["content-disposition"].startswith("inline;")
+    assert (
+        client.get(f"/api/v1/admin/sellers/{seller_id}/documents/missing-doc/content").status_code
+        == 404
+    )
+
     needs_info = client.post(
         f"/api/v1/admin/sellers/{seller_id}/decision",
         json={"decision": "NEEDS_INFO", "reason": "Please confirm studio sub-city."},
